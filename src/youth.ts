@@ -56,12 +56,11 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const members = academy.members.map(player => {
     const focus = player.focus;
     const chance = player.developmentRate;
-    const gain = Math.floor(chance);
-    const fractionalGain = chance - gain;
-    const shouldGrow = player[focus] < player.potential && (gain > 0 || fractionalGain >= 0.25);
+    const gain = chance >= 1.5 ? 2 : 1;
+    const shouldGrow = player[focus] < player.potential;
     if (!shouldGrow) return player;
     developed.push(player.id);
-    return { ...player, [focus]: clamp(player[focus] + Math.max(1, gain)) };
+    return { ...player, [focus]: Math.min(player.potential, clamp(player[focus] + gain)) };
   });
   const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
   const nextMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
