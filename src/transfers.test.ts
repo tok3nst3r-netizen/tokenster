@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -37,6 +37,16 @@ describe("transfer market", () => {
     const winner = awardRegionalInfluence(state, ["PT", "ES", "PT"], 3);
     expect(winner.regionalInfluence.Iberia).toBe(3);
     expect(state.regionalInfluence.Iberia).toBe(0);
+  });
+
+  it("bounds regional influence and rejects invalid tournament awards", () => {
+    expect(regionalInfluenceLevel({ Iberia: 99 }, "Iberia")).toBe(30);
+    expect(regionalInfluenceLevel({ Iberia: -4 }, "Iberia")).toBe(0);
+    expect(regionalInfluenceLevel({ Iberia: Number.NaN }, "Iberia")).toBe(0);
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    expect(() => awardRegionalInfluence(state, ["PT"], 0)).toThrow("entre 1 e 30");
+    expect(() => awardRegionalInfluence(state, ["PT"], 31)).toThrow("entre 1 e 30");
+    expect(awardRegionalInfluence(state, ["PT"], 30).regionalInfluence.Iberia).toBe(30);
   });
 
   it("starts with five contracts and a defined monthly wage bill", () => {
