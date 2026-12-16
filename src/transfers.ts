@@ -173,7 +173,9 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock, add
     const alumni = aged.filter(player => player.alumniId);
     const regular = aged.filter(player => !player.alumniId && (player.age ?? 23) <= 30);
     const refreshed = [...regular, ...generateYouthClass(nextClock.season, 8, state.regionalInfluence ?? {})];
-    return [...refreshed.slice(-Math.max(0, 30 - alumni.length)), ...alumni];
+    const regularSlots = Math.max(0, 30 - alumni.length);
+    const retainedRegular = regularSlots === 0 ? [] : refreshed.slice(-regularSlots);
+    return [...retainedRegular, ...alumni];
   })() : state.market;
   return {
     state: {
