@@ -120,6 +120,7 @@ export default function App() {
 
     <section className="panel career-panel">
       <div className="panel-head"><div><span className="eyebrow">03 / GESTÃO</span><h2>Calendário e contratos</h2></div><span className="tag">ÉPOCA {clock.season} · MÊS {clock.month}/12</span></div>
+      <p className="market-generation-note">MERCADO GLOBAL · NOVAS GERAÇÕES DE TALENTO A CADA ÉPOCA</p>
       <div className="transfer-finance">
         <div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div>
         <div><span>SALÁRIOS MENSAIS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div>
@@ -186,7 +187,7 @@ export default function App() {
     {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">05 / EQUIPAMENTO</span><h2>Inventário após a partida</h2></div><span className="tag">SOBREVIVÊNCIA · DROPS</span></div><div className="economy-players">{home.players.map(p => { const gear = result.finalInventory.home[p.id]; return <div className="economy-player" key={p.id}><span>{p.name} · {gear.weapon ? gear.weapon.toUpperCase() : "PISTOLA"} · {gear.armor ? gear.armor.toUpperCase() : "SEM COLETE"}</span><strong>{gear.utility.length} utilitários</strong></div>; })}</div><div className="economy-rounds"><div className="feed-title">SOBREVIVENTES E ARMAS LARGADAS · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Casa: {r.homeSurvivors}/5</span><span>Rival: {r.awaySurvivors}/5</span><strong>{r.weaponDrops.length ? r.weaponDrops.map(w => w.toUpperCase()).join(", ") : "SEM DROPS"}</strong></div>)}</div></section>}
 
     <section className="panel transfer-panel">
-      <div className="panel-head"><div><span className="eyebrow">04 / MERCADO</span><h2>Transferências e contratos</h2></div><span className="tag">15 JOGADORES DISPONÍVEIS</span></div>
+      <div className="panel-head"><div><span className="eyebrow">04 / MERCADO</span><h2>Transferências e contratos</h2></div><span className="tag">{transferState.market.length} JOGADORES DISPONÍVEIS</span></div>
       <div className="transfer-finance">
         <div><span>ORÇAMENTO DE TRANSFERÊNCIAS</span><strong>$ {transferState.finance.transferBudget.toLocaleString("en-US")}</strong></div>
         <div><span>MASSA SALARIAL MENSAL</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")} / $ {transferState.finance.wageBudget.toLocaleString("en-US")}</strong></div>
@@ -197,7 +198,7 @@ export default function App() {
         const outgoingSalary = transferState.contracts[outgoingPlayerId]?.salary ?? 0;
         const affordable = player.value <= transferState.finance.transferBudget && transferState.finance.monthlyWages - outgoingSalary + player.askingSalary <= transferState.finance.wageBudget;
         return <article className="market-player" key={player.id}>
-          <div className="market-player-top"><div><b>{player.name}</b><small>{player.role} · POTENCIAL {player.potential}</small></div><strong>{playerOverallLabel(player)}</strong></div>
+          <div className="market-player-top"><div><b>{player.name}</b><small>{player.role}{player.generated ? ` · ${player.age} ANOS · ${player.nationality} · ${player.personality}` : ""} · POTENCIAL {player.potential}</small></div><strong>{playerOverallLabel(player)}</strong></div>
           <div className="market-bars"><span>VALOR <b>$ {player.value.toLocaleString("en-US")}</b></span><span>SALÁRIO <b>$ {player.askingSalary.toLocaleString("en-US")}/mês</b></span></div>
           <div className="market-skills"><span>MIRA {player.aim}</span><span>JOGO {player.gamesense}</span><span>UTIL. {player.utility}</span><span>CONS. {player.consistency}</span></div>
           <button className="market-sign-btn" disabled={!affordable} onClick={() => {
