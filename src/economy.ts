@@ -38,7 +38,7 @@ export function weaponKillReward(weaponId: string): number {
 }
 
 function purchase(items: BuyItem[], itemId: string, cash: number): number {
-  const item = items.find(item => item.id === itemId);
+  const item = BUY_ITEMS.find(item => item.id === itemId);
   if (!item || cash < item.price) return cash;
   items.push(item);
   return cash - item.price;
