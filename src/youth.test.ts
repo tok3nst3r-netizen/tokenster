@@ -32,6 +32,7 @@ describe("youth academy", () => {
     const next = advanceAcademyMonth(academy, true).academy;
     expect(next.intakeSeason).toBe(2);
     expect(next.prospects).toHaveLength(10);
+    expect(next.league.round).toBe(0);
   });
 
   it("hires academy staff and gives the coach a monthly cost and training bonus", () => {
@@ -55,6 +56,7 @@ describe("youth academy", () => {
   it("plays a five-round academy league and resolves playoffs", () => {
     let academy = createInitialAcademy();
     for (const prospect of [...academy.prospects]) { academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = signYouthPlayer(academy, prospect.id); }
+    academy = {...academy,members:academy.members.map(player=>({...player,aim:95,gamesense:95,utility:95,consistency:95,potential:99}))};
     for (let i=0;i<5;i++) academy = playAcademyLeagueMatch(academy).academy;
     expect(academy.league.round).toBe(5);
     expect(academy.league.results).toHaveLength(5);
