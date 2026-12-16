@@ -11,6 +11,8 @@ export type YouthPlayer = Player & {
   discoveryMode: "Ranked" | "FACEIT";
   affiliationTeam: string | null;
   region: string;
+  generated?: boolean;
+  nationality?: string;
 };
 export type AcademyState = {
   prospects: YouthPlayer[];
