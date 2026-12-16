@@ -5,7 +5,11 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 ## Funcionalidades
 - Simulação de partidas MR12, com troca de lados e overtime simplificado.
 - Simulação de rondas, métodos de vitória, MVP e estatísticas individuais.
-- Economia por jogador com saldo, compras automáticas e recompensas por ronda.\n- Inventário persistente: armas e armadura mantidas por sobreviventes.\n- Jogadores eliminados perdem equipamento; armas podem ser recolhidas por colegas sem arma.\n- Compras ajustadas ao equipamento transportado, evitando recompras de arma e armadura.\n- Registo de sobreviventes e drops por ronda, com painel de inventário pós-jogo.
+- Economia por jogador com saldo, compras automáticas e recompensas por ronda.
+- Inventário persistente: armas e armadura mantidas por sobreviventes.
+- Jogadores eliminados perdem equipamento; armas podem ser recolhidas por colegas sem arma.
+- Compras ajustadas ao equipamento transportado, evitando recompras de arma e armadura.
+- Registo de sobreviventes e drops por ronda, com painel de inventário pós-jogo.
 - Estratégias de compra: equilibrada, compra completa, force buy e eco.
 - Escada de bónus por derrotas consecutivas, com descida gradual após vitórias.
 - Recompensas por vitória, bomba, defuse e eliminações.
