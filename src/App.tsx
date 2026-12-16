@@ -207,7 +207,7 @@ export default function App() {
       {transferNotice && <p className="transfer-notice" role="status">{transferNotice}</p>}
       <div className="market-grid">{transferState.market.map(player => {
         const outgoingSalary = transferState.contracts[outgoingPlayerId]?.salary ?? 0;
-        const affordable = player.value <= transferState.finance.transferBudget && transferState.finance.monthlyWages - outgoingSalary + player.askingSalary <= transferState.finance.wageBudget;
+        const affordable = (player.freeAgent || player.value <= transferState.finance.transferBudget) && transferState.finance.monthlyWages - outgoingSalary + player.askingSalary <= transferState.finance.wageBudget;
         return <article className="market-player" key={player.id}>
           <div className="market-player-top"><div><b>{player.name}</b><small>{player.role}{player.generated ? ` · ${player.age} ANOS · ${player.nationality ?? "—"}${player.personality ? ` · ${player.personality}` : ""}` : ""}{player.freeAgent ? " · FREE AGENT" : ` · POTENCIAL ${player.potential}`}</small></div><strong>{playerOverallLabel(player)}</strong></div>
           <div className="market-bars"><span>{player.freeAgent ? "TAXA DE TRANSFERÊNCIA" : "VALOR"} <b>$ {player.value.toLocaleString("en-US")}</b></span><span>SALÁRIO <b>$ {player.askingSalary.toLocaleString("en-US")}/mês</b></span></div>
