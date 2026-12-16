@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
 
 describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
@@ -51,6 +51,20 @@ describe("youth academy", () => {
     expect(event.academy.eventsPlayed).toBe(1);
     expect(event.prize).toBeGreaterThan(0);
     expect(event.academy.reputation).toBeGreaterThan(0);
+  });
+  it("plays a five-round academy league and resolves playoffs", () => {
+    let academy = createInitialAcademy();
+    for (const prospect of [...academy.prospects]) { academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = signYouthPlayer(academy, prospect.id); }
+    for (let i=0;i<5;i++) academy = playAcademyLeagueMatch(academy).academy;
+    expect(academy.league.round).toBe(5);
+    expect(academy.league.results).toHaveLength(5);
+    const playoff = playAcademyPlayoff(academy);
+    expect(playoff.academy.league.champion).toBeTruthy();
+    expect(() => playAcademyPlayoff(playoff.academy)).toThrow(/já foram/);
+  });
+  it("limits the annual prospect pool to twelve players", () => {
+    const academy = {...createInitialAcademy(),prospects:[...createInitialAcademy().prospects,...createInitialAcademy().prospects,...createInitialAcademy().prospects]};
+    expect(advanceAcademyMonth(academy,true).academy.prospects.length).toBeLessThanOrEqual(12);
   });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
