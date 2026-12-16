@@ -2,7 +2,7 @@ import type { Player, Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
 export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number };
-export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number };
+export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[] };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 
@@ -43,7 +43,7 @@ export function createInitialTransferState(team: Team): TransferState {
   }));
   return {
     team,
-    finance: { transferBudget: 325_000, wageBudget: 90_000, monthlyWages: Object.values(contracts).reduce((sum, contract) => sum + contract.salary, 0) },
+    finance: { transferBudget: 325_000, wageBudget: 90_000, monthlyWages: Object.values(contracts).reduce((sum, contract) => sum + contract.salary, 0), operatingCash: 1_250_000 },
     contracts,
     market: createTransferMarket(),
   };
@@ -105,7 +105,7 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
     throw new Error("Calendário de carreira inválido.");
   }
   const wagesPaid = state.finance.monthlyWages;
-  if (state.finance.transferBudget < wagesPaid) throw new Error("Saldo insuficiente para pagar a massa salarial deste mês.");
+  if (state.finance.operatingCash < wagesPaid) throw new Error("Saldo operacional insuficiente para pagar a massa salarial deste mês.");
   const contracts = Object.fromEntries(Object.entries(state.contracts).map(([id, contract]) => [
     id, { ...contract, monthsRemaining: Math.max(0, contract.monthsRemaining - 1) },
   ]));
@@ -127,7 +127,7 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
     state: {
       ...state,
       team,
-      finance: { ...state.finance, transferBudget: state.finance.transferBudget - wagesPaid },
+      finance: { ...state.finance, operatingCash: state.finance.operatingCash - wagesPaid },
       contracts,
     },
     clock: nextClock,
