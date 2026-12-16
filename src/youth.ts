@@ -123,8 +123,8 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   });
   const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
-  const graduates = seasonEnd ? agedMembers.filter(player => player.age > 18) : [];
-  const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 18) : agedMembers;
+  const graduates = seasonEnd ? agedMembers.filter(player => player.age > 21) : [];
+  const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 21) : agedMembers;
   return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates].slice(-20), league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
