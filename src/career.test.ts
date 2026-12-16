@@ -140,6 +140,22 @@ describe("career progression", () => {
     invalidTrainingFocus.academy.members.push({ ...invalidTrainingFocus.academy.prospects[0], id: "academy-member-test" });
     invalidTrainingFocus.academy.members[0].focus = "unlimited";
     expect(parseCareer(JSON.stringify(invalidTrainingFocus))).toBeNull();
+
+    const invalidMarket = JSON.parse(serializeCareer(save));
+    invalidMarket.transferState.market[0].askingSalary = -1;
+    expect(parseCareer(JSON.stringify(invalidMarket))).toBeNull();
+    const duplicateMarketPlayer = JSON.parse(serializeCareer(save));
+    duplicateMarketPlayer.transferState.market[1].id = duplicateMarketPlayer.transferState.market[0].id;
+    expect(parseCareer(JSON.stringify(duplicateMarketPlayer))).toBeNull();
+    const missingStarterContract = JSON.parse(serializeCareer(save));
+    delete missingStarterContract.transferState.contracts[missingStarterContract.home.players[0].id];
+    expect(parseCareer(JSON.stringify(missingStarterContract))).toBeNull();
+    const mismatchedTeam = JSON.parse(serializeCareer(save));
+    mismatchedTeam.transferState.team.players[0].id = "orphan-player";
+    expect(parseCareer(JSON.stringify(mismatchedTeam))).toBeNull();
+    const invalidRegionalInfluence = JSON.parse(serializeCareer(save));
+    invalidRegionalInfluence.transferState.regionalInfluence.Iberia = 31;
+    expect(parseCareer(JSON.stringify(invalidRegionalInfluence))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
