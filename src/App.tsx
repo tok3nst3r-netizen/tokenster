@@ -19,7 +19,7 @@ export default function App() {
   const [home, setHome] = useState<Team>(() => savedCareer?.home ?? initialHome);
   const [away] = useState<Team>(initialAway);
   const [transferState, setTransferState] = useState<TransferState>(() => savedCareer?.transferState ?? createInitialTransferState(initialHome));
-  const [outgoingPlayerId, setOutgoingPlayerId] = useState(initialHome.players[0].id);
+  const [outgoingPlayerId, setOutgoingPlayerId] = useState(savedCareer?.home.players[0].id ?? initialHome.players[0].id);
   const [transferNotice, setTransferNotice] = useState("");
   const [careerNotice, setCareerNotice] = useState("");
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
