@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lossBonus, planPlayerBuy, awardRoundMoney, START_MONEY, MONEY_CAP } from "./economy";
+import { lossBonus, planPlayerBuy, planManualPlayerBuy, awardRoundMoney, START_MONEY, MONEY_CAP } from "./economy";
 import { starterTeam } from "./engine";
 
 describe("CS2 economy rules", () => {
