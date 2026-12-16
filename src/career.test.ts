@@ -52,6 +52,34 @@ describe("career progression", () => {
     expect(() => renewContract(state, state.team.players[0].id, 100_000, 2)).toThrow("massa salarial");
   });
 
+  it("rejects invalid renewal terms and missing player contracts", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const player = state.team.players[0];
+    const current = state.contracts[player.id];
+    expect(() => renewContract(state, player.id, current.salary - 1, 2)).toThrow("demasiado baixa");
+    expect(() => renewContract(state, player.id, current.salary, 0)).toThrow("entre 1 e 5 anos");
+    expect(() => renewContract(state, "missing-player", 10_000, 2)).toThrow("não encontrado");
+  });
+
+  it("does not mutate finances when a renewal signing bonus is unaffordable", () => {
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const state = { ...initial, finance: { ...initial.finance, transferBudget: 100 } };
+    const player = state.team.players[0];
+    const before = { ...state.finance };
+    expect(() => renewContract(state, player.id, state.contracts[player.id].salary + 500, 2)).toThrow("Orçamento insuficiente");
+    expect(state.finance).toEqual(before);
+    expect(initial.finance.transferBudget).toBeGreaterThan(100);
+  });
+
+  it("allows a player at contract expiry to renew before continuing the career", () => {
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const player = initial.team.players[0];
+    const state = { ...initial, contracts: { ...initial.contracts, [player.id]: { ...initial.contracts[player.id], monthsRemaining: 0 } } };
+    const renewed = renewContract(state, player.id, state.contracts[player.id].salary, 2);
+    expect(renewed.contracts[player.id].monthsRemaining).toBe(24);
+    expect(renewed.contracts[player.id].salary).toBe(state.contracts[player.id].salary);
+  });
+
   it("keeps every academy graduate in the free-agent market across annual refreshes", () => {
     const initial = createInitialTransferState(starterTeam("Atlantic Five"));
     const alumni = Array.from({ length: 31 }, (_, index) => ({
