@@ -1,11 +1,11 @@
-# CS2 Manager — 1.4.0
+# CS2 Manager — 1.5.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
 ## Funcionalidades
 - Simulação de partidas MR12, com troca de lados e overtime simplificado.
 - Simulação de rondas, métodos de vitória, MVP e estatísticas individuais.
-- Economia por jogador com saldo, compras automáticas e recompensas por ronda.
+- Economia por jogador com saldo, compras automáticas e recompensas por ronda.\n- Inventário persistente: armas e armadura mantidas por sobreviventes.\n- Jogadores eliminados perdem equipamento; armas podem ser recolhidas por colegas sem arma.\n- Compras ajustadas ao equipamento transportado, evitando recompras de arma e armadura.\n- Registo de sobreviventes e drops por ronda, com painel de inventário pós-jogo.
 - Estratégias de compra: equilibrada, compra completa, force buy e eco.
 - Escada de bónus por derrotas consecutivas, com descida gradual após vitórias.
 - Recompensas por vitória, bomba, defuse e eliminações.
@@ -34,7 +34,7 @@ npm run build
 - `src/*.test.ts`: testes unitários com Vitest.
 
 ## Limitações conhecidas
-A economia e as compras já influenciam a força da equipa por ronda, mas a simulação ainda não modela inventário persistente de armas, munições, sobrevivência individual, drops entre jogadores ou compras manuais por jogador. O motor continua a abstrair duelos e eventos táticos; o overtime usa uma aproximação simplificada.
+A simulação modela agora sobrevivência, transporte de armas/armadura e recolha simplificada de armas largadas por colegas. Ainda não modela munições, estado detalhado das armas, drops manuais durante a ronda ou compras manuais por jogador. O motor continua a abstrair duelos e eventos táticos; o overtime usa uma aproximação simplificada.
 
 ## Próximos passos
 1. Inventário persistente, sobrevivência e drops de armas.
