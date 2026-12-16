@@ -1,33 +1,18 @@
-# CS2 Manager — 1.9.0
+# CS2 Manager — 2.0.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
 ## Funcionalidades
-- Simulação de partidas MR12, com troca de lados, overtime simplificado e modificadores táticos por lado.
-- Sala tática com estilos TR/CT, agressividade, ritmo, foco em utilitários, risco e adequação de funções.
-- Veto automático BO3 com cinco ações de ban/pick e decisão no mapa final.
-- Pool competitivo atualizado: Ancient, Anubis, Cache, Dust II, Inferno, Mirage e Nuke.
-- Simulação de rondas, métodos de vitória, MVP e estatísticas individuais.
-- Economia por jogador com saldo, compras automáticas e recompensas por ronda.
-- Inventário persistente: armas e armadura mantidas por sobreviventes.
-- Jogadores eliminados perdem equipamento; armas podem ser recolhidas por colegas sem arma.
-- Compras ajustadas ao equipamento transportado, evitando recompras de arma e armadura.
-- Registo de sobreviventes e drops por ronda, com painel de inventário pós-jogo.
-- Estratégias de compra: equilibrada, compra completa, force buy, eco e manual por jogador.
-- Preferência individual de arma, com adaptação automática às restrições de CT/T e ao orçamento.
-- Escada de bónus por derrotas consecutivas, com descida gradual após vitórias.
-- Recompensas por vitória, bomba, defuse e eliminações.
-- Limite de dinheiro de $16.000.
-- Seleção de mapa, edição de nomes do lineup e histórico da sessão.
-- Dashboard pós-jogo com saldo individual, gastos e reservas por ronda.
-- Mercado de transferências com 15 jogadores gerados, valores e salários calculados pelas capacidades e potencial.
-- Contratos de 1 a 5 anos, orçamento de transferências e limite de massa salarial mensal.
-- Negociação transacional: pagamento da taxa, substituição de um titular, atualização do contrato e remoção do jogador do mercado.
-- Carreira persistente com gravação automática local e recuperação após reabrir o navegador.
-- Calendário de época e mês, pagamento de salários a partir do caixa operacional e controlo de liquidez.
-- Contratos com contagem decrescente, alertas de renovação e extensões de 1 a 5 anos.
-- Progressão anual de atributos dos jogadores até ao potencial individual.
-- Interface responsiva e testes automatizados para motor, economia, transferências e carreira.
+- Simulação MR12 com overtime simplificado, estatísticas individuais, MVP e relatório de rondas.
+- Economia por jogador, compras estratégicas, inventário persistente, sobrevivência e recolha simplificada de armas.
+- Preparação tática TR/CT com estilos, agressividade, ritmo, utilitários, risco e adequação de funções.
+- Veto BO3 configurável com os sete mapas do conjunto competitivo.
+- Plantel de cinco jogadores, mercado de transferências, contratos, renovações e controlo salarial.
+- Carreira persistente no navegador, calendário mensal, pagamento de salários e progressão anual.
+- **Academia de jovens:** geração de prospectos, scouting progressivo, atributos parcialmente ocultos, contratação para a academia, foco de treino individual e desenvolvimento mensal.
+- **Promoção à equipa principal:** troca de um titular, criação de contrato profissional e validação automática do limite salarial.
+- Gravações de carreira versão 2, com migração automática das gravações versão 1 sem perder o progresso existente.
+- Interface responsiva e testes automatizados com Vitest.
 
 ## Executar localmente
 ```bash
@@ -42,23 +27,13 @@ npm run build
 ```
 
 ## Arquitetura
-- `src/engine.ts`: motor de partidas, resultados, estatísticas e aplicação de táticas.
-- `src/tactics.ts`: estilos táticos, modificadores por mapa/função e veto BO3.
-- `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.
-- `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
-- `src/transfers.ts`: mercado, avaliação de jogadores, contratos, renovações e progressão mensal/anual.
-- `src/career.ts`: serialização, validação e recuperação da gravação da carreira.
-- `src/App.tsx`: interface e estado de apresentação.
-- `src/styles.css`: sistema visual responsivo.
-- `src/*.test.ts`: testes unitários com Vitest.
+- `src/engine.ts`: motor de partidas, resultados e estatísticas.
+- `src/tactics.ts`: estilos táticos, modificadores e veto BO3.
+- `src/economy.ts` e `src/inventory.ts`: economia e equipamento.
+- `src/transfers.ts`: mercado, contratos, finanças e progressão da carreira.
+- `src/youth.ts`: prospeção, scouting, treino e promoção de jovens.
+- `src/career.ts`: gravação, validação e migração de carreira.
+- `src/App.tsx` e `src/styles.css`: interface e experiência visual.
 
 ## Limitações conhecidas
-A simulação modela sobrevivência, transporte de armas/armadura, recolha simplificada de armas largadas e preferências manuais de compra por jogador. Ainda não modela munições, estado detalhado das armas ou drops manuais durante a ronda. O motor continua a abstrair duelos e eventos táticos; o overtime usa uma aproximação simplificada.
-
-## Próximos passos
-1. Inventário persistente, sobrevivência e drops de armas.
-2. Compra manual por jogador e coordenação de equipa.
-1. Histórico de carreira persistente, renovações e rescisões contratuais.
-2. Sistema tático, veto de mapas e preparação.
-3. Academia, jovens talentos e evolução de atributos.
-4. Empacotamento desktop com Tauri e persistência SQLite.
+A gravação é local ao navegador e dispositivo; ainda não existe sincronização cloud. O treino de jovens usa uma simulação determinística simplificada e não inclui ainda equipas sub-19 jogáveis, staff técnico ou torneios de academia. O motor de partidas abstrai duelos e eventos táticos detalhados.
