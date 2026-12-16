@@ -23,6 +23,19 @@ describe("career progression", () => {
     expect(result.state.team.players[0]).not.toEqual(before);
   });
 
+  it("charges recurring academy staff costs and protects operating cash", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const staffCost = 4_000;
+    const result = advanceCareerMonth(state, { season: 1, month: 4 }, staffCost);
+    expect(result.wagesPaid).toBe(state.finance.monthlyWages);
+    expect(result.additionalMonthlyCosts).toBe(staffCost);
+    expect(result.totalMonthlyCosts).toBe(state.finance.monthlyWages + staffCost);
+    expect(result.state.finance.operatingCash).toBe(state.finance.operatingCash - result.totalMonthlyCosts);
+    const lowCash = { ...state, finance: { ...state.finance, operatingCash: state.finance.monthlyWages + staffCost - 1 } };
+    expect(() => advanceCareerMonth(lowCash, { season: 1, month: 4 }, staffCost)).toThrow(/custos fixos/);
+    expect(() => advanceCareerMonth(state, { season: 1, month: 4 }, -1)).toThrow(/inválidos/);
+  });
+
   it("renews a contract and respects wage and signing bonus budgets", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const player = state.team.players[0];
