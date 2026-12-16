@@ -4,7 +4,8 @@ import type { CareerClock, TransferState } from "./transfers";
 import { DEFAULT_TACTICS, type MatchTactics } from "./tactics";
 
 export type CareerSave = {
-  schema: 1;\n  tactics?: MatchTactics;
+  schema: 1;
+  tactics?: MatchTactics;
   savedAt: string;
   home: Team;
   transferState: TransferState;
