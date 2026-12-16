@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { starterTeam } from "./engine";
+import { createInitialTransferState } from "./transfers";
+import { advanceAcademyMonth, createInitialAcademy, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
+
+describe("youth academy", () => {
+  it("creates a deterministic intake with five prospects", () => {
+    expect(createInitialAcademy().prospects).toHaveLength(5);
+    expect(createInitialAcademy().prospects[0].age).toBeGreaterThanOrEqual(16);
+  });
+  it("reveals prospects through scouting and signs only sufficiently scouted talent", () => {
+    let academy = createInitialAcademy();
+    const id = academy.prospects[0].id;
+    expect(() => signYouthPlayer(academy, id)).toThrow(/scouting/i);
+    academy = scoutYouthPlayer(academy, id);
+    academy = scoutYouthPlayer(academy, id);
+    academy = scoutYouthPlayer(academy, id);
+    expect(signYouthPlayer(academy, id).members).toHaveLength(1);
+  });
+  it("trains academy members and progresses scouting monthly", () => {
+    let academy = createInitialAcademy();
+    const id = academy.prospects[0].id;
+    academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id);
+    academy = signYouthPlayer(academy, id);
+    const before = academy.members[0].aim;
+    const next = advanceAcademyMonth(academy);
+    expect(next.academy.members[0].aim).toBeGreaterThan(before);
+    expect(next.academy.prospects[0].scouting).toBeGreaterThan(15);
+  });
+  it("promotes a youth player by replacing a first-team player and moving their contract", () => {
+    let academy = createInitialAcademy();
+    const id = academy.prospects[0].id;
+    academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id);
+    academy = signYouthPlayer(academy, id);
+    const state = createInitialTransferState(starterTeam("Test"));
+    const promoted = promoteYouthPlayer(academy, state, id, state.team.players[0].id, 5000);
+    expect(promoted.state.team.players).toHaveLength(5);
+    expect(promoted.state.team.players.some(player => player.id === id)).toBe(true);
+    expect(promoted.academy.members).toHaveLength(0);
+    expect(promoted.state.contracts[id].monthsRemaining).toBe(36);
+  });
+});
