@@ -32,3 +32,14 @@
 .youth-card-head span{color:#b7d77a}.youth-card small{letter-spacing:.5px}.academy-columns>div>h3{letter-spacing:1.2px}
 .academy-alumni{margin-top:14px;padding:12px;background:#0b131b;border:1px solid #293744;border-radius:5px}.academy-alumni h3{margin:0 0 10px;color:var(--lime);font:700 10px 'DM Mono';letter-spacing:1px}.academy-alumni>small{font:9px 'DM Mono';color:#8b9aaa}.academy-alumni-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:9px 0;border-top:1px solid #293744}.academy-alumni-row b{font-size:11px}.academy-alumni-row span{grid-column:1;font:8px 'DM Mono';color:#8b9aaa}.academy-alumni-row .market-sign-btn{grid-column:2;grid-row:1/3;white-space:nowrap;font-size:8px;padding:7px 9px}@media(max-width:560px){.academy-alumni-row{grid-template-columns:1fr}.academy-alumni-row .market-sign-btn{grid-column:1;grid-row:auto;width:100%}}
 .alumni-career-status{grid-column:1/-1;color:var(--lime);font:8px 'DM Mono';letter-spacing:.5px}.alumni-offer-btn{grid-column:1/-1;justify-self:start;max-width:100%;white-space:normal;text-align:left;line-height:1.5}@media(max-width:560px){.alumni-offer-btn{width:100%}}
+
+
+/* Accessibility: respect the operating system's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
