@@ -1,4 +1,4 @@
-# CS2 Manager — 1.6.0
+# CS2 Manager — 1.7.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
@@ -17,7 +17,10 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 - Limite de dinheiro de $16.000.
 - Seleção de mapa, edição de nomes do lineup e histórico da sessão.
 - Dashboard pós-jogo com saldo individual, gastos e reservas por ronda.
-- Interface responsiva e testes automatizados para o motor e economia.
+- Mercado de transferências com 15 jogadores gerados, valores e salários calculados pelas capacidades e potencial.
+- Contratos de 1 a 5 anos, orçamento de transferências e limite de massa salarial mensal.
+- Negociação transacional: pagamento da taxa, substituição de um titular, atualização do contrato e remoção do jogador do mercado.
+- Interface responsiva e testes automatizados para motor, economia e transferências.
 
 ## Executar localmente
 ```bash
@@ -35,6 +38,7 @@ npm run build
 - `src/engine.ts`: motor de partidas, resultados e estatísticas.
 - `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.
 - `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
+- `src/transfers.ts`: mercado, avaliação de jogadores, contratos e validação financeira.
 - `src/App.tsx`: interface e estado de apresentação.
 - `src/styles.css`: sistema visual responsivo.
 - `src/*.test.ts`: testes unitários com Vitest.
@@ -45,6 +49,7 @@ A simulação modela sobrevivência, transporte de armas/armadura, recolha simpl
 ## Próximos passos
 1. Inventário persistente, sobrevivência e drops de armas.
 2. Compra manual por jogador e coordenação de equipa.
-3. Sistema tático, veto de mapas e preparação.
-4. Carreira persistente, transferências e gestão financeira.
-5. Empacotamento desktop com Tauri e persistência SQLite.
+1. Histórico de carreira persistente, renovações e rescisões contratuais.
+2. Sistema tático, veto de mapas e preparação.
+3. Academia, jovens talentos e evolução de atributos.
+4. Empacotamento desktop com Tauri e persistência SQLite.
