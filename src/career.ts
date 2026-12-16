@@ -23,7 +23,7 @@ export const CAREER_SAVE_KEY = "cs2-manager-career-v1";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isNonNegativeFinite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
-const isValidAcademyPlayer = (value: unknown): boolean => {
+const isValidAcademyPlayer = (value: unknown, minAge: number, maxAge: number): value is Record<string, unknown> => {
   if (!isRecord(value)) return false;
   const roles = ["IGL", "AWPer", "Entry", "Support", "Lurker"];
   return typeof value.id === "string" && value.id.length > 0 &&
@@ -31,8 +31,9 @@ const isValidAcademyPlayer = (value: unknown): boolean => {
     roles.includes(String(value.role)) &&
     ["aim", "gamesense", "utility", "consistency", "potential", "scouting"].every(key =>
       typeof value[key] === "number" && Number.isFinite(value[key]) && value[key] >= 0 && value[key] <= 100) &&
-    typeof value.age === "number" && Number.isInteger(value.age) && value.age >= 9 && value.age <= 99 &&
-    typeof value.focus === "string" &&
+    typeof value.age === "number" && Number.isInteger(value.age) && value.age >= minAge && value.age <= maxAge &&
+    ["aim", "gamesense", "utility", "consistency"].includes(String(value.focus)) &&
+    typeof value.developmentRate === "number" && Number.isFinite(value.developmentRate) && value.developmentRate >= 1 && value.developmentRate <= 10 &&
     (value.discoveryMode === "Ranked" || value.discoveryMode === "FACEIT") &&
     (value.affiliationTeam === null || typeof value.affiliationTeam === "string") &&
     typeof value.region === "string";
@@ -68,9 +69,13 @@ export function parseCareer(raw: string | null): CareerSave | null {
       (academyInput.alumni !== undefined && !Array.isArray(academyInput.alumni)))) return null;
     const academy = academyInput ? { ...academyInput, prospects: (academyInput.prospects ?? []).map(player => ({ ...player, age: Math.max(9, Math.min(16, player.age ?? 16)) })), members: (academyInput.members ?? []).map(player => ({ ...player, age: Math.max(9, player.age ?? 9) })), alumni: (academyInput.alumni ?? []).map(player => ({ ...player, age: Math.max(19, player.age ?? 19) })), league: academyInput.league ?? createInitialAcademy(value.clock.season).league, coach: academyInput.coach ?? null, reputation: academyInput.reputation ?? 0, eventsPlayed: academyInput.eventsPlayed ?? 0, tournamentWins: academyInput.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
     if (!Array.isArray(academy.prospects) || !Array.isArray(academy.members) || !Array.isArray(academy.alumni) ||
-      !Number.isInteger(academy.capacity) || academy.capacity < 1 ||
+      !Number.isInteger(academy.capacity) || academy.capacity < 1 || academy.capacity > 100 ||
       academy.members.length > academy.capacity ||
-      [...academy.prospects, ...academy.members, ...academy.alumni].some(player => !isValidAcademyPlayer(player))) return null;
+      academy.prospects.some(player => !isValidAcademyPlayer(player, 9, 16)) ||
+      academy.members.some(player => !isValidAcademyPlayer(player, 9, 21)) ||
+      academy.alumni.some(player => !isValidAcademyPlayer(player, 19, 99))) return null;
+    const academyIds = [...academy.prospects, ...academy.members, ...academy.alumni].map(player => player.id);
+    if (new Set(academyIds).size !== academyIds.length) return null;
     return { ...value, schema: 2, academy, tactics: value.tactics ?? DEFAULT_TACTICS } as CareerSave;
   } catch {
     return null;
