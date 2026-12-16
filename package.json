@@ -1,7 +1,7 @@
 {
   "name": "cs2-manager",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,4 +23,4 @@
     "vite": "^6.0.7",
     "vitest": "^2.1.8"
   }
-}
+}\n
