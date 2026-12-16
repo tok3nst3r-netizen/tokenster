@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
 import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
-import { advanceCareerMonth, awardRegionalInfluence, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, createInitialTransferState, getContractStatus, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
@@ -132,14 +132,16 @@ export default function App() {
         <div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div>
         <div><span>CUSTOS OPERACIONAIS / MÊS</span><strong>$ {monthlyOperatingCosts.toLocaleString("en-US")}</strong><small>Plantel $ {transferState.finance.monthlyWages.toLocaleString("en-US")} · Academia $ {academyStaffSalary.toLocaleString("en-US")}</small></div>
         <div><span>AUTONOMIA FINANCEIRA ESTIMADA</span><strong>{operatingRunwayMonths} MESES</strong></div>
-        <div><span>CONTRATOS A EXPIRAR (3 MESES)</span><strong>{Object.values(transferState.contracts).filter(c => c.monthsRemaining <= 3).length}</strong></div>
+        <div><span>CONTRATOS A EXPIRAR (3 MESES)</span><strong>{Object.values(transferState.contracts).filter(c => getContractStatus(c) === "expiring").length}</strong></div>
+        <div><span>CONTRATOS EXPIRADOS</span><strong>{Object.values(transferState.contracts).filter(c => getContractStatus(c) === "expired").length}</strong></div>
       </div>
       {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}
       <div className="contract-list">{home.players.map(player => {
         const contract = transferState.contracts[player.id];
         if (!contract) return null;
-        const due = contract.monthsRemaining <= 3;
-        return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{player.role} · {contract.monthsRemaining} meses restantes · $ {contract.salary.toLocaleString("en-US")}/mês</small></div><span className={due ? "contract-due" : "contract-ok"}>{due ? "RENOVAÇÃO URGENTE" : "CONTRATO ATIVO"}</span><button className="market-sign-btn" disabled={transferState.finance.monthlyWages - contract.salary + Math.round(contract.salary * 1.1) > transferState.finance.wageBudget || Math.round(contract.salary * 1.1 * 1.5) > transferState.finance.transferBudget} onClick={() => { try { const next = renewContract(transferState, player.id, Math.round(contract.salary * 1.1), 2); setTransferState(next); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível renovar."); } }}>RENOVAR +10% · 2 ANOS</button></div>;
+        const status = getContractStatus(contract);
+        const due = status !== "active";
+        return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{player.role} · {contract.monthsRemaining} meses restantes · $ {contract.salary.toLocaleString("en-US")}/mês</small></div><span className={due ? "contract-due" : "contract-ok"}>{status === "expired" ? "CONTRATO EXPIRADO" : status === "expiring" ? "RENOVAÇÃO URGENTE" : "CONTRATO ATIVO"}</span><button className="market-sign-btn" disabled={transferState.finance.monthlyWages - contract.salary + Math.round(contract.salary * 1.1) > transferState.finance.wageBudget || Math.round(contract.salary * 1.1 * 1.5) > transferState.finance.transferBudget} onClick={() => { try { const next = renewContract(transferState, player.id, Math.round(contract.salary * 1.1), 2); setTransferState(next); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível renovar."); } }}>RENOVAR +10% · 2 ANOS</button></div>;
       })}</div>
       <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>AVANÇAR UM MÊS →</button><span>Os salários são pagos ao avançar. No final da época, os jogadores elegíveis desenvolvem atributos.</span></div>
     </section>
