@@ -39,6 +39,15 @@ describe("transfer market", () => {
     expect(state.regionalInfluence.Iberia).toBe(0);
   });
 
+  it("uses regional champions influence to shape the next transfer-market generation", () => {
+    const baseline = generateYouthClass(12, 30);
+    const boosted = generateYouthClass(12, 30, { Iberia: 30 });
+    const baselineIberia = baseline.filter(player => player.region === "Iberia").length;
+    const boostedIberia = boosted.filter(player => player.region === "Iberia").length;
+    expect(boostedIberia).toBeGreaterThan(baselineIberia);
+    expect(boosted).toEqual(generateYouthClass(12, 30, { Iberia: 30 }));
+  });
+
   it("bounds regional influence and rejects invalid tournament awards", () => {
     expect(regionalInfluenceLevel({ Iberia: 99 }, "Iberia")).toBe(30);
     expect(regionalInfluenceLevel({ Iberia: -4 }, "Iberia")).toBe(0);
