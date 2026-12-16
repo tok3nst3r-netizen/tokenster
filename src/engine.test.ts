@@ -15,7 +15,9 @@ describe("simulateMatch", () => {
     expect(Object.keys(result.playerStats)).toHaveLength(10);
     expect(Object.keys(result.finalEconomy.home)).toHaveLength(5);
     expect(Object.keys(result.finalEconomy.away)).toHaveLength(5);
-    expect(Object.keys(result.finalInventory.home)).toHaveLength(5);\n    expect(Object.keys(result.finalInventory.away)).toHaveLength(5);\n    expect(result.rounds.every(round => round.homeSurvivors >= 0 && round.homeSurvivors <= 5 && round.awaySurvivors >= 0 && round.awaySurvivors <= 5)).toBe(true);
+    expect(Object.keys(result.finalInventory.home)).toHaveLength(5);
+    expect(Object.keys(result.finalInventory.away)).toHaveLength(5);
+    expect(result.rounds.every(round => round.homeSurvivors >= 0 && round.homeSurvivors <= 5 && round.awaySurvivors >= 0 && round.awaySurvivors <= 5)).toBe(true);
     expect(result.rounds.every(round => round.homeSpent >= 0 && round.awaySpent >= 0)).toBe(true);
     expect(result.rounds.every(round => round.homeBank >= 0 && round.awayBank >= 0)).toBe(true);
   });
