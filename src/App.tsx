@@ -12,7 +12,7 @@ export default function App() {
   const [home, setHome] = useState<Team>(initialHome);
   const [away] = useState<Team>(initialAway);
   const [map, setMap] = useState(MAPS[0]);
-  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");
+  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");\n  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
   const [result, setResult] = useState<MatchResult | null>(null);
   const [history, setHistory] = useState<MatchResult[]>([]);
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export default function App() {
   const play = () => {
     setBusy(true);
     window.setTimeout(() => {
-      const next = simulateMatch(home, away, map, buyStrategy);
+      const next = simulateMatch(home, away, map, buyStrategy, manualLoadout);
       setResult(next);
       setHistory(old => [next, ...old].slice(0, 8));
       setBusy(false);
@@ -35,7 +35,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 1.5.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 1.6.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -51,12 +51,12 @@ export default function App() {
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
-      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option></select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
     </section>
 
     <section className="dashboard-grid">
       <div className="panel roster-panel"><div className="panel-head"><div><span className="eyebrow">02 / PLANTEL</span><h2>O teu lineup</h2></div><span className="counter"><Users size={14}/> 5 / 5</span></div>
-        <div className="roster-list">{home.players.map((p, i) => <div className="player-row" key={p.id}><div className="player-number">0{i + 1}</div><div className="player-info"><input aria-label={`Nome de ${p.role}`} value={p.name} onChange={e => updatePlayer(p.id, e.target.value)}/><small>{p.role}</small></div><div className="player-bars"><span style={{ width: `${p.aim}%` }}/></div><strong>{Math.round((p.aim + p.gamesense + p.utility + p.consistency) / 4)}</strong></div>)}</div>
+        <div className="roster-list">{home.players.map((p, i) => <div className="player-row" key={p.id}><div className="player-number">0{i + 1}</div><div className="player-info"><input aria-label={`Nome de ${p.role}`} value={p.name} onChange={e => updatePlayer(p.id, e.target.value)}/><small>{p.role}</small><select className="player-loadout" aria-label={`Arma preferida de ${p.name}`} value={manualLoadout[p.id] ?? "ak47"} onChange={e => setManualLoadout(old => ({ ...old, [p.id]: e.target.value }))}><option value="ak47">AK-47 (T) / M4 (CT)</option><option value="awp">AWP</option><option value="galil">Galil (T) / FAMAS (CT)</option><option value="smg">SMG</option><option value="deagle">Desert Eagle</option></select></div><div className="player-bars"><span style={{ width: `${p.aim}%` }}/></div><strong>{Math.round((p.aim + p.gamesense + p.utility + p.consistency) / 4)}</strong></div>)}</div>
         <div className="roster-foot"><span>RATING MÉDIO DO PLANTEL</span><strong>{homeAvg}<small> / 100</small></strong></div>
       </div>
       <div className="panel result-panel"><div className="panel-head"><div><span className="eyebrow">03 / ANÁLISE</span><h2>Relatório do jogo</h2></div><div className="panel-icon"><Activity size={17}/></div></div>
@@ -65,7 +65,7 @@ export default function App() {
     </section>
 
 
-    {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">04 / ECONOMIA</span><h2>Banco e compras</h2></div><span className="tag">LIMITE $16.000 · PRÉMIOS POR RONDA</span></div><div className="economy-summary"><div><span>DINHEIRO DA EQUIPA</span><strong>$ {Object.values(result.finalEconomy.home).reduce((a,b) => a+b, 0).toLocaleString("en-US")}</strong></div><div><span>GASTO TOTAL (ÚLTIMA RONDA)</span><strong>$ {result.rounds[result.rounds.length - 1].homeSpent.toLocaleString("en-US")}</strong></div><div><span>ESTRATÉGIA</span><strong>{buyStrategy === "balanced" ? "EQUILIBRADA" : buyStrategy === "full" ? "FULL BUY" : buyStrategy === "force" ? "FORCE BUY" : "ECO"}</strong></div></div><div className="economy-players">{home.players.map(p => <div className="economy-player" key={p.id}><span>{p.name}</span><strong>$ {(result.finalEconomy.home[p.id] ?? 0).toLocaleString("en-US")}</strong></div>)}</div><div className="economy-rounds"><div className="feed-title">DESPESA E RESERVA · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Gasto $ {r.homeSpent.toLocaleString("en-US")}</span><span>Banco $ {r.homeBank.toLocaleString("en-US")}</span><strong>{r.score[0]} : {r.score[1]}</strong></div>)}</div></section>}
+    {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">04 / ECONOMIA</span><h2>Banco e compras</h2></div><span className="tag">LIMITE $16.000 · PRÉMIOS POR RONDA</span></div><div className="economy-summary"><div><span>DINHEIRO DA EQUIPA</span><strong>$ {Object.values(result.finalEconomy.home).reduce((a,b) => a+b, 0).toLocaleString("en-US")}</strong></div><div><span>GASTO TOTAL (ÚLTIMA RONDA)</span><strong>$ {result.rounds[result.rounds.length - 1].homeSpent.toLocaleString("en-US")}</strong></div><div><span>ESTRATÉGIA</span><strong>{buyStrategy === "balanced" ? "EQUILIBRADA" : buyStrategy === "full" ? "FULL BUY" : buyStrategy === "force" ? "FORCE BUY" : buyStrategy === "manual" ? "MANUAL" : "ECO"}</strong></div></div><div className="economy-players">{home.players.map(p => <div className="economy-player" key={p.id}><span>{p.name}</span><strong>$ {(result.finalEconomy.home[p.id] ?? 0).toLocaleString("en-US")}</strong></div>)}</div><div className="economy-rounds"><div className="feed-title">DESPESA E RESERVA · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Gasto $ {r.homeSpent.toLocaleString("en-US")}</span><span>Banco $ {r.homeBank.toLocaleString("en-US")}</span><strong>{r.score[0]} : {r.score[1]}</strong></div>)}</div></section>}
 
     {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">05 / EQUIPAMENTO</span><h2>Inventário após a partida</h2></div><span className="tag">SOBREVIVÊNCIA · DROPS</span></div><div className="economy-players">{home.players.map(p => { const gear = result.finalInventory.home[p.id]; return <div className="economy-player" key={p.id}><span>{p.name} · {gear.weapon ? gear.weapon.toUpperCase() : "PISTOLA"} · {gear.armor ? gear.armor.toUpperCase() : "SEM COLETE"}</span><strong>{gear.utility.length} utilitários</strong></div>; })}</div><div className="economy-rounds"><div className="feed-title">SOBREVIVENTES E ARMAS LARGADAS · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Casa: {r.homeSurvivors}/5</span><span>Rival: {r.awaySurvivors}/5</span><strong>{r.weaponDrops.length ? r.weaponDrops.map(w => w.toUpperCase()).join(", ") : "SEM DROPS"}</strong></div>)}</div></section>}
 
@@ -73,6 +73,6 @@ export default function App() {
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
-    <footer><span>CS2 MANAGER <b>1.5.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+    <footer><span>CS2 MANAGER <b>1.6.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
   </main>;
 }
