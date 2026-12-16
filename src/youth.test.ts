@@ -7,6 +7,8 @@ describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
     expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
+    expect(createInitialAcademy().prospects.every(player => ["Ranked", "FACEIT"].includes(player.discoveryMode))).toBe(true);
+    expect(createInitialAcademy().prospects.some(player => player.affiliationTeam)).toBe(true);
   });
   it("reveals prospects through scouting and signs only sufficiently scouted talent", () => {
     let academy = createInitialAcademy();
@@ -15,7 +17,9 @@ describe("youth academy", () => {
     academy = scoutYouthPlayer(academy, id);
     academy = scoutYouthPlayer(academy, id);
     academy = scoutYouthPlayer(academy, id);
-    expect(signYouthPlayer(academy, id).members).toHaveLength(1);
+    const signed = signYouthPlayer(academy, id, "Atlantic Five");
+    expect(signed.members).toHaveLength(1);
+    expect(signed.members[0].affiliationTeam).toBe("Atlantic Five Academy");
   });
   it("trains academy members and progresses scouting monthly", () => {
     let academy = createInitialAcademy();
