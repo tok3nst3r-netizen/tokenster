@@ -146,7 +146,13 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
     });
   }
   const team = { ...state.team, players };
-  const market = clock.month === 12 ? [...state.market.map(player => ({...player, age:(player.age ?? 22)+1})).filter(player => (player.age ?? 23) <= 30), ...generateYouthClass(nextClock.season, 8, state.regionalInfluence ?? {})].slice(-30) : state.market;
+  const market = clock.month === 12 ? (() => {
+    const aged = state.market.map(player => ({ ...player, age: (player.age ?? 22) + 1 }));
+    const alumni = aged.filter(player => player.alumniId);
+    const regular = aged.filter(player => !player.alumniId && (player.age ?? 23) <= 30);
+    const refreshed = [...regular, ...generateYouthClass(nextClock.season, 8, state.regionalInfluence ?? {})];
+    return [...refreshed.slice(-Math.max(0, 30 - alumni.length)), ...alumni];
+  })() : state.market;
   return {
     state: {
       ...state,
