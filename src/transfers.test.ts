@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { starterTeam } from "./engine";
+import { createInitialTransferState, createTransferMarket, estimatePlayerValue, negotiateTransfer } from "./transfers";
+
+describe("transfer market", () => {
+  it("generates a varied market with positive values and wages", () => {
+    const market = createTransferMarket();
+    expect(market.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(market.map(player => player.id)).size).toBe(market.length);
+    expect(market.every(player => player.value > 0 && player.askingSalary > 0)).toBe(true);
+  });
+
+  it("values stronger and younger prospects more highly", () => {
+    const elite = { aim: 95, gamesense: 92, utility: 90, consistency: 93 };
+    const average = { aim: 70, gamesense: 70, utility: 70, consistency: 70 };
+    expect(estimatePlayerValue(elite, 19)).toBeGreaterThan(estimatePlayerValue(average, 28));
+  });
+
+  it("starts with five contracts and a defined monthly wage bill", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    expect(state.team.players).toHaveLength(5);
+    expect(Object.keys(state.contracts)).toHaveLength(5);
+    expect(state.finance.monthlyWages).toBeGreaterThan(0);
+  });
+
+  it("completes a transfer atomically and keeps five starters", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const target = state.market.find(player => player.value <= state.finance.transferBudget && state.finance.monthlyWages - state.contracts[state.team.players[0].id].salary + player.askingSalary <= state.finance.wageBudget)!;
+    const result = negotiateTransfer(state, target.id, state.team.players[0].id, target.askingSalary, 3);
+    expect(result.state.team.players).toHaveLength(5);
+    expect(result.state.team.players.some(player => player.id === target.id)).toBe(true);
+    expect(result.state.team.players.some(player => player.id === result.outgoing.id)).toBe(false);
+    expect(result.state.finance.transferBudget).toBe(state.finance.transferBudget - target.value);
+    expect(result.state.market.some(player => player.id === target.id)).toBe(false);
+    expect(result.state.contracts[target.id].years).toBe(3);
+  });
+
+  it("rejects unaffordable transfers without mutating the original state", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const expensive = state.market.find(player => player.value > state.finance.transferBudget)!;
+    expect(() => negotiateTransfer(state, expensive.id, state.team.players[0].id, expensive.askingSalary, 2)).toThrow("Orçamento de transferências insuficiente");
+    expect(state.team.players).toHaveLength(5);
+    expect(state.market).toContain(expensive);
+  });
+
+  it("rejects offers below the player's wage demand", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const target = state.market[0];
+    expect(() => negotiateTransfer(state, target.id, state.team.players[0].id, target.askingSalary - 100, 2)).toThrow("abaixo das exigências");
+  });
+});
