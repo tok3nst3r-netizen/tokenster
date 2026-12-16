@@ -6,6 +6,15 @@ export function getContractStatus(contract: Pick<Contract, "monthsRemaining">): 
   if (!Number.isInteger(contract.monthsRemaining) || contract.monthsRemaining <= 0) return "expired";
   return contract.monthsRemaining <= 3 ? "expiring" : "active";
 }
+export function contractTimeLabel(monthsRemaining: number): string {
+  if (!Number.isInteger(monthsRemaining)) return "Prazo inválido";
+  if (monthsRemaining < 0) {
+    const elapsed = Math.abs(monthsRemaining);
+    return `Expirado há ${elapsed} ${elapsed === 1 ? "mês" : "meses"}`;
+  }
+  if (monthsRemaining === 0) return "Expira este mês";
+  return `${monthsRemaining} ${monthsRemaining === 1 ? "mês restante" : "meses restantes"}`;
+}
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
 export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
