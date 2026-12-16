@@ -12,6 +12,10 @@ describe("youth academy", () => {
     const stillTraining = advanceAcademyMonth(ageTwenty, true).academy;
     expect(stillTraining.members.some(player => player.id === "age-twenty" && player.age === 21)).toBe(true);
     expect(stillTraining.alumni.some(player => player.id === "age-twenty")).toBe(false);
+    const ageTwentyOne = { ...createInitialAcademy(), members: [{ ...createInitialAcademy().prospects[0], id: "last-season", age: 21 }] };
+    const lastTrainingMonth = advanceAcademyMonth(ageTwentyOne, false).academy;
+    expect(lastTrainingMonth.members.some(player => player.id === "last-season" && player.age === 21)).toBe(true);
+    expect(lastTrainingMonth.alumni.some(player => player.id === "last-season")).toBe(false);
     expect(result.alumni.some(player => player.id === "veteran-academy" && player.age === 22)).toBe(true);
   });
   it("creates a deterministic intake with five prospects", () => {
