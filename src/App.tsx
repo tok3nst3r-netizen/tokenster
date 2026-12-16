@@ -13,19 +13,45 @@ initialAway.players = initialAway.players.map((p, i) => ({ ...p, id: `rival-${i}
 initialAway.rating = 74;
 
 export default function App() {
-  const [home, setHome] = useState<Team>(initialHome);
+  const [savedCareer] = useState(() => { try { return parseCareer(localStorage.getItem(CAREER_SAVE_KEY)); } catch { return null; } });
+  const [home, setHome] = useState<Team>(() => savedCareer?.home ?? initialHome);
   const [away] = useState<Team>(initialAway);
-  const [transferState, setTransferState] = useState<TransferState>(() => createInitialTransferState(initialHome));
+  const [transferState, setTransferState] = useState<TransferState>(() => savedCareer?.transferState ?? createInitialTransferState(initialHome));
   const [outgoingPlayerId, setOutgoingPlayerId] = useState(initialHome.players[0].id);
   const [transferNotice, setTransferNotice] = useState("");
-  const [map, setMap] = useState(MAPS[0]);
-  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");
-  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
-  const [result, setResult] = useState<MatchResult | null>(null);
-  const [history, setHistory] = useState<MatchResult[]>([]);
+  const [careerNotice, setCareerNotice] = useState("");
+  const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
+  const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
+  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
+  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
+  const [result, setResult] = useState<MatchResult | null>(() => savedCareer?.result ?? null);
+  const [history, setHistory] = useState<MatchResult[]>(() => savedCareer?.history ?? []);
   const [busy, setBusy] = useState(false);
   const homeAvg = useMemo(() => Math.round(home.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [home]);
-  const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);\n\n  useEffect(() => {\n    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock })); }\n    catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }\n  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock]);\n\n  const advanceMonth = () => {\n    try { const next = advanceCareerMonth(transferState, clock); setTransferState(next.state); setHome(next.state.team); setClock(next.clock); setCareerNotice(next.developed.length ? `Mês pago. Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`); }\n    catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }\n  };
+  const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
+
+  useEffect(() => {
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock })); }
+    catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
+  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock]);
+
+  const advanceMonth = () => {
+    try {
+      const next = advanceCareerMonth(transferState, clock);
+      setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
+      setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`);
+    } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
+  };
+
+  useEffect(() => {
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock })); }
+    catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
+  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock]);
+
+  const advanceMonth = () => {
+    try { const next = advanceCareerMonth(transferState, clock); setTransferState(next.state); setHome(next.state.team); setClock(next.clock); setCareerNotice(next.developed.length ? `Mês pago. Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`); }
+    catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
+  };
 
   const play = () => {
     setBusy(true);
@@ -78,7 +104,27 @@ export default function App() {
 
     {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">05 / EQUIPAMENTO</span><h2>Inventário após a partida</h2></div><span className="tag">SOBREVIVÊNCIA · DROPS</span></div><div className="economy-players">{home.players.map(p => { const gear = result.finalInventory.home[p.id]; return <div className="economy-player" key={p.id}><span>{p.name} · {gear.weapon ? gear.weapon.toUpperCase() : "PISTOLA"} · {gear.armor ? gear.armor.toUpperCase() : "SEM COLETE"}</span><strong>{gear.utility.length} utilitários</strong></div>; })}</div><div className="economy-rounds"><div className="feed-title">SOBREVIVENTES E ARMAS LARGADAS · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Casa: {r.homeSurvivors}/5</span><span>Rival: {r.awaySurvivors}/5</span><strong>{r.weaponDrops.length ? r.weaponDrops.map(w => w.toUpperCase()).join(", ") : "SEM DROPS"}</strong></div>)}</div></section>}
 
-    <section className="panel career-panel">\n      <div className="panel-head"><div><span className="eyebrow">04 / CARREIRA</span><h2>Época {clock.season} · Mês {clock.month}/12</h2></div><span className="tag">GRAVAÇÃO AUTOMÁTICA</span></div>\n      <div className="career-finance"><div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div><div><span>MASSA SALARIAL / MÊS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div><div><span>CONTRATOS A EXPIRAR</span><strong>{Object.values(transferState.contracts).filter(contract => contract.monthsRemaining <= 3).length}</strong></div></div>\n      <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>PAGAR SALÁRIOS E AVANÇAR MÊS →</button><span>Os salários são debitados do caixa operacional. No fim da época, os jogadores evoluem até ao seu potencial.</span></div>\n      {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}\n      <div className="contract-list">{home.players.map(player => { const contract = transferState.contracts[player.id]; if (!contract) return null; const due = contract.monthsRemaining <= 3; return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{contract.monthsRemaining === 0 ? "RENOVAÇÃO PENDENTE" : `${contract.monthsRemaining} meses restantes`} · POTENCIAL {contract.potential}</small></div><strong>$ {contract.salary.toLocaleString("en-US")}/mês</strong><button className="renew-btn" onClick={() => { try { const salary = Math.round(contract.salary * 1.1 / 100) * 100; const next = renewContract(transferState, player.id, salary, 2); setTransferState(next); setHome(next.team); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos, com salário de $ ${salary.toLocaleString("en-US")}/mês.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Renovação recusada."); } }}>{due ? "RENOVAR" : "EXTENDER 2 ANOS"}</button></div>; })}</div>\n    </section>\n\n    <section className="panel transfer-panel">
+    <section className="panel career-panel">
+      <div className="panel-head"><div><span className="eyebrow">04 / CARREIRA</span><h2>Época {clock.season} · Mês {clock.month}/12</h2></div><span className="tag">GRAVAÇÃO AUTOMÁTICA</span></div>
+      <div className="career-finance"><div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div><div><span>MASSA SALARIAL / MÊS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div><div><span>CONTRATOS A EXPIRAR</span><strong>{Object.values(transferState.contracts).filter(contract => contract.monthsRemaining <= 3).length}</strong></div></div>
+      <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>PAGAR SALÁRIOS E AVANÇAR MÊS →</button><span>Os salários são debitados do caixa operacional. No fim da época, os jogadores evoluem até ao seu potencial.</span></div>
+      {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}
+      <div className="contract-list">{home.players.map(player => { const contract = transferState.contracts[player.id]; if (!contract) return null; const due = contract.monthsRemaining <= 3; return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{contract.monthsRemaining === 0 ? "RENOVAÇÃO PENDENTE" : `${contract.monthsRemaining} meses restantes`} · POTENCIAL {contract.potential}</small></div><strong>$ {contract.salary.toLocaleString("en-US")}/mês</strong><button className="renew-btn" onClick={() => { try { const salary = Math.round(contract.salary * 1.1 / 100) * 100; const next = renewContract(transferState, player.id, salary, 2); setTransferState(next); setHome(next.team); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos, com salário de $ ${salary.toLocaleString("en-US")}/mês.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Renovação recusada."); } }}>{due ? "RENOVAR" : "EXTENDER 2 ANOS"}</button></div>; })}</div>
+    </section>
+
+    <section className="panel career-panel">
+      <div className="panel-head"><div><span className="eyebrow">04 / CARREIRA</span><h2>Época {clock.season} · Mês {clock.month}/12</h2></div><span className="tag">GRAVAÇÃO AUTOMÁTICA</span></div>
+      <div className="career-finance">
+        <div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div>
+        <div><span>MASSA SALARIAL / MÊS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div>
+        <div><span>CONTRATOS A EXPIRAR</span><strong>{Object.values(transferState.contracts).filter(contract => contract.monthsRemaining <= 3).length}</strong></div>
+      </div>
+      <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>PAGAR SALÁRIOS E AVANÇAR MÊS →</button><span>Os salários são debitados do caixa operacional. No fim da época, os jogadores evoluem até ao seu potencial.</span></div>
+      {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}
+      <div className="contract-list">{home.players.map(player => { const contract = transferState.contracts[player.id]; if (!contract) return null; const due = contract.monthsRemaining <= 3; return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{contract.monthsRemaining === 0 ? "RENOVAÇÃO PENDENTE" : `${contract.monthsRemaining} meses restantes`} · POTENCIAL {contract.potential}</small></div><strong>$ {contract.salary.toLocaleString("en-US")}/mês</strong><button className="renew-btn" onClick={() => { try { const salary = Math.round(contract.salary * 1.1 / 100) * 100; const next = renewContract(transferState, player.id, salary, 2); setTransferState(next); setHome(next.team); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos, com salário de $ ${salary.toLocaleString("en-US")}/mês.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Renovação recusada."); } }}>{due ? "RENOVAR" : "EXTENDER 2 ANOS"}</button></div>; })}</div>
+    </section>
+
+    <section className="panel transfer-panel">
       <div className="panel-head"><div><span className="eyebrow">04 / MERCADO</span><h2>Transferências e contratos</h2></div><span className="tag">15 JOGADORES DISPONÍVEIS</span></div>
       <div className="transfer-finance">
         <div><span>ORÇAMENTO DE TRANSFERÊNCIAS</span><strong>$ {transferState.finance.transferBudget.toLocaleString("en-US")}</strong></div>
