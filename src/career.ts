@@ -1,9 +1,10 @@
 import type { MatchResult, Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import type { CareerClock, TransferState } from "./transfers";
+import { DEFAULT_TACTICS, type MatchTactics } from "./tactics";
 
 export type CareerSave = {
-  schema: 1;
+  schema: 1;\n  tactics?: MatchTactics;
   savedAt: string;
   home: Team;
   transferState: TransferState;
@@ -31,7 +32,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       !value.clock || !Number.isInteger(value.clock.season) || !Number.isInteger(value.clock.month) ||
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
-    return value as CareerSave;
+    return { ...value, tactics: value.tactics ?? DEFAULT_TACTICS } as CareerSave;
   } catch {
     return null;
   }
