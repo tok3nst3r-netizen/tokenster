@@ -36,7 +36,7 @@ export function createInitialAcademy(season = 1): AcademyState {
       const base = 54 + ((i * 7 + season * 3) % 13);
       return {
         id: `youth-${season}-${i + 1}`, name, role: roles[(i + season - 1) % roles.length],
-        age: 16 + (i % 3), aim: base + (i % 2) * 3, gamesense: base - 2 + (i % 3),
+        age: 9 + ((i * 3 + season * 2) % 8), aim: base + (i % 2) * 3, gamesense: base - 2 + (i % 3),
         utility: base - 4 + ((i + 1) % 4), consistency: base - 1 + (i % 4),
         potential: Math.min(98, 76 + ((i * 5 + season * 2) % 19)), scouting: 15,
         focus: "aim", developmentRate: 1 + (i % 3) * 0.25,
@@ -62,12 +62,12 @@ export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: 
   return { ...academy, members: academy.members.map(player => player.id === id ? { ...player, focus } : player) };
 }
 export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
-  const prospects = academy.prospects.map(player => ({ ...player, scouting: Math.min(100, player.scouting + 10) }));
+  const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? Math.min(17, player.age + 1) : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
     const chance = player.developmentRate;
-    const gain = chance >= 1.5 || academy.coach ? 2 : 1;
+    const gain = (chance >= 1.5 || academy.coach) && player.age >= 14 ? 2 : 1;
     const shouldGrow = player[focus] < player.potential;
     if (!shouldGrow) return player;
     developed.push(player.id);
@@ -81,6 +81,7 @@ export function promoteYouthPlayer(academy: AcademyState, state: TransferState, 
   const youth = academy.members.find(player => player.id === youthId);
   const outgoing = state.team.players.find(player => player.id === outgoingId);
   if (!youth || !outgoing) throw new Error("Jogador da academia ou titular não encontrado.");
+  if (youth.age < 16) throw new Error("O jogador só pode ser promovido à equipa principal a partir dos 16 anos.");
   if (!Number.isInteger(salary) || salary < 1) throw new Error("Salário inválido.");
   const oldSalary = state.contracts[outgoingId]?.salary ?? 0;
   const monthlyWages = state.finance.monthlyWages - oldSalary + salary;
