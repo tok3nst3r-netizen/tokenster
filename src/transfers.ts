@@ -2,7 +2,7 @@ import type { Player, Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
-export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
+export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export function regionForNationality(nationality: string): Region { if (["PT","ES"].includes(nationality)) return "Iberia"; if (nationality === "BR") return "South America"; if (["DK","SE","FI"].includes(nationality)) return "Nordics"; if (["DE","FR","IT"].includes(nationality)) return "Central Europe"; return "Eastern Europe"; }
 export function awardRegionalInfluence(state: TransferState, nationalities: string[], amount = 3): TransferState {
@@ -72,7 +72,7 @@ export function negotiateTransfer(
   if (state.team.players.length !== 5) throw new Error("O plantel tem de manter cinco titulares.");
   if (!Number.isInteger(offeredSalary) || offeredSalary < incoming.askingSalary) throw new Error("A proposta salarial está abaixo das exigências do jogador.");
   if (!Number.isInteger(contractYears) || contractYears < 1 || contractYears > 5) throw new Error("A duração do contrato tem de ser entre 1 e 5 anos.");
-  const fee = incoming.value;
+  const fee = incoming.freeAgent ? 0 : incoming.value;
   if (fee > state.finance.transferBudget) throw new Error("Orçamento de transferências insuficiente.");
   const currentOutgoingSalary = state.contracts[outgoing.id]?.salary ?? 0;
   const monthlyWages = state.finance.monthlyWages - currentOutgoingSalary + offeredSalary;
