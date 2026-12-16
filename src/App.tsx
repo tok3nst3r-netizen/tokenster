@@ -10,7 +10,7 @@ initialAway.rating = 74;
 
 export default function App() {
   const [home, setHome] = useState<Team>(initialHome);
-  const [away, setAway] = useState<Team>(initialAway);
+  const [away] = useState<Team>(initialAway);
   const [map, setMap] = useState(MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");
   const [result, setResult] = useState<MatchResult | null>(null);
