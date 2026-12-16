@@ -50,7 +50,7 @@ export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: 
   if (!academy.members.some(player => player.id === id)) throw new Error("Jogador da academia não encontrado.");
   return { ...academy, members: academy.members.map(player => player.id === id ? { ...player, focus } : player) };
 }
-export function advanceAcademyMonth(academy: AcademyState): { academy: AcademyState; developed: string[] } {
+export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
   const prospects = academy.prospects.map(player => ({ ...player, scouting: Math.min(100, player.scouting + 10) }));
   const developed: string[] = [];
   const members = academy.members.map(player => {
@@ -63,7 +63,9 @@ export function advanceAcademyMonth(academy: AcademyState): { academy: AcademySt
     developed.push(player.id);
     return { ...player, [focus]: clamp(player[focus] + Math.max(1, gain)) };
   });
-  return { academy: { ...academy, prospects, members }, developed };
+  const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
+  const nextMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects] : prospects, members: nextMembers }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
