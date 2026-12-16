@@ -5,7 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
-import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, promoteYouthPlayer, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, type AcademyState, type TrainingFocus } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -73,7 +73,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 2.1.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 2.2.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -146,6 +146,12 @@ export default function App() {
         <div className="academy-record"><b>{academy.tournamentWins} VITÓRIAS</b><small>{academy.eventsPlayed} EVENTOS · REPUTAÇÃO {academy.reputation}</small></div>
         <button className="market-sign-btn" disabled={academy.members.length < 5 || transferState.finance.transferBudget < 5000} onClick={() => handleYouthAction(() => { const event = competeAcademyTournament(academy); setAcademy(event.academy); setTransferState(old => ({...old, finance:{...old.finance, transferBudget:old.finance.transferBudget - 5000 + event.prize}})); setYouthNotice(`${event.eventName}: rating ${event.rating}. ${event.won ? "Vitória" : "Derrota"} — prémio $ ${event.prize.toLocaleString("en-US")} (inscrição $5.000).`); })}>DISPUTAR ACADEMY OPEN · $5K</button>
       </div>
+      <div className="academy-league">
+        <div className="academy-league-head"><div><span className="eyebrow">CIRCUITO COMPETITIVO</span><h3>LIGA DE ACADEMIAS</h3><small>Jornada {Math.min(academy.league.round,5)} / 5 · 3 pontos por vitória</small></div><div className="academy-league-actions"><button className="market-sign-btn" disabled={academy.members.length<5 || academy.league.round>=5} onClick={() => handleYouthAction(() => { const match=playAcademyLeagueMatch(academy); setAcademy(match.academy); setYouthNotice(`Jornada ${match.round}: ${match.opponent} · ${match.score} · ${match.won?"VITÓRIA":"DERROTA"}.`); })}>JOGAR PRÓXIMA JORNADA</button><button className="market-sign-btn playoff-btn" disabled={academy.members.length<5 || academy.league.round<5 || !!academy.league.champion} onClick={() => handleYouthAction(() => { const event=playAcademyPlayoff(academy); setAcademy(event.academy); setYouthNotice(event.won?"CAMPEÕES DA LIGA!":"Playoffs concluídos. A equipa rival venceu a final."); })}>DISPUTAR FINAL</button></div></div>
+        {academy.league.champion && <p className="league-champion"><Trophy size={15}/> CAMPEÃO: {academy.league.champion}</p>}
+        <div className="league-table-wrap"><table className="league-table"><thead><tr><th>#</th><th>ACADEMIA</th><th>J</th><th>V</th><th>D</th><th>PTS</th></tr></thead><tbody>{academy.league.standings.map((team,index)=><tr key={team.id} className={index===0?"league-home":""}><td>{index+1}</td><td>{team.name}</td><td>{team.played}</td><td>{team.wins}</td><td>{team.losses}</td><td><b>{team.points}</b></td></tr>)}</tbody></table></div>
+        <div className="league-results">{academy.league.results.length ? academy.league.results.map(item=><span key={item.round}>J{item.round} · {item.opponent} <b>{item.score}</b></span>) : <small>Calendário por disputar. Inscreve cinco jogadores para começar.</small>}</div>
+      </div>
       <div className="academy-columns">
         <div><h3>PROSPEÇÃO</h3><div className="youth-list">{academy.prospects.map(player => <article className="youth-card" key={player.id}>
           <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div>
@@ -212,6 +218,6 @@ export default function App() {
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
-    <footer><span>CS2 MANAGER <b>1.9.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+    <footer><span>CS2 MANAGER <b>2.2.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
   </main>;
 }
