@@ -75,7 +75,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   });
   const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
   const nextMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
-  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers }, developed };
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
@@ -123,8 +123,8 @@ export type AcademyLeagueMatch = { academy: AcademyState; opponent: string; won:
 export function playAcademyLeagueMatch(academy: AcademyState): AcademyLeagueMatch {
   if (academy.members.length < 5) throw new Error("São necessários cinco jogadores para disputar a liga.");
   if (academy.league.round >= 5) throw new Error("A fase regular já terminou. Disputa os playoffs.");
-  const own = academy.league.standings[0];
-  const opponent = academy.league.standings[academy.league.round + 1];
+  const own = academy.league.standings.find(team => team.id === "academy-home");
+  const opponent = academy.league.standings.find(team => team.id === `academy-rival-${academy.league.round + 1}`);
   if (!own || !opponent) throw new Error("Calendário da liga inválido.");
   const rating = Math.round(academy.members.reduce((sum,p) => sum + p.aim*.34 + p.gamesense*.28 + p.utility*.16 + p.consistency*.22,0)/5 + (academy.coach?.trainingBonus ?? 0)*2);
   const form = ((academy.league.round * 7 + academy.reputation * 3 + academy.eventsPlayed) % 9) - 4;
@@ -140,9 +140,11 @@ export function playAcademyPlayoff(academy: AcademyState): { academy: AcademySta
   if (academy.league.round < 5) throw new Error("Conclui primeiro a fase regular.");
   if (academy.league.champion) throw new Error("Os playoffs desta época já foram disputados.");
   if (academy.members.length < 5) throw new Error("São necessários cinco jogadores para disputar os playoffs.");
-  const own = academy.league.standings[0];
-  const rival = academy.league.standings[1];
+  const own = academy.league.standings.find(team => team.id === "academy-home");
+  const ownRank = academy.league.standings.findIndex(team => team.id === "academy-home");
+  const rival = academy.league.standings.find(team => team.id !== "academy-home");
   if (!own || !rival) throw new Error("Classificação inválida.");
+  if (ownRank > 1) throw new Error("A academia não se qualificou para a final. É necessário terminar nos dois primeiros lugares.");
   const rating = academy.members.reduce((sum,p) => sum + p.aim*.34 + p.gamesense*.28 + p.utility*.16 + p.consistency*.22,0)/5 + (academy.coach?.trainingBonus ?? 0)*2;
   const won = rating + (academy.reputation % 7) >= rival.rating + 2;
   const champion = won ? own.name : rival.name;
