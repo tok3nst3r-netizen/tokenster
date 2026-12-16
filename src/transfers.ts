@@ -86,6 +86,7 @@ export function negotiateTransfer(
     finance: { ...state.finance, transferBudget: state.finance.transferBudget - fee, monthlyWages },
     contracts,
     market: state.market.filter(member => member.id !== incoming.id),
+    regionalInfluence: state.regionalInfluence ?? Object.fromEntries(REGIONS.map(region => [region, 0])),
   };
   return { state: next, outgoing, incoming, fee, monthlyWages };
 }
