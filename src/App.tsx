@@ -169,6 +169,7 @@ export default function App() {
         </article>) : <div className="history-empty">Ainda não há jogadores inscritos na academia.</div>}</div>
         <div className="academy-alumni"><h3>ALUMNI · JOGADORES FORMADOS</h3>{academy.alumni?.length ? academy.alumni.slice(-5).reverse().map(player => <div className="academy-alumni-row" key={player.id}><b>{player.name}</b><span>{player.age} anos · {player.role} · potencial {player.potential}</span></div>) : <small>Ainda não existem jogadores graduados.</small>}</div>
       </div>
+      </div>
       <div className="career-actions"><span>Capacidade: {academy.capacity} jogadores · Entrada: 9–16 anos · Formação até aos 21 anos · Promoção à equipa principal: a partir dos 16 · Treino e scouting avançam mensalmente.</span></div>
     </section>
 
