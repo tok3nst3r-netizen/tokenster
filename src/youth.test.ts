@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { createInitialTransferState } from "./transfers";
+import { createInitialTransferState, negotiateTransfer } from "./transfers";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, acceptAlumniOffer, signAcademyAlumni, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
