@@ -5,7 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
-import { advanceAcademyMonth, createInitialAcademy, promoteYouthPlayer, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, type AcademyState, type TrainingFocus } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, promoteYouthPlayer, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -73,7 +73,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 1.9.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 2.1.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -140,6 +140,12 @@ export default function App() {
       <div className="panel-head"><div><span className="eyebrow">04 / FORMAÇÃO</span><h2>Academia de jovens</h2></div><span className="tag">{academy.members.length}/{academy.capacity} VAGAS · ÉPOCA {academy.intakeSeason}</span></div>
       <p className="academy-intro">Descobre talento, investiga os atributos e desenvolve futuros titulares. O scouting avança com ações dedicadas e também a cada mês de carreira.</p>
       {youthNotice && <p className="transfer-notice" role="status">{youthNotice}</p>}
+      <div className="academy-staff">
+        <div><span className="eyebrow">STAFF TÉCNICO</span><strong>{academy.coach ? academy.coach.name : "Sem treinador dedicado"}</strong><small>{academy.coach ? `+1 desenvolvimento por sessão · $ ${academy.coach.salary.toLocaleString("en-US")}/mês` : "Um treinador acelera a evolução dos jovens."}</small></div>
+        {!academy.coach && <button className="market-sign-btn" disabled={transferState.finance.operatingCash < 4000} onClick={() => handleYouthAction(() => { setAcademy(old => hireAcademyCoach(old)); setYouthNotice("Treinador contratado. Custo mensal: $4.000."); })}>CONTRATAR · $4K/MÊS</button>}
+        <div className="academy-record"><b>{academy.tournamentWins} VITÓRIAS</b><small>{academy.eventsPlayed} EVENTOS · REPUTAÇÃO {academy.reputation}</small></div>
+        <button className="market-sign-btn" disabled={academy.members.length < 5 || transferState.finance.transferBudget < 5000} onClick={() => handleYouthAction(() => { const event = competeAcademyTournament(academy); setAcademy(event.academy); setTransferState(old => ({...old, finance:{...old.finance, transferBudget:old.finance.transferBudget - 5000 + event.prize}})); setYouthNotice(`${event.eventName}: rating ${event.rating}. ${event.won ? "Vitória" : "Derrota"} — prémio $ ${event.prize.toLocaleString("en-US")} (inscrição $5.000).`); })}>DISPUTAR ACADEMY OPEN · $5K</button>
+      </div>
       <div className="academy-columns">
         <div><h3>PROSPEÇÃO</h3><div className="youth-list">{academy.prospects.map(player => <article className="youth-card" key={player.id}>
           <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div>
