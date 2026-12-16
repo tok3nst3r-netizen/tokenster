@@ -1,3 +1,5 @@
+import { START_MONEY, awardRoundMoney, planTeamBuy, type BuyStrategy } from "./economy";
+
 export type Side = "CT" | "T";
 export type Player = {
   id: string;
@@ -16,6 +18,10 @@ export type RoundLog = {
   side: Side;
   method: string;
   mvp: string;
+  homeSpent: number;
+  awaySpent: number;
+  homeBank: number;
+  awayBank: number;
 };
 export type MatchResult = {
   home: Team;
@@ -27,6 +33,7 @@ export type MatchResult = {
   map: string;
   durationMinutes: number;
   playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number }>;
+  finalEconomy: { home: Record<string, number>; away: Record<string, number> };
 };
 
 export const MAPS = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train"];
@@ -69,7 +76,7 @@ function choose<T>(items: T[], weights: number[]): T {
 }
 
 /** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
-export function simulateMatch(home: Team, away: Team, map = MAPS[0]): MatchResult {
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced"): MatchResult {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -85,13 +92,21 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0]): MatchResul
   let overtimeCount = 0;
   let homeLossStreak = 1;
   let awayLossStreak = 1;
+  let homeCash: Record<string, number> = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
+  let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
 
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
+    const awaySide: Side = homeSide === "CT" ? "T" : "CT";
+    const homeBuy = planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
+    const awayBuy = planTeamBuy(away.players, awayCash, awaySide, "balanced");
+    homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
+    awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
-    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge, 0.22, 0.78);
+    const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
+    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge, 0.18, 0.82);
     const winner = Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
     const losingTeam = winner === "home" ? away : home;
@@ -111,15 +126,28 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0]): MatchResul
     const assister = choose(winnerPlayers.filter(p => p.id !== mvp.id), [1, 1, 1, 1].slice(0, 4));
     stats[assister.id].assists++;
     score[winner === "home" ? 0 : 1]++;
-    if (winner === "home") {
-      homeLossStreak = Math.max(0, homeLossStreak - 1);
-      awayLossStreak = Math.min(4, awayLossStreak + 1);
-    } else {
-      awayLossStreak = Math.max(0, awayLossStreak - 1);
-      homeLossStreak = Math.min(4, homeLossStreak + 1);
-    }
-    rounds.push({ round: roundNo, winner, score: [...score], side: homeSide, method, mvp: mvp.name });
-    void awaySide;
+    const homeAwards = awardRoundMoney({
+      players: home.players, cash: homeCash, winner: winner === "home", side: homeSide,
+      lossStreak: homeLossStreak, method, killsAgainst: winner === "home" ? kills : 0,
+      planted: method === "Explosão da bomba",
+      planterId: method === "Explosão da bomba" ? mvp.id : undefined,
+    });
+    const awayAwards = awardRoundMoney({
+      players: away.players, cash: awayCash, winner: winner === "away", side: awaySide,
+      lossStreak: awayLossStreak, method, killsAgainst: winner === "away" ? kills : 0,
+      planted: method === "Explosão da bomba" && winner === "away",
+      planterId: method === "Explosão da bomba" && winner === "away" ? mvp.id : undefined,
+    });
+    homeCash = homeAwards.cash;
+    awayCash = awayAwards.cash;
+    homeLossStreak = homeAwards.nextLossStreak;
+    awayLossStreak = awayAwards.nextLossStreak;
+    rounds.push({
+      round: roundNo, winner, score: [...score], side: homeSide, method, mvp: mvp.name,
+      homeSpent: homeBuy.spent, awaySpent: awayBuy.spent,
+      homeBank: Object.values(homeCash).reduce((a, b) => a + b, 0),
+      awayBank: Object.values(awayCash).reduce((a, b) => a + b, 0),
+    });
   };
 
   for (let i = 0; i < 24 && score[0] < 13 && score[1] < 13; i++) {
@@ -146,5 +174,6 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0]): MatchResul
     home, away, score, winner, rounds, overtimeCount, map,
     durationMinutes: Math.round(28 + rounds.length * 2.15 + Math.random() * 12),
     playerStats: stats,
+    finalEconomy: { home: homeCash, away: awayCash },
   };
 }
