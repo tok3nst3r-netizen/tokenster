@@ -28,7 +28,7 @@ export function serializeCareer(save: CareerSave): string {
 export function parseCareer(raw: string | null): CareerSave | null {
   if (!raw) return null;
   try {
-    const value = JSON.parse(raw) as Partial<CareerSave>;
+    const value = JSON.parse(raw) as Omit<Partial<CareerSave>, "schema"> & { schema?: number };
     if ((value.schema !== 1 && value.schema !== 2) || !value.home || !Array.isArray(value.home.players) ||
       !value.transferState || !Array.isArray(value.transferState.team?.players) ||
       !value.transferState.contracts || !Array.isArray(value.history) ||
