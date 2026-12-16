@@ -121,6 +121,31 @@ describe("transfer market", () => {
     expect(result.state.contracts[target.id].years).toBe(3);
   });
 
+
+  it("signs academy alumni through the normal market with no transfer fee", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const base = state.market[0];
+    const alumnus = {
+      ...base,
+      id: "alumni-market-1",
+      alumniId: "academy-graduate-1",
+      freeAgent: true,
+      value: 0,
+    };
+    const marketState = { ...state, market: [alumnus, ...state.market.slice(1)] };
+    const result = negotiateTransfer(
+      marketState,
+      alumnus.id,
+      state.team.players[0].id,
+      alumnus.askingSalary,
+      3,
+    );
+    expect(result.fee).toBe(0);
+    expect(result.state.finance.transferBudget).toBe(state.finance.transferBudget);
+    expect(result.state.team.players.some(player => player.id === alumnus.id)).toBe(true);
+    expect(result.state.contracts[alumnus.id].monthsRemaining).toBe(36);
+  });
+
   it("rejects unaffordable transfers without mutating the original state", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const expensive = state.market.find(player => player.value > state.finance.transferBudget)!;
