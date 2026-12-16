@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signAcademyAlumni, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("graduates academy members after age 21 and keeps an alumni record", () => {
@@ -112,6 +112,17 @@ describe("youth academy", () => {
     academy = signYouthPlayer(academy,id);
     const state = createInitialTransferState(starterTeam("Test"));
     expect(() => promoteYouthPlayer(academy,state,id,state.team.players[0].id,5000)).toThrow(/16 anos/);
+  });
+  it("re-signs a graduated alumnus to the main roster while preserving the alumni record", () => {
+    const base = createInitialAcademy();
+    const graduate = { ...base.prospects[0], id: "alumni-return", age: 22, potential: 91 };
+    const academy = { ...base, alumni: [graduate] };
+    const state = createInitialTransferState(starterTeam("Test"));
+    const signed = signAcademyAlumni(academy, state, graduate.id, state.team.players[0].id, 7000);
+    expect(signed.state.team.players.some(player => player.id === graduate.id && player.name === graduate.name)).toBe(true);
+    expect(signed.state.contracts[graduate.id].salary).toBe(7000);
+    expect(signed.academy.alumni.some(player => player.id === graduate.id)).toBe(true);
+    expect(() => signAcademyAlumni(signed.academy, signed.state, graduate.id, signed.state.team.players[1].id, 7000)).toThrow(/já pertence/);
   });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
