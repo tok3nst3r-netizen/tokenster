@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
@@ -32,6 +32,9 @@ describe("youth academy", () => {
     const signed = signYouthPlayer(academy, id, "Atlantic Five");
     expect(signed.members).toHaveLength(1);
     expect(signed.members[0].affiliationTeam).toBe("Atlantic Five Academy");
+    const attached = { ...base.prospects[1], affiliationTeam: "Nexus Academy" };
+    const independent = { ...base.prospects[2], affiliationTeam: null };
+    expect(youthRecruitmentFee(attached)).toBeGreaterThan(youthRecruitmentFee(independent));
   });
   it("trains academy members and progresses scouting monthly", () => {
     let academy = createInitialAcademy();
