@@ -217,6 +217,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     home, away, score, winner, rounds, overtimeCount, map,
     durationMinutes: Math.round(28 + rounds.length * 2.15 + Math.random() * 12),
     playerStats: stats,
-    finalEconomy: { home: homeCash, away: awayCash },\n    finalInventory: { home: homeInventory, away: awayInventory },
+    finalEconomy: { home: homeCash, away: awayCash },
+    finalInventory: { home: homeInventory, away: awayInventory },
   };
 }
