@@ -48,7 +48,7 @@ export default function App() {
     try {
       const next = advanceCareerMonth(transferState, clock);
       setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
-      const youthMonth = advanceAcademyMonth(academy); setAcademy(youthMonth.academy);
+      const youthMonth = advanceAcademyMonth(academy, clock.month === 12); setAcademy(youthMonth.academy);
       setYouthNotice(youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
       setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`);
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
