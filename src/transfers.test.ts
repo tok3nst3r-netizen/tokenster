@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -30,6 +30,13 @@ describe("transfer market", () => {
     expect(next.state.market.some(player => player.id === "regen-s2-1")).toBe(true);
     expect(next.state.market.length).toBeLessThanOrEqual(30);
     expect(next.clock).toEqual({season:2,month:1});
+  });
+
+  it("rewards tournament winners with persistent regional influence", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const winner = awardRegionalInfluence(state, ["PT", "ES", "PT"], 3);
+    expect(winner.regionalInfluence.Iberia).toBe(3);
+    expect(state.regionalInfluence.Iberia).toBe(0);
   });
 
   it("starts with five contracts and a defined monthly wage bill", () => {
