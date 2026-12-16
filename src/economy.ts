@@ -116,6 +116,7 @@ export function awardRoundMoney(args: {
   planted?: boolean;
   planterId?: string;
   defuserId?: string;
+  individualBonuses?: Record<string, number>;
 }): { cash: Record<string, number>; nextLossStreak: number; awards: Record<string, number> } {
   const nextCash = { ...args.cash };
   const awards: Record<string, number> = {};
@@ -127,6 +128,7 @@ export function awardRoundMoney(args: {
     if (args.winner && args.side === "CT") amount += (args.killsAgainst ?? 0) * 50;
     if (!args.winner && args.side === "T" && args.planted) amount += 600;
     if (player.id === args.planterId || player.id === args.defuserId) amount += 300;
+    amount += args.individualBonuses?.[player.id] ?? 0;
     awards[player.id] = amount;
     nextCash[player.id] = Math.min(MONEY_CAP, (nextCash[player.id] ?? START_MONEY) + amount);
   }
