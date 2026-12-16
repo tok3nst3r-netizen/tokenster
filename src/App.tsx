@@ -4,7 +4,7 @@ import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from ".
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
-import { DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
+import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -81,7 +81,7 @@ export default function App() {
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
-      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
     </section>
 
     <section className="panel career-panel">
@@ -103,11 +103,28 @@ export default function App() {
         </div>
       </div>
       <div className="veto-picks">
-        <label>2 mapas preferidos · {home.name}<span><select value={homeVetoPicks[0]} onChange={e => setHomeVetoPicks([e.target.value, homeVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value)! : homeVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={homeVetoPicks[1]} onChange={e => setHomeVetoPicks([homeVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value)! : homeVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
-        <label>2 mapas preferidos · {away.name}<span><select value={awayVetoPicks[0]} onChange={e => setAwayVetoPicks([e.target.value, awayVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value)! : awayVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={awayVetoPicks[1]} onChange={e => setAwayVetoPicks([awayVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value)! : awayVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
+        <label>2 mapas preferidos · {home.name}<span><select value={homeVetoPicks[0]} onChange={e => setHomeVetoPicks([e.target.value, homeVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[1]) ?? ACTIVE_DUTY_MAPS[0] : homeVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={homeVetoPicks[1]} onChange={e => setHomeVetoPicks([homeVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[0]) ?? ACTIVE_DUTY_MAPS[1] : homeVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
+        <label>2 mapas preferidos · {away.name}<span><select value={awayVetoPicks[0]} onChange={e => setAwayVetoPicks([e.target.value, awayVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== awayVetoPicks[1]) ?? ACTIVE_DUTY_MAPS[0] : awayVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={awayVetoPicks[1]} onChange={e => setAwayVetoPicks([awayVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== awayVetoPicks[0]) ?? ACTIVE_DUTY_MAPS[1] : awayVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
       </div>
       <div className="career-actions"><button className="play-btn" onClick={() => { const selected = runBestOfThreeVeto(homeVetoPicks, awayVetoPicks); setVeto(selected); setMap(selected.maps[0]); }}>GERAR VETO BO3 →</button><span>As preferências de mapa influenciam os picks e bans. A primeira escolha fica selecionada para a próxima simulação.</span></div>
       {veto && <div className="economy-rounds"><div className="feed-title">SÉRIE À MELHOR DE TRÊS · {veto.maps.join(" / ")}</div>{veto.actions.map((action, i) => <div className="economy-round" key={i}><b>{action.team === "home" ? home.name : away.name}</b><span>{action.action === "ban" ? "BANIU" : "ESCOLHEU"}</span><strong>{action.map}</strong></div>)}<div className="economy-player"><b>DECIDER</b><strong>{veto.maps[2]}</strong></div></div>}
+    </section>
+
+    <section className="panel career-panel">
+      <div className="panel-head"><div><span className="eyebrow">03 / GESTÃO</span><h2>Calendário e contratos</h2></div><span className="tag">ÉPOCA {clock.season} · MÊS {clock.month}/12</span></div>
+      <div className="transfer-finance">
+        <div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div>
+        <div><span>SALÁRIOS MENSAIS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div>
+        <div><span>CONTRATOS A EXPIRAR (3 MESES)</span><strong>{Object.values(transferState.contracts).filter(c => c.monthsRemaining <= 3).length}</strong></div>
+      </div>
+      {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}
+      <div className="contract-list">{home.players.map(player => {
+        const contract = transferState.contracts[player.id];
+        if (!contract) return null;
+        const due = contract.monthsRemaining <= 3;
+        return <div className="contract-row" key={player.id}><div><b>{player.name}</b><small>{player.role} · {contract.monthsRemaining} meses restantes · $ {contract.salary.toLocaleString("en-US")}/mês</small></div><span className={due ? "contract-due" : "contract-ok"}>{due ? "RENOVAÇÃO URGENTE" : "CONTRATO ATIVO"}</span><button className="market-sign-btn" disabled={transferState.finance.monthlyWages - contract.salary + Math.round(contract.salary * 1.1) > transferState.finance.wageBudget || Math.round(contract.salary * 1.1 * 1.5) > transferState.finance.transferBudget} onClick={() => { try { const next = renewContract(transferState, player.id, Math.round(contract.salary * 1.1), 2); setTransferState(next); setCareerNotice(`Contrato de ${player.name} renovado por 2 anos.`); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível renovar."); } }}>RENOVAR +10% · 2 ANOS</button></div>;
+      })}</div>
+      <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>AVANÇAR UM MÊS →</button><span>Os salários são pagos ao avançar. No final da época, os jogadores elegíveis desenvolvem atributos.</span></div>
     </section>
 
     <section className="dashboard-grid">
