@@ -1,4 +1,4 @@
-# CS2 Manager — 1.7.0
+# CS2 Manager — 1.8.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
@@ -20,7 +20,11 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 - Mercado de transferências com 15 jogadores gerados, valores e salários calculados pelas capacidades e potencial.
 - Contratos de 1 a 5 anos, orçamento de transferências e limite de massa salarial mensal.
 - Negociação transacional: pagamento da taxa, substituição de um titular, atualização do contrato e remoção do jogador do mercado.
-- Interface responsiva e testes automatizados para motor, economia e transferências.
+- Carreira persistente com gravação automática local e recuperação após reabrir o navegador.
+- Calendário de época e mês, pagamento de salários a partir do caixa operacional e controlo de liquidez.
+- Contratos com contagem decrescente, alertas de renovação e extensões de 1 a 5 anos.
+- Progressão anual de atributos dos jogadores até ao potencial individual.
+- Interface responsiva e testes automatizados para motor, economia, transferências e carreira.
 
 ## Executar localmente
 ```bash
@@ -38,7 +42,8 @@ npm run build
 - `src/engine.ts`: motor de partidas, resultados e estatísticas.
 - `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.
 - `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
-- `src/transfers.ts`: mercado, avaliação de jogadores, contratos e validação financeira.
+- `src/transfers.ts`: mercado, avaliação de jogadores, contratos, renovações e progressão mensal/anual.
+- `src/career.ts`: serialização, validação e recuperação da gravação da carreira.
 - `src/App.tsx`: interface e estado de apresentação.
 - `src/styles.css`: sistema visual responsivo.
 - `src/*.test.ts`: testes unitários com Vitest.
