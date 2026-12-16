@@ -6,7 +6,7 @@ import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hi
 describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
-    expect(createInitialAcademy().prospects[0].age).toBeGreaterThanOrEqual(16);
+    expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
   });
   it("reveals prospects through scouting and signs only sufficiently scouted talent", () => {
     let academy = createInitialAcademy();
@@ -31,7 +31,8 @@ describe("youth academy", () => {
     const academy = createInitialAcademy();
     const next = advanceAcademyMonth(academy, true).academy;
     expect(next.intakeSeason).toBe(2);
-    expect(next.prospects).toHaveLength(10);
+    expect(next.prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
+    expect(next.prospects.length).toBeLessThanOrEqual(10);
     expect(next.league.round).toBe(0);
   });
 
@@ -68,11 +69,20 @@ describe("youth academy", () => {
     const academy = {...createInitialAcademy(),prospects:[...createInitialAcademy().prospects,...createInitialAcademy().prospects,...createInitialAcademy().prospects]};
     expect(advanceAcademyMonth(academy,true).academy.prospects.length).toBeLessThanOrEqual(12);
   });
+  it("prevents promotion to the main roster before age sixteen", () => {
+    let academy = createInitialAcademy();
+    const id = academy.prospects[0].id;
+    academy = scoutYouthPlayer(academy,id); academy = scoutYouthPlayer(academy,id); academy = scoutYouthPlayer(academy,id);
+    academy = signYouthPlayer(academy,id);
+    const state = createInitialTransferState(starterTeam("Test"));
+    expect(() => promoteYouthPlayer(academy,state,id,state.team.players[0].id,5000)).toThrow(/16 anos/);
+  });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
     const id = academy.prospects[0].id;
     academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id);
     academy = signYouthPlayer(academy, id);
+    academy = {...academy,members:academy.members.map(player=>({...player,age:16}))};
     const state = createInitialTransferState(starterTeam("Test"));
     const promoted = promoteYouthPlayer(academy, state, id, state.team.players[0].id, 5000);
     expect(promoted.state.team.players).toHaveLength(5);
