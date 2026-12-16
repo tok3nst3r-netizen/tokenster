@@ -205,6 +205,8 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       awayCash = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
       homeLossStreak = 1;
       awayLossStreak = 1;
+      homeInventory = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
+      awayInventory = Object.fromEntries(away.players.map(p => [p.id, emptyInventory()]));
     }
     const homeSide: Side = i < 12 ? "CT" : "T";
     playRound(homeSide);
