@@ -39,6 +39,24 @@ describe("career progression", () => {
     expect(() => renewContract(state, state.team.players[0].id, 100_000, 2)).toThrow("massa salarial");
   });
 
+  it("keeps every academy graduate in the free-agent market across annual refreshes", () => {
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const alumni = Array.from({ length: 31 }, (_, index) => ({
+      ...initial.market[0],
+      id: `graduate-${index}`,
+      alumniId: `graduate-${index}`,
+      freeAgent: true,
+      age: 30,
+      value: 0,
+    }));
+    const crowded = { ...initial, market: [...initial.market, ...alumni] };
+    const advanced = advanceCareerMonth(crowded, { season: 1, month: 12 });
+    const retained = advanced.state.market.filter(player => player.alumniId);
+    expect(retained).toHaveLength(31);
+    expect(retained.every(player => player.age === 31)).toBe(true);
+    expect(advanced.state.market.some(player => player.alumniId === "graduate-30")).toBe(true);
+  });
+
   it("round-trips a career save and rejects corrupt data", () => {
     const transferState = createInitialTransferState(starterTeam("Atlantic Five"));
     const save: CareerSave = {
