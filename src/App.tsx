@@ -46,14 +46,15 @@ export default function App() {
 
   const advanceMonth = () => {
     try {
-      const next = advanceCareerMonth(transferState, clock);
+      const coachSalary = academy.coach?.salary ?? 0;
+      const next = advanceCareerMonth(transferState, clock, coachSalary);
       setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
       const youthMonth = advanceAcademyMonth(academy, clock.month === 12); setAcademy(youthMonth.academy);
       const graduated = youthMonth.academy.alumni.filter(player => !(academy.alumni ?? []).some(previous => previous.id === player.id));
       const marketWithGraduates = addGraduatesToFreeAgentMarket(next.state, graduated);
       setTransferState(marketWithGraduates);
       setYouthNotice(graduated.length ? `Formação concluída: ${graduated.map(player => player.name).join(", ")} entrou no mercado de free agents. ${youthMonth.developed.length} jovem(ns) evoluíram este mês.` : youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
-      setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`);
+      setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.totalMonthlyCosts.toLocaleString("en-US")} em custos operacionais${coachSalary ? ` (inclui $ ${coachSalary.toLocaleString("en-US")} do treinador).` : "."}`);
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
 
