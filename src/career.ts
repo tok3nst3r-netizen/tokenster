@@ -21,6 +21,9 @@ export type CareerSave = {
 
 export const CAREER_SAVE_KEY = "cs2-manager-career-v1";
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isNonNegativeFinite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+
 export function serializeCareer(save: CareerSave): string {
   return JSON.stringify({ ...save, schema: 2, academy: save.academy ?? createInitialAcademy(save.clock.season) });
 }
@@ -35,7 +38,21 @@ export function parseCareer(raw: string | null): CareerSave | null {
       !value.clock || !Number.isInteger(value.clock.season) || value.clock.season < 1 || !Number.isInteger(value.clock.month) || value.clock.month < 1 || value.clock.month > 12 ||
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
-    const academy = value.academy ? { ...value.academy, prospects: (value.academy.prospects ?? []).map(player => ({ ...player, age: Math.max(9, Math.min(16, player.age ?? 16)) })), members: (value.academy.members ?? []).map(player => ({ ...player, age: Math.max(9, player.age ?? 9) })), alumni: (value.academy.alumni ?? []).map(player => ({ ...player, age: Math.max(19, player.age ?? 19) })), league: value.academy.league ?? createInitialAcademy(value.clock.season).league, coach: value.academy.coach ?? null, reputation: value.academy.reputation ?? 0, eventsPlayed: value.academy.eventsPlayed ?? 0, tournamentWins: value.academy.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
+    const finance = value.transferState.finance;
+    if (!isRecord(finance) || !["transferBudget", "wageBudget", "monthlyWages", "operatingCash"].every(key => isNonNegativeFinite(finance[key]))) return null;
+    if (!isRecord(value.transferState.contracts) || Object.entries(value.transferState.contracts).some(([id, raw]) =>
+      !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) ||
+      !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||
+      !isNonNegativeFinite(raw.signingBonus) || !Number.isInteger(raw.monthsRemaining) ||
+      !isNonNegativeFinite(raw.potential) || (raw.potential as number) > 100)) return null;
+    if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "manual"].includes(value.buyStrategy) ||
+      !isRecord(value.manualLoadout) || Object.values(value.manualLoadout).some(item => typeof item !== "string")) return null;
+    const academyInput = value.academy;
+    if (academyInput && (!isRecord(academyInput) ||
+      (academyInput.prospects !== undefined && !Array.isArray(academyInput.prospects)) ||
+      (academyInput.members !== undefined && !Array.isArray(academyInput.members)) ||
+      (academyInput.alumni !== undefined && !Array.isArray(academyInput.alumni)))) return null;
+    const academy = academyInput ? { ...academyInput, prospects: (academyInput.prospects ?? []).map(player => ({ ...player, age: Math.max(9, Math.min(16, player.age ?? 16)) })), members: (academyInput.members ?? []).map(player => ({ ...player, age: Math.max(9, player.age ?? 9) })), alumni: (academyInput.alumni ?? []).map(player => ({ ...player, age: Math.max(19, player.age ?? 19) })), league: academyInput.league ?? createInitialAcademy(value.clock.season).league, coach: academyInput.coach ?? null, reputation: academyInput.reputation ?? 0, eventsPlayed: academyInput.eventsPlayed ?? 0, tournamentWins: academyInput.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
     if (!Array.isArray(academy.prospects) || !Array.isArray(academy.members) ||
       !Number.isInteger(academy.capacity) || academy.capacity < 1 ||
       academy.members.length > academy.capacity) return null;
