@@ -3,7 +3,8 @@ import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy
 import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
-import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";\nimport { DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
+import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
+import { DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -23,7 +24,9 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);\n  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);
+  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
   const [result, setResult] = useState<MatchResult | null>(() => savedCareer?.result ?? null);
   const [history, setHistory] = useState<MatchResult[]>(() => savedCareer?.history ?? []);
   const [busy, setBusy] = useState(false);
