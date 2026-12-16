@@ -13,6 +13,7 @@ export type YouthPlayer = Player & {
   region: string;
   generated?: boolean;
   nationality?: string;
+  careerStatus?: "free-agent" | "contracted";
   professionalTeam?: string | null;
   professionalSalary?: number;
   professionalContractYears?: number;
@@ -119,12 +120,13 @@ function createGraduateOffers(player: YouthPlayer): YouthPlayer {
   const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
   const count = player.potential >= 88 ? 3 : player.potential >= 80 ? 2 : 1;
   const seed = player.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const offers = Array.from({ length: count }, (_, index) => {
+  const isFreeAgent = seed % 3 === 0;
+  const offers = isFreeAgent ? [] : Array.from({ length: count }, (_, index) => {
     const team = graduateClubs[(seed + index * 3) % graduateClubs.length];
     const salary = Math.round((1_800 + overall * 48 + player.potential * 24 + index * 350) / 100) * 100;
     return { team, salary, years: 2 + ((seed + index) % 2) };
   });
-  return { ...player, professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: offers };
+  return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: offers };
 }
 export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offerIndex: number): AcademyState {
   const alumni = academy.alumni ?? [];
@@ -133,7 +135,7 @@ export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offer
   if (player.professionalTeam) throw new Error("Este jogador já tem contrato profissional.");
   const offer = player.professionalOffers?.[offerIndex];
   if (!offer) throw new Error("Proposta profissional indisponível.");
-  const updated = { ...player, professionalTeam: offer.team, professionalSalary: offer.salary, professionalContractYears: offer.years, professionalOffers: [], careerHistory: [...(player.careerHistory ?? ["Graduado da academia"]), `Assinou por ${offer.team} — contrato de ${offer.years} anos`] };
+  const updated = { ...player, careerStatus: "contracted" as const, professionalTeam: offer.team, professionalSalary: offer.salary, professionalContractYears: offer.years, professionalOffers: [], careerHistory: [...(player.careerHistory ?? ["Graduado da academia"]), `Assinou por ${offer.team} — contrato de ${offer.years} anos`] };
   return { ...academy, alumni: alumni.map(member => member.id === alumniId ? updated : member) };
 }
 
