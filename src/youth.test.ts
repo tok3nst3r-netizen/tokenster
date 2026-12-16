@@ -4,6 +4,12 @@ import { createInitialTransferState } from "./transfers";
 import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
+  it("graduates academy members after age 18 and keeps an alumni record", () => {
+    const academy = { ...createInitialAcademy(), members: [{ ...createInitialAcademy().prospects[0], id: "veteran-academy", age: 18 }] };
+    const result = advanceAcademyMonth(academy, true).academy;
+    expect(result.members.some(player => player.id === "veteran-academy")).toBe(false);
+    expect(result.alumni.some(player => player.id === "veteran-academy" && player.age === 19)).toBe(true);
+  });
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
     expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
