@@ -14,6 +14,10 @@ export type AcademyState = {
   members: YouthPlayer[];
   capacity: number;
   intakeSeason: number;
+  coach: { name: string; salary: number; trainingBonus: number } | null;
+  reputation: number;
+  eventsPlayed: number;
+  tournamentWins: number;
 };
 const names = ["Kovu","Mika","Sol","Raze","Nori","Jett","Kira","Talon","Aero","Zed","Mako","Lux"];
 const roles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];
@@ -97,7 +101,7 @@ export function competeAcademyTournament(academy: AcademyState): AcademyTourname
   const difficulty = 65 + (eventNumber % 4) * 3 + Math.min(academy.reputation, 12);
   const won = rating >= difficulty;
   const prize = won ? 18_000 + Math.max(0, rating - difficulty) * 1_000 : 3_000;
-  const members = academy.members.map((player, index) => {
+  const members = academy.members.map(player => {
     const focus = player.focus;
     const gain = won && player[focus] < player.potential ? 1 : 0;
     return gain ? { ...player, [focus]: Math.min(player.potential, player[focus] + gain) } : player;
