@@ -13,6 +13,11 @@ export type YouthPlayer = Player & {
   region: string;
   generated?: boolean;
   nationality?: string;
+  professionalTeam?: string | null;
+  professionalSalary?: number;
+  professionalContractYears?: number;
+  careerHistory?: string[];
+  professionalOffers?: { team: string; salary: number; years: number }[];
 };
 export type AcademyState = {
   prospects: YouthPlayer[];
@@ -109,6 +114,29 @@ export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: 
   if (!academy.members.some(player => player.id === id)) throw new Error("Jogador da academia não encontrado.");
   return { ...academy, members: academy.members.map(player => player.id === id ? { ...player, focus } : player) };
 }
+const graduateClubs = ["Nexus Esports", "Iron Wolves", "Nova Five", "Vertex Gaming", "Redline Esports", "Aurora Club"];
+function createGraduateOffers(player: YouthPlayer): YouthPlayer {
+  const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
+  const count = player.potential >= 88 ? 3 : player.potential >= 80 ? 2 : 1;
+  const seed = player.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const offers = Array.from({ length: count }, (_, index) => {
+    const team = graduateClubs[(seed + index * 3) % graduateClubs.length];
+    const salary = Math.round((1_800 + overall * 48 + player.potential * 24 + index * 350) / 100) * 100;
+    return { team, salary, years: 2 + ((seed + index) % 2) };
+  });
+  return { ...player, professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: offers };
+}
+export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offerIndex: number): AcademyState {
+  const alumni = academy.alumni ?? [];
+  const player = alumni.find(member => member.id === alumniId);
+  if (!player) throw new Error("Jogador alumni não encontrado.");
+  if (player.professionalTeam) throw new Error("Este jogador já tem contrato profissional.");
+  const offer = player.professionalOffers?.[offerIndex];
+  if (!offer) throw new Error("Proposta profissional indisponível.");
+  const updated = { ...player, professionalTeam: offer.team, professionalSalary: offer.salary, professionalContractYears: offer.years, professionalOffers: [], careerHistory: [...(player.careerHistory ?? ["Graduado da academia"]), `Assinou por ${offer.team} — contrato de ${offer.years} anos`] };
+  return { ...academy, alumni: alumni.map(member => member.id === alumniId ? updated : member) };
+}
+
 export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
   const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? Math.min(17, player.age + 1) : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
   const developed: string[] = [];
@@ -125,7 +153,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
   const graduates = seasonEnd ? agedMembers.filter(player => player.age > 21) : [];
   const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 21) : agedMembers;
-  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates].slice(-20), league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)].slice(-20), league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
@@ -150,6 +178,7 @@ export function promoteYouthPlayer(academy: AcademyState, state: TransferState, 
 export function signAcademyAlumni(academy: AcademyState, state: TransferState, alumniId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const graduate = (academy.alumni ?? []).find(player => player.id === alumniId);
   if (!graduate) throw new Error("Jogador alumni não encontrado.");
+  if (graduate.professionalTeam) throw new Error("O jogador tem contrato noutro clube e não está disponível.");
   if (state.team.players.some(player => player.id === graduate.id)) throw new Error("Este jogador já pertence à equipa principal.");
   const temporaryAcademy = { ...academy, members: [...academy.members, graduate] };
   const signed = promoteYouthPlayer(temporaryAcademy, state, alumniId, outgoingId, salary);
