@@ -37,6 +37,7 @@ export default function App() {
   };
   const updatePlayer = (id: string, value: string) => {
     setHome(old => ({ ...old, players: old.players.map(p => p.id === id ? { ...p, name: value } : p) }));
+    setTransferState(old => ({ ...old, team: { ...old.team, players: old.team.players.map(p => p.id === id ? { ...p, name: value } : p) } }));
   };
 
   return <main className="shell">
