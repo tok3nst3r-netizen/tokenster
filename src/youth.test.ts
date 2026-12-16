@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
 
 describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
@@ -9,6 +9,18 @@ describe("youth academy", () => {
     expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
     expect(createInitialAcademy().prospects.every(player => ["Ranked", "FACEIT"].includes(player.discoveryMode))).toBe(true);
     expect(createInitialAcademy().prospects.some(player => player.affiliationTeam)).toBe(true);
+  });
+  it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
+    const base = createInitialAcademy();
+    const ranked = discoverYouthProspect(base, "Ranked");
+    const faceit = discoverYouthProspect(base, "FACEIT");
+    expect(ranked.prospect.discoveryMode).toBe("Ranked");
+    expect(faceit.prospect.discoveryMode).toBe("FACEIT");
+    expect(ranked.prospect.age).toBeGreaterThanOrEqual(9);
+    expect(ranked.prospect.age).toBeLessThanOrEqual(16);
+    expect(["Europa","América do Sul","América do Norte","Ásia","CIS"]).toContain(faceit.prospect.region);
+    expect(ranked.academy.prospects.length).toBe(6);
+    expect(typeof faceit.prospect.affiliationTeam === "string" || faceit.prospect.affiliationTeam === null).toBe(true);
   });
   it("reveals prospects through scouting and signs only sufficiently scouted talent", () => {
     let academy = createInitialAcademy();
