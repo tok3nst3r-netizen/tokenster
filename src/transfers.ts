@@ -4,7 +4,8 @@ export type Contract = { playerId: string; salary: number; years: number; signin
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
 export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
-export function regionalInfluenceLevel(influence: Record<string, number> | undefined, region: Region): number {
+export function regionalInfluenceLevel(influence: Record<string, number> | undefined, region: string): number {
+  if (!REGIONS.includes(region as Region)) return 0;
   const value = influence?.[region] ?? 0;
   return Number.isFinite(value) ? Math.max(0, Math.min(30, Math.floor(value))) : 0;
 }
