@@ -133,6 +133,7 @@ describe("career progression", () => {
     duplicateAcademyPlayer.academy.members.push({ ...duplicateAcademyPlayer.academy.prospects[0] });
     expect(parseCareer(JSON.stringify(duplicateAcademyPlayer))).toBeNull();
     const invalidTrainingFocus = JSON.parse(serializeCareer(save));
+    invalidTrainingFocus.academy.members.push({ ...invalidTrainingFocus.academy.prospects[0], id: "academy-member-test" });
     invalidTrainingFocus.academy.members[0].focus = "unlimited";
     expect(parseCareer(JSON.stringify(invalidTrainingFocus))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
