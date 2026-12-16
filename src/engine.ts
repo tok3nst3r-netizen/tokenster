@@ -113,7 +113,13 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const loserPlayers = losingTeam.players;
     const fragWeights = winnerPlayers.map(p => p.aim * 0.65 + p.gamesense * 0.2 + p.consistency * 0.15);
     const mvp = choose(winnerPlayers, fragWeights);
-    const method = choose(["Eliminação", "Explosão da bomba", "Desativação", "Tempo esgotado"], [0.55, 0.25, 0.12, 0.08]);
+    const winnerSide: Side = winner === "home" ? homeSide : awaySide;
+    const method = winnerSide === "T"
+      ? choose(["Eliminação", "Explosão da bomba"], [0.68, 0.32])
+      : choose(["Eliminação", "Desativação", "Tempo esgotado"], [0.58, 0.27, 0.15]);
+    const bombPlanted = method === "Explosão da bomba" || method === "Desativação";
+    const homePlanter = homeSide === "T" && bombPlanted ? choose(home.players, [1, 1, 1, 1, 1]) : undefined;
+    const awayPlanter = awaySide === "T" && bombPlanted ? choose(away.players, [1, 1, 1, 1, 1]) : undefined;
     const kills = 3 + Math.floor(Math.random() * 3);
     const sortedLosers = [...loserPlayers].sort(() => Math.random() - 0.5);
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
@@ -130,15 +136,17 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const homeAwards = awardRoundMoney({
       players: home.players, cash: homeCash, winner: winner === "home", side: homeSide,
       lossStreak: homeLossStreak, method, killsAgainst: winner === "home" ? kills : 0,
-      planted: method === "Explosão da bomba" && homeSide === "T",
-      planterId: method === "Explosão da bomba" && winner === "home" && homeSide === "T" ? mvp.id : undefined,
+      planted: bombPlanted && homeSide === "T",
+      planterId: homePlanter?.id,
+      defuserId: method === "Desativação" && homeSide === "CT" ? mvp.id : undefined,
       individualBonuses: Object.fromEntries(home.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(homeBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
     });
     const awayAwards = awardRoundMoney({
       players: away.players, cash: awayCash, winner: winner === "away", side: awaySide,
       lossStreak: awayLossStreak, method, killsAgainst: winner === "away" ? kills : 0,
-      planted: method === "Explosão da bomba" && awaySide === "T",
-      planterId: method === "Explosão da bomba" && winner === "away" && awaySide === "T" ? mvp.id : undefined,
+      planted: bombPlanted && awaySide === "T",
+      planterId: awayPlanter?.id,
+      defuserId: method === "Desativação" && awaySide === "CT" ? mvp.id : undefined,
       individualBonuses: Object.fromEntries(away.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(awayBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
     });
     homeCash = homeAwards.cash;
@@ -154,6 +162,12 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   };
 
   for (let i = 0; i < 24 && score[0] < 13 && score[1] < 13; i++) {
+    if (i === 12) {
+      homeCash = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
+      awayCash = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
+      homeLossStreak = 1;
+      awayLossStreak = 1;
+    }
     const homeSide: Side = i < 12 ? "CT" : "T";
     playRound(homeSide);
   }
