@@ -56,9 +56,9 @@ export function parseCareer(raw: string | null): CareerSave | null {
     const finance = value.transferState.finance;
     if (!isRecord(finance) || ![finance.transferBudget, finance.wageBudget, finance.monthlyWages, finance.operatingCash].every(isNonNegativeFinite)) return null;
     if (!isRecord(value.transferState.contracts) || Object.entries(value.transferState.contracts).some(([id, raw]) =>
-      !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) ||
+      !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) || raw.salary < 1 ||
       !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||
-      !isNonNegativeFinite(raw.signingBonus) || !Number.isInteger(raw.monthsRemaining) ||
+      !isNonNegativeFinite(raw.signingBonus) || !Number.isInteger(raw.monthsRemaining) || (raw.monthsRemaining as number) < 0 ||
       !isNonNegativeFinite(raw.potential) || (raw.potential as number) > 100)) return null;
     if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "manual"].includes(value.buyStrategy) ||
       !isRecord(value.manualLoadout) || Object.values(value.manualLoadout).some(item => typeof item !== "string")) return null;
