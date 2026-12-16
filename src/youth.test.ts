@@ -129,6 +129,10 @@ describe("youth academy", () => {
     expect(signed.fee).toBe(0);
     const updatedAcademy = markAlumniAsContracted(academy, player.id, "Atlantic Five", marketPlayer.askingSalary, 3);
     expect(updatedAcademy.alumni.find(member => member.id === player.id)?.professionalTeam).toBe("Atlantic Five");
+    const crowded = { ...initial, market: [...initial.market, ...Array.from({ length: 32 }, (_, index) => ({ ...initial.market[0], id: `old-alumni-${index}`, alumniId: `old-alumni-${index}`, freeAgent: true, value: 0 }))] };
+    const preserved = addGraduatesToFreeAgentMarket(crowded, [player]);
+    expect(preserved.market.filter(member => member.alumniId)).toHaveLength(33);
+    expect(preserved.market.some(member => member.alumniId === player.id)).toBe(true);
   });
   it("keeps graduates without immediate offers in the free-agent pool until signed", () => {
     const base = createInitialAcademy();
