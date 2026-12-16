@@ -10,6 +10,7 @@ export type YouthPlayer = Player & {
   developmentRate: number;
   discoveryMode: "Ranked" | "FACEIT";
   affiliationTeam: string | null;
+  region: string;
 };
 export type AcademyState = {
   prospects: YouthPlayer[];
@@ -45,11 +46,38 @@ export function createInitialAcademy(season = 1): AcademyState {
         focus: "aim", developmentRate: 1 + (i % 3) * 0.25,
         discoveryMode: (i + season) % 3 === 0 ? "FACEIT" : "Ranked",
         affiliationTeam: (i + season) % 4 === 0 ? scoutingClubs[(i + season) % scoutingClubs.length] : null,
+        region: ["Europa","América do Sul","América do Norte","Ásia","CIS"][(i + season) % 5],
       };
     }),
     members: [],
   };
 }
+
+export type YouthDiscoveryMode = "Ranked" | "FACEIT";
+export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscoveryMode): { academy: AcademyState; prospect: YouthPlayer; performance: number } {
+  const seed = academy.intakeSeason * 97 + academy.eventsPlayed * 31 + academy.prospects.length * 13 + (mode === "FACEIT" ? 41 : 7);
+  const roll = (offset: number) => { const value = Math.sin(seed * 12.9898 + offset * 78.233) * 43758.5453; return value - Math.floor(value); };
+  const names = ["Alex","Noah","Luka","Tiago","Milan","Elias","Rui","Dani","Niko","Sam","Ivo","Leon"];
+  const surnames = ["Costa","Silva","Novak","Petrov","Moreau","Lind","Kovac","Santos","Berg","Ivanov","Rossi","Meyer"];
+  const regions = ["Europa","América do Sul","América do Norte","Ásia","CIS"];
+  const age = 9 + Math.floor(roll(1) * 8);
+  const performance = Math.round(48 + roll(2) * 50 + (mode === "FACEIT" ? 4 : 0));
+  const region = regions[Math.floor(roll(3) * regions.length)];
+  const linked = roll(4) > 0.62;
+  const prospect: YouthPlayer = {
+    id: `scout-${mode.toLowerCase()}-s${academy.intakeSeason}-e${academy.eventsPlayed + 1}-${academy.prospects.length + 1}`,
+    name: `${names[Math.floor(roll(5) * names.length)]} ${surnames[Math.floor(roll(6) * surnames.length)]}`,
+    role: roles[Math.floor(roll(7) * roles.length)], age,
+    aim: clamp(48 + performance * .35 + roll(8) * 8), gamesense: clamp(45 + performance * .34 + roll(9) * 9),
+    utility: clamp(43 + performance * .32 + roll(10) * 10), consistency: clamp(46 + performance * .3 + roll(11) * 8),
+    potential: Math.min(99, 68 + Math.floor(performance * .27)), scouting: 10,
+    focus: "aim", developmentRate: 1 + roll(12) * .5, discoveryMode: mode,
+    affiliationTeam: linked ? scoutingClubs[Math.floor(roll(13) * scoutingClubs.length)] : null,
+    region,
+  };
+  return { academy: { ...academy, prospects: [...academy.prospects, prospect].slice(-12), eventsPlayed: academy.eventsPlayed + 1 }, prospect, performance };
+}
+
 export function scoutYouthPlayer(academy: AcademyState, id: string): AcademyState {
   const prospect = academy.prospects.find(player => player.id === id);
   if (!prospect) throw new Error("Prospecto não encontrado.");
