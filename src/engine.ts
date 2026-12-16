@@ -101,7 +101,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
   let homeInventory: Record<string, PlayerInventory> = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
   let awayInventory: Record<string, PlayerInventory> = Object.fromEntries(away.players.map(p => [p.id, emptyInventory()]));
-  const applyBuysToInventory = (players: Player[], buys: ReturnType<typeof planTeamBuy>["players"], inventory: Record<string, PlayerInventory>) => {
+  const applyBuysToInventory = (buys: ReturnType<typeof planTeamBuy>["players"], inventory: Record<string, PlayerInventory>) => {
     for (const buy of buys) {
       const current = inventory[buy.playerId] ?? emptyInventory();
       for (const item of buy.purchases) {
@@ -124,8 +124,8 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     awayBuy.spent = awayBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
     homeBuy.averagePower = homeBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / homeBuy.players.length;
     awayBuy.averagePower = awayBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / awayBuy.players.length;
-    applyBuysToInventory(home.players, homeBuy.players, homeInventory);
-    applyBuysToInventory(away.players, awayBuy.players, awayInventory);
+    applyBuysToInventory(homeBuy.players, homeInventory);
+    applyBuysToInventory(awayBuy.players, awayInventory);
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
