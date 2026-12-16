@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -56,6 +56,15 @@ describe("transfer market", () => {
     expect(() => awardRegionalInfluence(state, ["PT"], 0)).toThrow("entre 1 e 30");
     expect(() => awardRegionalInfluence(state, ["PT"], 31)).toThrow("entre 1 e 30");
     expect(awardRegionalInfluence(state, ["PT"], 30).regionalInfluence.Iberia).toBe(30);
+  });
+
+  it("formats contract time remaining without negative month counts", () => {
+    expect(contractTimeLabel(8)).toBe("8 meses restantes");
+    expect(contractTimeLabel(1)).toBe("1 mês restante");
+    expect(contractTimeLabel(0)).toBe("Expira este mês");
+    expect(contractTimeLabel(-1)).toBe("Expirado há 1 mês");
+    expect(contractTimeLabel(-4)).toBe("Expirado há 4 meses");
+    expect(contractTimeLabel(Number.NaN)).toBe("Prazo inválido");
   });
 
   it("distinguishes active, expiring and expired contracts", () => {
