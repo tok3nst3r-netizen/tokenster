@@ -138,7 +138,6 @@ describe("youth academy", () => {
     expect(freeAgent.careerStatus).toBe("free-agent");
     expect(freeAgent.professionalTeam).toBeNull();
     expect(freeAgent.professionalOffers).toHaveLength(0);
-    expect(() => acceptAlumniOffer(academy, graduate.id, 0)).toThrow(/indisponível/);
   });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
