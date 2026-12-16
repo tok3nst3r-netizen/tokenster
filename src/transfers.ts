@@ -1,7 +1,7 @@
 import type { Player, Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
-export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number };
+export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean };
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[] };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
@@ -81,7 +81,7 @@ export function negotiateTransfer(
 }
 
 export type CareerClock = { season: number; month: number };
-export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };
+export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };\n\nconst generatedNames = ["Alex","Mateo","Luca","Noah","Elias","Dario","Iker","Milan","Tomas","Nikolai","Leon","Artem","Tiago","Rafael","Jules","Oscar","Filip","Enzo","Sami","Viktor","Andrei","Kai","Hugo","Marek"];\nconst surnames = ["Varga","Costa","Novak","Silva","Petrov","Moreau","Lind","Kovac","Rossi","Santos","Berg","Ivanov","Ferreira","Muller","Popov","Dubois","Nielsen","Keller"];\nconst nationalities = ["PT","BR","FR","DE","DK","SE","PL","UA","ES","FI","RO","IT"];\nconst personalities = ["Disciplinado","Frio sob pressão","Líder natural","Arriscado","Trabalhador","Competitivo"];\nconst generatedRoles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];\nconst seeded = (seed:number) => { const x=Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.floor(x); };\nexport function generateYouthClass(season:number,count=8): MarketPlayer[] {\n  if (!Number.isInteger(season)||season<1||!Number.isInteger(count)||count<1||count>30) throw new Error("Geração de jogadores inválida.");\n  return Array.from({length:count},(_,i)=>{ const seed=season*101+i*17; const pick=(list:string[],offset=0)=>list[Math.floor(seeded(seed+offset)*list.length)]; const age=16+Math.floor(seeded(seed+1)*8); const base=Math.min(88,52+season*1.2+Math.floor(seeded(seed+2)*20)); const aim=Math.min(96,base+Math.floor(seeded(seed+3)*12)); const gamesense=Math.min(96,base-3+Math.floor(seeded(seed+4)*15)); const utility=Math.min(96,base-5+Math.floor(seeded(seed+5)*17)); const consistency=Math.min(96,base-2+Math.floor(seeded(seed+6)*14)); const stats={aim,gamesense,utility,consistency}; const overall=playerOverall(stats); const role=generatedRoles[Math.floor(seeded(seed+7)*generatedRoles.length)]; const id=\`regen-s\${season}-\${i+1}\`; return {id,name:\`\${pick(generatedNames,8)} \${pick(surnames,9)}\`,role,...stats,age,nationality:pick(nationalities,10),personality:pick(personalities,11),generated:true,value:estimatePlayerValue(stats,age),askingSalary:Math.round((overall*115+1500)/100)*100,contractYears:2+Math.floor(seeded(seed+12)*3),potential:Math.min(99,overall+(age<=19?12:age<=22?8:4))}; });\n}\n
 
 export function renewContract(state: TransferState, playerId: string, offeredSalary: number, years: number): TransferState {
   const player = state.team.players.find(member => member.id === playerId);
