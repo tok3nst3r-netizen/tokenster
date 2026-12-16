@@ -1,4 +1,4 @@
-import { START_MONEY, awardRoundMoney, planTeamBuy, type BuyStrategy } from "./economy";
+import { START_MONEY, awardRoundMoney, planTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -98,7 +98,6 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const awaySide: Side = homeSide === "CT" ? "T" : "CT";
     const homeBuy = planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
     const awayBuy = planTeamBuy(away.players, awayCash, awaySide, "balanced");
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
@@ -117,9 +116,11 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const method = choose(["Eliminação", "Explosão da bomba", "Desativação", "Tempo esgotado"], [0.55, 0.25, 0.12, 0.08]);
     const kills = 3 + Math.floor(Math.random() * 3);
     const sortedLosers = [...loserPlayers].sort(() => Math.random() - 0.5);
+    const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     for (let i = 0; i < kills; i++) {
       const killer = choose(winnerPlayers, fragWeights);
       stats[killer.id].kills++;
+      roundKills[killer.id]++;
       const victim = sortedLosers[i % sortedLosers.length];
       stats[victim.id].deaths++;
     }
@@ -129,14 +130,16 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const homeAwards = awardRoundMoney({
       players: home.players, cash: homeCash, winner: winner === "home", side: homeSide,
       lossStreak: homeLossStreak, method, killsAgainst: winner === "home" ? kills : 0,
-      planted: method === "Explosão da bomba",
-      planterId: method === "Explosão da bomba" ? mvp.id : undefined,
+      planted: method === "Explosão da bomba" && homeSide === "T",
+      planterId: method === "Explosão da bomba" && winner === "home" && homeSide === "T" ? mvp.id : undefined,
+      individualBonuses: Object.fromEntries(home.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(homeBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
     });
     const awayAwards = awardRoundMoney({
       players: away.players, cash: awayCash, winner: winner === "away", side: awaySide,
       lossStreak: awayLossStreak, method, killsAgainst: winner === "away" ? kills : 0,
-      planted: method === "Explosão da bomba" && winner === "away",
-      planterId: method === "Explosão da bomba" && winner === "away" ? mvp.id : undefined,
+      planted: method === "Explosão da bomba" && awaySide === "T",
+      planterId: method === "Explosão da bomba" && winner === "away" && awaySide === "T" ? mvp.id : undefined,
+      individualBonuses: Object.fromEntries(away.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(awayBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
     });
     homeCash = homeAwards.cash;
     awayCash = awayAwards.cash;
