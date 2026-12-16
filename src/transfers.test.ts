@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -56,6 +56,15 @@ describe("transfer market", () => {
     expect(() => awardRegionalInfluence(state, ["PT"], 0)).toThrow("entre 1 e 30");
     expect(() => awardRegionalInfluence(state, ["PT"], 31)).toThrow("entre 1 e 30");
     expect(awardRegionalInfluence(state, ["PT"], 30).regionalInfluence.Iberia).toBe(30);
+  });
+
+  it("distinguishes active, expiring and expired contracts", () => {
+    expect(getContractStatus({ monthsRemaining: 8 })).toBe("active");
+    expect(getContractStatus({ monthsRemaining: 3 })).toBe("expiring");
+    expect(getContractStatus({ monthsRemaining: 1 })).toBe("expiring");
+    expect(getContractStatus({ monthsRemaining: 0 })).toBe("expired");
+    expect(getContractStatus({ monthsRemaining: -2 })).toBe("expired");
+    expect(getContractStatus({ monthsRemaining: Number.NaN })).toBe("expired");
   });
 
   it("starts with five contracts and a defined monthly wage bill", () => {
