@@ -118,9 +118,13 @@ describe("career progression", () => {
     const invalidFinance = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, finance: { ...transferState.finance, operatingCash: -1 } } };
     const invalidContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], salary: Number.NaN } } } };
     const invalidStrategy = { ...JSON.parse(serializeCareer(save)), buyStrategy: "unknown" };
+    const expiredNegativeContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], monthsRemaining: -1 } } } };
+    const zeroSalaryContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], salary: 0 } } } };
     expect(parseCareer(JSON.stringify(invalidFinance))).toBeNull();
     expect(parseCareer(JSON.stringify(invalidContract))).toBeNull();
     expect(parseCareer(JSON.stringify(invalidStrategy))).toBeNull();
+    expect(parseCareer(JSON.stringify(expiredNegativeContract))).toBeNull();
+    expect(parseCareer(JSON.stringify(zeroSalaryContract))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
     expect(parseCareer(JSON.stringify(legacy))).toBeNull();
     const malformedAcademyPlayer = JSON.parse(serializeCareer(save));
