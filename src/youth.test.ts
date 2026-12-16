@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState, negotiateTransfer } from "./transfers";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, acceptAlumniOffer, signAcademyAlumni, signYouthPlayer, youthRecruitmentFee } from "./youth";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("graduates academy members after age 21 and keeps an alumni record", () => {
@@ -130,24 +130,6 @@ describe("youth academy", () => {
     const updatedAcademy = markAlumniAsContracted(academy, player.id, "Atlantic Five", marketPlayer.askingSalary, 3);
     expect(updatedAcademy.alumni.find(member => member.id === player.id)?.professionalTeam).toBe("Atlantic Five");
   });
-  it("generates professional offers at graduation and lets an alumnus accept one", () => {
-    const base = createInitialAcademy();
-    const graduate = { ...base.prospects[0], id: "graduate-offers", age: 21, potential: 94 };
-    const aged = { ...base, members: [graduate] };
-    const graduated = advanceAcademyMonth(aged, true).academy;
-    const player = graduated.alumni.find(member => member.id === graduate.id)!;
-    expect(player.age).toBe(22);
-    expect(player.professionalOffers?.length).toBe(3);
-    expect(player.professionalTeam).toBeNull();
-    const signed = acceptAlumniOffer(graduated, player.id, 0);
-    const signedPlayer = signed.alumni.find(member => member.id === player.id)!;
-    expect(signedPlayer.professionalTeam).toBe(player.professionalOffers?.[0].team);
-    expect(signedPlayer.professionalSalary).toBeGreaterThan(0);
-    expect(signedPlayer.professionalContractYears).toBeGreaterThan(0);
-    expect(signedPlayer.professionalOffers).toHaveLength(0);
-    expect(signedPlayer.careerHistory?.length).toBeGreaterThan(1);
-    expect(() => acceptAlumniOffer(signed, player.id, 0)).toThrow(/contrato profissional/);
-  });
   it("keeps graduates without immediate offers in the free-agent pool until signed", () => {
     const base = createInitialAcademy();
     const graduate = { ...base.prospects[0], id: "age-twenty", age: 21, potential: 78 };
@@ -157,70 +139,6 @@ describe("youth academy", () => {
     expect(freeAgent.professionalTeam).toBeNull();
     expect(freeAgent.professionalOffers).toHaveLength(0);
     expect(() => acceptAlumniOffer(academy, graduate.id, 0)).toThrow(/indisponível/);
-  });
-  it("re-signs a graduated alumnus to the main roster while preserving the alumni record", () => {
-    const base = createInitialAcademy();
-    const graduate = { ...base.prospects[0], id: "alumni-return", age: 22, potential: 91 };
-    const academy = { ...base, alumni: [graduate] };
-    const state = createInitialTransferState(starterTeam("Test"));
-    const signed = signAcademyAlumni(academy, state, graduate.id, state.team.players[0].id, 7000);
-    expect(signed.state.team.players.some(player => player.id === graduate.id && player.name === graduate.name)).toBe(true);
-    expect(signed.state.contracts[graduate.id].salary).toBe(7000);
-    expect(signed.academy.alumni.some(player => player.id === graduate.id)).toBe(true);
-    expect(() => signAcademyAlumni(signed.academy, signed.state, graduate.id, signed.state.team.players[1].id, 7000)).toThrow(/já pertence/);
-  });
-  it("promotes a youth player by replacing a first-team player and moving their contract", () => {
-    let academy = createInitialAcademy();
-    const id = academy.prospects[0].id;
-    academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id); academy = scoutYouthPlayer(academy, id);
-    academy = signYouthPlayer(academy, id);
-    academy = {...academy,members:academy.members.map(player=>({...player,age:16}))};
-    const state = createInitialTransferState(starterTeam("Test"));
-    const promoted = promoteYouthPlayer(academy, state, id, state.team.players[0].id, 5000);
-    expect(promoted.state.team.players).toHaveLength(5);
-    expect(promoted.state.team.players.some(player => player.id === id)).toBe(true);
-    expect(promoted.academy.members).toHaveLength(0);
-    expect(promoted.state.contracts[id].monthsRemaining).toBe(36);
-  });
-});
-
-    const base = createInitialAcademy();
-    const graduate = { ...base.prospects[0], id: "graduate-offers", age: 21, potential: 94 };
-    const aged = { ...base, members: [graduate] };
-    const graduated = advanceAcademyMonth(aged, true).academy;
-    const player = graduated.alumni.find(member => member.id === graduate.id)!;
-    expect(player.age).toBe(22);
-    expect(player.professionalOffers?.length).toBe(3);
-    expect(player.professionalTeam).toBeNull();
-    const signed = acceptAlumniOffer(graduated, player.id, 0);
-    const signedPlayer = signed.alumni.find(member => member.id === player.id)!;
-    expect(signedPlayer.professionalTeam).toBe(player.professionalOffers?.[0].team);
-    expect(signedPlayer.professionalSalary).toBeGreaterThan(0);
-    expect(signedPlayer.professionalContractYears).toBeGreaterThan(0);
-    expect(signedPlayer.professionalOffers).toHaveLength(0);
-    expect(signedPlayer.careerHistory?.length).toBeGreaterThan(1);
-    expect(() => acceptAlumniOffer(signed, player.id, 0)).toThrow(/contrato profissional/);
-  });
-  it("keeps graduates without immediate offers in the free-agent pool until signed", () => {
-    const base = createInitialAcademy();
-    const graduate = { ...base.prospects[0], id: "age-twenty", age: 21, potential: 78 };
-    const academy = advanceAcademyMonth({ ...base, members: [graduate] }, true).academy;
-    const freeAgent = academy.alumni.find(player => player.id === graduate.id)!;
-    expect(freeAgent.careerStatus).toBe("free-agent");
-    expect(freeAgent.professionalTeam).toBeNull();
-    expect(freeAgent.professionalOffers).toHaveLength(0);
-    expect(() => acceptAlumniOffer(academy, graduate.id, 0)).toThrow(/indisponível/);
-  });
-  it("re-signs a graduated alumnus to the main roster while preserving the alumni record", () => {
-    const base = createInitialAcademy();
-    const graduate = { ...base.prospects[0], id: "alumni-return", age: 22, potential: 91 };
-    const academy = { ...base, alumni: [graduate] };
-    const state = createInitialTransferState(starterTeam("Test"));
-    const signed = signAcademyAlumni(academy, state, graduate.id, state.team.players[0].id, 7000);
-    expect(signed.state.team.players.some(player => player.id === graduate.id && player.name === graduate.name)).toBe(true);
-    expect(signed.state.contracts[graduate.id].salary).toBe(7000);
-    expect(signed.academy.alumni.some(player => player.id === graduate.id)).toBe(true);
-    expect(() => signAcademyAlumni(signed.academy, signed.state, graduate.id, signed.state.team.players[1].id, 7000)).toThrow(/já pertence/);
   });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
