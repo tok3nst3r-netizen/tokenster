@@ -1,0 +1,71 @@
+import { useMemo, useState } from "react";
+import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
+import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
+
+const initialHome = starterTeam("Atlantic Five");
+const initialAway = starterTeam("Rival Esports");
+initialAway.players = initialAway.players.map((p, i) => ({ ...p, id: `rival-${i}`, name: ["Kairo", "Vex", "Lynx", "Sage", "Orbit"][i], aim: p.aim + (i % 2 ? 3 : -2) }));
+initialAway.rating = 74;
+
+export default function App() {
+  const [home, setHome] = useState<Team>(initialHome);
+  const [away, setAway] = useState<Team>(initialAway);
+  const [map, setMap] = useState(MAPS[0]);
+  const [result, setResult] = useState<MatchResult | null>(null);
+  const [history, setHistory] = useState<MatchResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const homeAvg = useMemo(() => Math.round(home.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [home]);
+  const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
+
+  const play = () => {
+    setBusy(true);
+    window.setTimeout(() => {
+      const next = simulateMatch(home, away, map);
+      setResult(next);
+      setHistory(old => [next, ...old].slice(0, 8));
+      setBusy(false);
+    }, 350);
+  };
+  const updatePlayer = (id: string, value: string) => {
+    setHome(old => ({ ...old, players: old.players.map(p => p.id === id ? { ...p, name: value } : p) }));
+  };
+
+  return <main className="shell">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
+      <div className="version"><span className="live-dot"/> BUILD 1.3.0 <span className="divider-v"/> MATCH ENGINE</div>
+    </header>
+
+    <section className="hero">
+      <div className="hero-copy"><div className="eyebrow"><span/> MODO CARREIRA · SIMULAÇÃO</div><h1>Constrói a tua<br/><em>dinastia.</em></h1><p>Gere talento, prepara a equipa e domina o servidor. Cada ronda conta.</p></div>
+      <div className="hero-art"><div className="ring ring-a"/><div className="ring ring-b"/><div className="crosshair-big"><Crosshair size={116} strokeWidth={0.8}/></div><div className="hero-stat"><span>FORMATO</span><strong>MR12</strong><small>13 RONDAS PARA VENCER</small></div></div>
+    </section>
+
+    <section className="section-head"><div><span className="eyebrow">01 / CENTRO DE JOGO</span><h2>Próxima partida</h2></div><span className="tag"><Activity size={14}/> SIMULAÇÃO ATIVA</span></section>
+    <section className="match-card">
+      <div className="match-meta"><span><Shield size={14}/> COMPETIÇÃO REGIONAL</span><span>MAPA: <b>{map.toUpperCase()}</b></span><label>BO1</label></div>
+      <div className="versus">
+        <div className="team-block home-team"><div className="team-logo">AF</div><div><span>CASA · CT / T</span><h3>{home.name}</h3><small>FORÇA MÉDIA <b>{homeAvg}</b></small></div></div>
+        <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
+        <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
+      </div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
+    </section>
+
+    <section className="dashboard-grid">
+      <div className="panel roster-panel"><div className="panel-head"><div><span className="eyebrow">02 / PLANTEL</span><h2>O teu lineup</h2></div><span className="counter"><Users size={14}/> 5 / 5</span></div>
+        <div className="roster-list">{home.players.map((p, i) => <div className="player-row" key={p.id}><div className="player-number">0{i + 1}</div><div className="player-info"><input aria-label={`Nome de ${p.role}`} value={p.name} onChange={e => updatePlayer(p.id, e.target.value)}/><small>{p.role}</small></div><div className="player-bars"><span style={{ width: `${p.aim}%` }}/></div><strong>{Math.round((p.aim + p.gamesense + p.utility + p.consistency) / 4)}</strong></div>)}</div>
+        <div className="roster-foot"><span>RATING MÉDIO DO PLANTEL</span><strong>{homeAvg}<small> / 100</small></strong></div>
+      </div>
+      <div className="panel result-panel"><div className="panel-head"><div><span className="eyebrow">03 / ANÁLISE</span><h2>Relatório do jogo</h2></div><div className="panel-icon"><Activity size={17}/></div></div>
+        {result ? <><div className="result-summary"><div><span>RONDA FINAL</span><strong>{result.rounds.length}</strong></div><div><span>DURAÇÃO</span><strong>{result.durationMinutes}<small> min</small></strong></div><div><span>OVERTIMES</span><strong>{result.overtimeCount}</strong></div></div><div className="round-feed"><div className="feed-title">ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="feed-row" key={r.round}><span className={r.winner === "home" ? "win-dot" : "loss-dot"}/><b>R{String(r.round).padStart(2, "0")}</b><span>{r.winner === "home" ? home.name : away.name}</span><small>{r.method}</small><strong>{r.score[0]}:{r.score[1]}</strong></div>)}</div></> : <div className="empty-report"><div className="empty-icon"><Gamepad2 size={28}/></div><strong>Sem dados de partida</strong><p>Quando o jogo terminar, vais encontrar aqui o resumo tático e as rondas decisivas.</p></div>}
+      </div>
+    </section>
+
+    {result && <section className="panel stats-panel"><div className="panel-head"><div><span className="eyebrow">04 / PERFORMANCE</span><h2>Estatísticas individuais</h2></div><span className="tag"><Medal size={14}/> MATCH MVP: {[...home.players, ...away.players].sort((a,b) => result.playerStats[b.id].rating - result.playerStats[a.id].rating)[0]?.name}</span></div><div className="table-wrap"><table><thead><tr><th>JOGADOR</th><th>EQUIPA</th><th>K</th><th>D</th><th>A</th><th>RATING</th></tr></thead><tbody>{[...home.players, ...away.players].sort((a,b) => result.playerStats[b.id].rating - result.playerStats[a.id].rating).map(p => <tr key={p.id}><td><b>{p.name}</b><small>{p.role}</small></td><td>{home.players.some(x => x.id === p.id) ? home.name : away.name}</td><td>{result.playerStats[p.id].kills}</td><td>{result.playerStats[p.id].deaths}</td><td>{result.playerStats[p.id].assists}</td><td><strong className="rating">{result.playerStats[p.id].rating.toFixed(2)}</strong></td></tr>)}</tbody></table></div></section>}
+
+    <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
+    <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
+    <footer><span>CS2 MANAGER <b>1.3.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+  </main>;
+}
