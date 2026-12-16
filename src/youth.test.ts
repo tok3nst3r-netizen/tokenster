@@ -18,9 +18,12 @@ describe("youth academy", () => {
     expect(faceit.prospect.discoveryMode).toBe("FACEIT");
     expect(ranked.prospect.age).toBeGreaterThanOrEqual(9);
     expect(ranked.prospect.age).toBeLessThanOrEqual(16);
-    expect(["Europa","América do Sul","América do Norte","Ásia","CIS"]).toContain(faceit.prospect.region);
+    expect(["Iberia","South America","Nordics","Central Europe","Eastern Europe"]).toContain(faceit.prospect.region);
     expect(ranked.academy.prospects.length).toBe(6);
     expect(typeof faceit.prospect.affiliationTeam === "string" || faceit.prospect.affiliationTeam === null).toBe(true);
+    const regional = discoverYouthProspect(base, "Ranked", { Iberia: 30 });
+    expect(regional.prospect.region).toBe("Iberia");
+    expect(regional.prospect.potential).toBeGreaterThanOrEqual(ranked.prospect.potential - 10);
   });
   it("reveals prospects through scouting and signs only sufficiently scouted talent", () => {
     let academy = createInitialAcademy();
