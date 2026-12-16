@@ -5,7 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, signAcademyAlumni, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
