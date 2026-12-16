@@ -3,7 +3,7 @@ import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy
 import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
-import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
+import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";\nimport { DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -23,7 +23,7 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);\n  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
   const [result, setResult] = useState<MatchResult | null>(() => savedCareer?.result ?? null);
   const [history, setHistory] = useState<MatchResult[]>(() => savedCareer?.history ?? []);
   const [busy, setBusy] = useState(false);
@@ -31,9 +31,9 @@ export default function App() {
   const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
 
   useEffect(() => {
-    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock })); }
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics })); }
     catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
-  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock]);
+  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics]);
 
   const advanceMonth = () => {
     try {
@@ -46,7 +46,7 @@ export default function App() {
   const play = () => {
     setBusy(true);
     window.setTimeout(() => {
-      const next = simulateMatch(home, away, map, buyStrategy, manualLoadout);
+      const next = simulateMatch(home, away, map, buyStrategy, manualLoadout, tactics);
       setResult(next);
       setHistory(old => [next, ...old].slice(0, 8));
       setBusy(false);
@@ -60,7 +60,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 1.8.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 1.9.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -77,6 +77,18 @@ export default function App() {
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
       <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={busy}><Swords size={17}/>{busy ? "A SIMULAR..." : "SIMULAR PARTIDA"} <span>→</span></button></div>
+    </section>
+
+    <section className="panel career-panel">
+      <div className="panel-head"><div><span className="eyebrow">02 / PREPARAÇÃO</span><h2>Sala tática</h2></div><span className="tag">TÁTICAS COM IMPACTO NO MOTOR</span></div>
+      <div className="career-finance">
+        <label>ESTILO TR<select value={tactics.attack.style} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, style: e.target.value as TeamStyle } }))}><option value="aggressive">Agressivo</option><option value="balanced">Equilibrado</option><option value="defensive">Defensivo</option><option value="structured">Estruturado</option></select></label>
+        <label>ESTILO CT<select value={tactics.defence.style} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, style: e.target.value as TeamStyle } }))}><option value="aggressive">Agressivo</option><option value="balanced">Equilibrado</option><option value="defensive">Defensivo</option><option value="structured">Estruturado</option></select></label>
+        <label>AGRESSIVIDADE TR <input type="range" min="0" max="100" value={tactics.attack.aggression} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, aggression: Number(e.target.value) } }))}/><strong>{tactics.attack.aggression}</strong></label>
+        <label>UTILITÁRIOS CT <input type="range" min="0" max="100" value={tactics.defence.utilityFocus} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, utilityFocus: Number(e.target.value) } }))}/><strong>{tactics.defence.utilityFocus}</strong></label>
+      </div>
+      <div className="career-actions"><button className="play-btn" onClick={() => { const selected = runBestOfThreeVeto(["Mirage", "Nuke"], ["Inferno", "Ancient"]); setVeto(selected); setMap(selected.maps[0]); }}>GERAR VETO BO3 →</button><span>Veto automático com escolhas estratégicas pré-configuradas. O mapa da primeira escolha fica selecionado.</span></div>
+      {veto && <div className="economy-rounds"><div className="feed-title">SÉRIE À MELHOR DE TRÊS · {veto.maps.join(" / ")}</div>{veto.actions.map((action, i) => <div className="economy-round" key={i}><b>{action.team === "home" ? home.name : away.name}</b><span>{action.action === "ban" ? "BANIU" : "ESCOLHEU"}</span><strong>{action.map}</strong></div>)}<div className="economy-player"><b>DECIDER</b><strong>{veto.maps[2]}</strong></div></div>}
     </section>
 
     <section className="dashboard-grid">
@@ -147,6 +159,6 @@ export default function App() {
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
-    <footer><span>CS2 MANAGER <b>1.8.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+    <footer><span>CS2 MANAGER <b>1.9.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
   </main>;
 }
