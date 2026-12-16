@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, createInitialAcademy, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer } from "./youth";
 
 describe("youth academy", () => {
   it("creates a deterministic intake with five prospects", () => {
@@ -32,6 +32,25 @@ describe("youth academy", () => {
     const next = advanceAcademyMonth(academy, true).academy;
     expect(next.intakeSeason).toBe(2);
     expect(next.prospects).toHaveLength(10);
+  });
+
+  it("hires academy staff and gives the coach a monthly cost and training bonus", () => {
+    const academy = hireAcademyCoach(createInitialAcademy());
+    expect(academy.coach?.salary).toBe(4000);
+    expect(advanceAcademyMonth({ ...academy, members: [{ ...createInitialAcademy().prospects[0], scouting: 100 }] }).academy.members[0].aim).toBeGreaterThan(57);
+  });
+  it("runs academy tournaments and tracks results and rewards", () => {
+    let academy = createInitialAcademy();
+    for (const prospect of [...academy.prospects]) {
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = signYouthPlayer(academy, prospect.id);
+    }
+    const event = competeAcademyTournament(academy);
+    expect(event.academy.eventsPlayed).toBe(1);
+    expect(event.prize).toBeGreaterThan(0);
+    expect(event.academy.reputation).toBeGreaterThan(0);
   });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
