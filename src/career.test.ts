@@ -123,6 +123,9 @@ describe("career progression", () => {
     expect(parseCareer(JSON.stringify(invalidStrategy))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
     expect(parseCareer(JSON.stringify(legacy))).toBeNull();
+    const malformedAcademyPlayer = JSON.parse(serializeCareer(save));
+    malformedAcademyPlayer.academy.prospects[0].aim = "excellent";
+    expect(parseCareer(JSON.stringify(malformedAcademyPlayer))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
