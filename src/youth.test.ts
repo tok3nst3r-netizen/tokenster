@@ -131,6 +131,16 @@ describe("youth academy", () => {
     expect(signedPlayer.careerHistory?.length).toBeGreaterThan(1);
     expect(() => acceptAlumniOffer(signed, player.id, 0)).toThrow(/contrato profissional/);
   });
+  it("keeps graduates without immediate offers in the free-agent pool until signed", () => {
+    const base = createInitialAcademy();
+    const graduate = { ...base.prospects[0], id: "age-twenty", age: 21, potential: 78 };
+    const academy = advanceAcademyMonth({ ...base, members: [graduate] }, true).academy;
+    const freeAgent = academy.alumni.find(player => player.id === graduate.id)!;
+    expect(freeAgent.careerStatus).toBe("free-agent");
+    expect(freeAgent.professionalTeam).toBeNull();
+    expect(freeAgent.professionalOffers).toHaveLength(0);
+    expect(() => acceptAlumniOffer(academy, graduate.id, 0)).toThrow(/indisponível/);
+  });
   it("re-signs a graduated alumnus to the main roster while preserving the alumni record", () => {
     const base = createInitialAcademy();
     const graduate = { ...base.prospects[0], id: "alumni-return", age: 22, potential: 91 };
