@@ -18,6 +18,7 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: |
           npm audit --json > npm-audit.json || true
-          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(`${v.severity.toUpperCase()} ${name}: ${v.range}; fix: ${JSON.stringify(v.fixAvailable)}`); console.log(`Total advisories: ${a.metadata?.vulnerabilities?.total ?? 0}`)'
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,via:v.via,fixAvailable:v.fixAvailable,installed:v.nodes})); console.log(`Total advisories: ${a.metadata?.vulnerabilities?.total ?? 0}`)'
+          npm ls vite vitest tinypool @vitest/mocker vite-node esbuild || true
       - run: npm test
       - run: npm run build
