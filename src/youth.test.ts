@@ -4,11 +4,15 @@ import { createInitialTransferState } from "./transfers";
 import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
-  it("graduates academy members after age 18 and keeps an alumni record", () => {
-    const academy = { ...createInitialAcademy(), members: [{ ...createInitialAcademy().prospects[0], id: "veteran-academy", age: 18 }] };
+  it("graduates academy members after age 21 and keeps an alumni record", () => {
+    const academy = { ...createInitialAcademy(), members: [{ ...createInitialAcademy().prospects[0], id: "veteran-academy", age: 21 }] };
     const result = advanceAcademyMonth(academy, true).academy;
     expect(result.members.some(player => player.id === "veteran-academy")).toBe(false);
-    expect(result.alumni.some(player => player.id === "veteran-academy" && player.age === 19)).toBe(true);
+    const ageTwenty = { ...createInitialAcademy(), members: [{ ...createInitialAcademy().prospects[0], id: "age-twenty", age: 20 }] };
+    const stillTraining = advanceAcademyMonth(ageTwenty, true).academy;
+    expect(stillTraining.members.some(player => player.id === "age-twenty" && player.age === 21)).toBe(true);
+    expect(stillTraining.alumni.some(player => player.id === "age-twenty")).toBe(false);
+    expect(result.alumni.some(player => player.id === "veteran-academy" && player.age === 22)).toBe(true);
   });
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
