@@ -225,6 +225,6 @@ export default function App() {
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
-    <footer><span>CS2 MANAGER <b>2.12.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+    <footer><span>CS2 MANAGER <b>2.13.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
   </main>;
 }
