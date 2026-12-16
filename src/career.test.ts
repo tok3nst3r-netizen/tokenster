@@ -8,7 +8,7 @@ describe("career progression", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const result = advanceCareerMonth(state, { season: 1, month: 4 });
     expect(result.clock).toEqual({ season: 1, month: 5 });
-    expect(result.state.finance.transferBudget).toBe(state.finance.transferBudget - state.finance.monthlyWages);
+    expect(result.state.finance.operatingCash).toBe(state.finance.operatingCash - state.finance.monthlyWages);
     expect(result.state.contracts[state.team.players[0].id].monthsRemaining).toBe(state.contracts[state.team.players[0].id].monthsRemaining - 1);
   });
 
