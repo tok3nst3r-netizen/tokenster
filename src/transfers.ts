@@ -1,6 +1,11 @@
 import type { Player, Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
+export type ContractStatus = "expired" | "expiring" | "active";
+export function getContractStatus(contract: Pick<Contract, "monthsRemaining">): ContractStatus {
+  if (!Number.isInteger(contract.monthsRemaining) || contract.monthsRemaining <= 0) return "expired";
+  return contract.monthsRemaining <= 3 ? "expiring" : "active";
+}
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
 export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
