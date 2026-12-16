@@ -1,6 +1,6 @@
 import type { Player, Side } from "./engine";
 
-export type BuyStrategy = "balanced" | "full" | "force" | "eco";
+export type BuyStrategy = "balanced" | "full" | "force" | "eco" | "manual";
 export type BuyItem = { id: string; label: string; price: number; power: number; kind: "weapon" | "armor" | "utility" | "kit" };
 export type PlayerBuy = { playerId: string; playerName: string; purchases: BuyItem[]; spent: number; weaponPower: number; armor: number };
 export type TeamBuy = { players: PlayerBuy[]; spent: number; averagePower: number };
@@ -93,6 +93,44 @@ export function planPlayerBuy(
     spent: purchases.reduce((n, item) => n + item.price, 0),
     weaponPower: (weapon?.power ?? 30) + armor + utilityPower,
     armor,
+  };
+}
+
+export function planManualPlayerBuy(player: Player, cash: number, side: Side, preferredWeapon: string): PlayerBuy {
+  const purchases: BuyItem[] = [];
+  let remaining = Math.min(MONEY_CAP, Math.max(0, cash));
+  const isCT = side === "CT";
+  const allowed: Record<string, boolean> = {
+    ak47: !isCT, m4: isCT, awp: true, galil: !isCT, famas: isCT,
+    smg: true, deagle: true,
+  };
+  const preferred = allowed[preferredWeapon] ? preferredWeapon : (isCT ? "m4" : "ak47");
+  const add = (id: string) => { remaining = purchase(purchases, id, remaining); };
+  add(preferred);
+  if (remaining >= 1000) add("helmet");
+  else if (remaining >= 650) add("kevlar");
+  if (isCT && remaining >= 400) add("kit");
+  if (remaining >= 300) add("smoke");
+  if (remaining >= 200) add("flash");
+  if (remaining >= 300) add("he");
+  const weapon = purchases.find(item => item.kind === "weapon");
+  const armor = purchases.find(item => item.kind === "armor")?.power ?? 0;
+  const utilityPower = purchases.filter(item => item.kind === "utility" || item.kind === "kit").reduce((n, item) => n + item.power, 0);
+  return {
+    playerId: player.id, playerName: player.name, purchases,
+    spent: purchases.reduce((n, item) => n + item.price, 0),
+    weaponPower: (weapon?.power ?? 30) + armor + utilityPower, armor,
+  };
+}
+
+export function planManualTeamBuy(
+  players: Player[], cash: Record<string, number>, side: Side, loadout: Record<string, string>,
+): TeamBuy {
+  const buys = players.map(player => planManualPlayerBuy(player, cash[player.id] ?? START_MONEY, side, loadout[player.id] ?? "ak47"));
+  return {
+    players: buys,
+    spent: buys.reduce((n, buy) => n + buy.spent, 0),
+    averagePower: buys.reduce((n, buy) => n + buy.weaponPower, 0) / Math.max(1, buys.length),
   };
 }
 
