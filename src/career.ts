@@ -32,7 +32,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
     if ((value.schema !== 1 && value.schema !== 2) || !value.home || !Array.isArray(value.home.players) ||
       !value.transferState || !Array.isArray(value.transferState.team?.players) ||
       !value.transferState.contracts || !Array.isArray(value.history) ||
-      !value.clock || !Number.isInteger(value.clock.season) || !Number.isInteger(value.clock.month) ||
+      !value.clock || !Number.isInteger(value.clock.season) || value.clock.season < 1 || !Number.isInteger(value.clock.month) || value.clock.month < 1 || value.clock.month > 12 ||
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
     const academy = value.academy ? { ...value.academy, prospects: (value.academy.prospects ?? []).map(player => ({ ...player, age: Math.max(9, Math.min(16, player.age ?? 16)) })), members: (value.academy.members ?? []).map(player => ({ ...player, age: Math.max(9, player.age ?? 9) })), alumni: (value.academy.alumni ?? []).map(player => ({ ...player, age: Math.max(19, player.age ?? 19) })), league: value.academy.league ?? createInitialAcademy(value.clock.season).league, coach: value.academy.coach ?? null, reputation: value.academy.reputation ?? 0, eventsPlayed: value.academy.eventsPlayed ?? 0, tournamentWins: value.academy.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
