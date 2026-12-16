@@ -46,7 +46,12 @@ describe("career progression", () => {
       history: [], result: null, map: "Mirage", buyStrategy: "balanced",
       manualLoadout: {}, clock: { season: 1, month: 1 },
     };
-    expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");\n    const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;\n    legacy.schema = 1; delete legacy.academy;\n    const migrated = parseCareer(JSON.stringify(legacy));\n    expect(migrated?.schema).toBe(2);\n    expect(migrated?.academy.prospects.length).toBe(5);
+    expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");
+    const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;
+    legacy.schema = 1; delete legacy.academy;
+    const migrated = parseCareer(JSON.stringify(legacy));
+    expect(migrated?.schema).toBe(2);
+    expect(migrated?.academy.prospects.length).toBe(5);
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
