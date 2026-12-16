@@ -116,8 +116,8 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
     players = state.team.players.map(player => {
       const potential = contracts[player.id]?.potential ?? playerOverall(player);
       if (playerOverall(player) >= potential) return player;
-      const weakest = (["aim", "gamesense", "utility", "consistency"] as const)
-        .sort((a, b) => player[a] - player[b])[0];
+      const attributes: Array<"aim" | "gamesense" | "utility" | "consistency"> = ["aim", "gamesense", "utility", "consistency"];
+      const weakest = attributes.sort((a, b) => player[a] - player[b])[0];
       developed.push(player.id);
       return { ...player, [weakest]: Math.min(99, player[weakest] + 1) };
     });
