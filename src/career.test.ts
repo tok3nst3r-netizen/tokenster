@@ -111,6 +111,10 @@ describe("career progression", () => {
     const migrated = parseCareer(JSON.stringify(legacy));
     expect(migrated?.schema).toBe(2);
     expect(migrated?.academy.prospects.length).toBe(5);
+    const invalidMonth = { ...JSON.parse(serializeCareer(save)), clock: { season: 1, month: 13 } };
+    const invalidSeason = { ...JSON.parse(serializeCareer(save)), clock: { season: 0, month: 1 } };
+    expect(parseCareer(JSON.stringify(invalidMonth))).toBeNull();
+    expect(parseCareer(JSON.stringify(invalidSeason))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
     expect(parseCareer(JSON.stringify(legacy))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
