@@ -48,7 +48,7 @@ export function createInitialAcademy(season = 1): AcademyState {
         focus: "aim", developmentRate: 1 + (i % 3) * 0.25,
         discoveryMode: (i + season) % 3 === 0 ? "FACEIT" : "Ranked",
         affiliationTeam: (i + season) % 4 === 0 ? scoutingClubs[(i + season) % scoutingClubs.length] : null,
-        region: ["Europa","América do Sul","América do Norte","Ásia","CIS"][(i + season) % 5],
+        region: ["Iberia","South America","Nordics","Central Europe","Eastern Europe"][(i + season) % 5],
         nationality: ["PT","BR","DK","DE","PL"][(i + season) % 5],
       };
     }),
@@ -57,15 +57,20 @@ export function createInitialAcademy(season = 1): AcademyState {
 }
 
 export type YouthDiscoveryMode = "Ranked" | "FACEIT";
-export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscoveryMode): { academy: AcademyState; prospect: YouthPlayer; performance: number } {
+export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscoveryMode, regionalInfluence: Record<string, number> = {}): { academy: AcademyState; prospect: YouthPlayer; performance: number } {
   const seed = academy.intakeSeason * 97 + academy.eventsPlayed * 31 + academy.prospects.length * 13 + (mode === "FACEIT" ? 41 : 7);
   const roll = (offset: number) => { const value = Math.sin(seed * 12.9898 + offset * 78.233) * 43758.5453; return value - Math.floor(value); };
   const names = ["Alex","Noah","Luka","Tiago","Milan","Elias","Rui","Dani","Niko","Sam","Ivo","Leon"];
   const surnames = ["Costa","Silva","Novak","Petrov","Moreau","Lind","Kovac","Santos","Berg","Ivanov","Rossi","Meyer"];
-  const regions = ["Europa","América do Sul","América do Norte","Ásia","CIS"];
+  const regions = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
+  const nationalities: Record<string,string[]> = {"Iberia":["PT","ES"],"South America":["BR"],"Nordics":["DK","SE","FI"],"Central Europe":["FR","DE","IT"],"Eastern Europe":["PL","UA","RO"]};
+  const weights = regions.map(region => 1 + Math.max(0, regionalInfluence[region] ?? 0) / 10);
+  let regionRoll = roll(3) * weights.reduce((sum, weight) => sum + weight, 0);
+  let region = regions[0];
+  for (let index = 0; index < regions.length; index++) { regionRoll -= weights[index]; if (regionRoll <= 0) { region = regions[index]; break; } }
+  const regionalBonus = Math.min(10, Math.floor((regionalInfluence[region] ?? 0) / 3));
   const age = 9 + Math.floor(roll(1) * 8);
-  const performance = Math.round(48 + roll(2) * 50 + (mode === "FACEIT" ? 4 : 0));
-  const region = regions[Math.floor(roll(3) * regions.length)];
+  const performance = Math.min(100, Math.round(48 + roll(2) * 50 + (mode === "FACEIT" ? 4 : 0) + regionalBonus));
   const linked = roll(4) > 0.62;
   const prospect: YouthPlayer = {
     id: `scout-${mode.toLowerCase()}-s${academy.intakeSeason}-e${academy.eventsPlayed + 1}-${academy.prospects.length + 1}`,
@@ -77,7 +82,7 @@ export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscover
     focus: "aim", developmentRate: 1 + roll(12) * .5, discoveryMode: mode,
     affiliationTeam: linked ? scoutingClubs[Math.floor(roll(13) * scoutingClubs.length)] : null,
     region,
-    nationality: ({"Europa":"PT","América do Sul":"BR","América do Norte":"DK","Ásia":"DE","CIS":"PL"} as Record<string,string>)[region],
+    nationality: nationalities[region][Math.floor(roll(14) * nationalities[region].length)],
   };
   return { academy: { ...academy, prospects: [...academy.prospects, prospect].slice(-12), eventsPlayed: academy.eventsPlayed + 1 }, prospect, performance };
 }
