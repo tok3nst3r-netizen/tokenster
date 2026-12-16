@@ -49,17 +49,39 @@ export function parseCareer(raw: string | null): CareerSave | null {
     const value = JSON.parse(raw) as Omit<Partial<CareerSave>, "schema"> & { schema?: number };
     if ((value.schema !== 1 && value.schema !== 2) || !value.home || !Array.isArray(value.home.players) ||
       !value.transferState || !Array.isArray(value.transferState.team?.players) ||
-      !value.transferState.contracts || !Array.isArray(value.history) ||
+      !Array.isArray(value.transferState.market) || !value.transferState.contracts || !Array.isArray(value.history) ||
       !value.clock || !Number.isInteger(value.clock.season) || value.clock.season < 1 || !Number.isInteger(value.clock.month) || value.clock.month < 1 || value.clock.month > 12 ||
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
+    const homeIds = value.home.players.map(player => player?.id);
+    const teamIds = value.transferState.team.players.map(player => player?.id);
+    if (homeIds.some(id => typeof id !== "string" || !id) ||
+      new Set(homeIds).size !== 5 || new Set(teamIds).size !== 5 ||
+      homeIds.some(id => !teamIds.includes(id)) ||
+      teamIds.some(id => !homeIds.includes(id))) return null;
     const finance = value.transferState.finance;
     if (!isRecord(finance) || ![finance.transferBudget, finance.wageBudget, finance.monthlyWages, finance.operatingCash].every(isNonNegativeFinite)) return null;
+    if (value.transferState.market.some(player => !isRecord(player) ||
+      typeof player.id !== "string" || !player.id ||
+      typeof player.name !== "string" || !player.name ||
+      !["IGL", "AWPer", "Entry", "Support", "Lurker"].includes(String(player.role)) ||
+      !["aim", "gamesense", "utility", "consistency", "value", "askingSalary", "contractYears", "potential"].every(key =>
+        isNonNegativeFinite(player[key])) ||
+      ["aim", "gamesense", "utility", "consistency", "potential"].some(key => (player[key] as number) > 100) ||
+      !Number.isInteger(player.contractYears) || (player.contractYears as number) < 1 || (player.contractYears as number) > 5 ||
+      (player.age !== undefined && (!Number.isInteger(player.age) || (player.age as number) < 9 || (player.age as number) > 99)) ||
+      (player.alumniId !== undefined && (typeof player.alumniId !== "string" || !player.alumniId)))) return null;
+    if (value.transferState.market.some((player, index) =>
+      value.transferState.market.slice(index + 1).some(other => other.id === player.id))) return null;
+    if (value.transferState.regionalInfluence !== undefined &&
+      (!isRecord(value.transferState.regionalInfluence) ||
+        Object.values(value.transferState.regionalInfluence).some(level => !isNonNegativeFinite(level) || level > 30))) return null;
     if (!isRecord(value.transferState.contracts) || Object.entries(value.transferState.contracts).some(([id, raw]) =>
       !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) || raw.salary < 1 ||
       !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||
       !isNonNegativeFinite(raw.signingBonus) || !Number.isInteger(raw.monthsRemaining) || (raw.monthsRemaining as number) < 0 ||
       !isNonNegativeFinite(raw.potential) || (raw.potential as number) > 100)) return null;
+    if (teamIds.some(id => !Object.prototype.hasOwnProperty.call(value.transferState.contracts, id))) return null;
     if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "manual"].includes(value.buyStrategy) ||
       !isRecord(value.manualLoadout) || Object.values(value.manualLoadout).some(item => typeof item !== "string")) return null;
     const academyInput = value.academy;
