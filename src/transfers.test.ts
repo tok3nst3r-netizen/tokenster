@@ -16,7 +16,23 @@ describe("transfer market", () => {
     expect(estimatePlayerValue(elite, 19)).toBeGreaterThan(estimatePlayerValue(average, 28));
   });
 
-  it("generates stable fictional prospects with identities and development potential", () => {\n    const first = generateYouthClass(3);\n    expect(first).toEqual(generateYouthClass(3));\n    expect(first).toHaveLength(8);\n    expect(new Set(first.map(player => player.id)).size).toBe(8);\n    expect(first.every(player => player.age! >= 16 && player.age! <= 23 && player.nationality && player.personality && player.potential >= playerOverall(player))).toBe(true);\n  });\n\n  it("refreshes the transfer market with a new generation each season", () => {\n    const state = createInitialTransferState(starterTeam("Atlantic Five"));\n    const next = advanceCareerMonth(state,{season:1,month:12});\n    expect(next.state.market.some(player => player.id === "regen-s2-1")).toBe(true);\n    expect(next.state.market.length).toBeLessThanOrEqual(30);\n    expect(next.clock).toEqual({season:2,month:1});\n  });\n\n  it("starts with five contracts and a defined monthly wage bill", () => {
+  it("generates stable fictional prospects with identities and development potential", () => {
+    const first = generateYouthClass(3);
+    expect(first).toEqual(generateYouthClass(3));
+    expect(first).toHaveLength(8);
+    expect(new Set(first.map(player => player.id)).size).toBe(8);
+    expect(first.every(player => player.age! >= 16 && player.age! <= 23 && player.nationality && player.personality && player.potential >= playerOverall(player))).toBe(true);
+  });
+
+  it("refreshes the transfer market with a new generation each season", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const next = advanceCareerMonth(state,{season:1,month:12});
+    expect(next.state.market.some(player => player.id === "regen-s2-1")).toBe(true);
+    expect(next.state.market.length).toBeLessThanOrEqual(30);
+    expect(next.clock).toEqual({season:2,month:1});
+  });
+
+  it("starts with five contracts and a defined monthly wage bill", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     expect(state.team.players).toHaveLength(5);
     expect(Object.keys(state.contracts)).toHaveLength(5);
