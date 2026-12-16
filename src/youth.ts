@@ -8,6 +8,8 @@ export type YouthPlayer = Player & {
   scouting: number;
   focus: TrainingFocus;
   developmentRate: number;
+  discoveryMode: "Ranked" | "FACEIT";
+  affiliationTeam: string | null;
 };
 export type AcademyState = {
   prospects: YouthPlayer[];
@@ -25,6 +27,7 @@ export type AcademyLeague = { round: number; standings: AcademyLeagueStanding[];
 const names = ["Kovu","Mika","Sol","Raze","Nori","Jett","Kira","Talon","Aero","Zed","Mako","Lux"];
 const roles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];
 const leagueNames = ["Atlantic Academy","Nexus Youth","Iron Wolves","Nova Five","Vertex Academy","Redline Juniors"];
+const scoutingClubs = ["Nexus Academy","Iron Wolves Youth","Nova Juniors","Vertex Academy","Redline Academy"];
 export function createAcademyLeague(): AcademyLeague {
   return { round: 0, champion: null, results: [], standings: leagueNames.map((name, i) => ({ id: i === 0 ? "academy-home" : `academy-rival-${i}`, name, rating: 61 + i * 2, played: 0, wins: 0, losses: 0, points: 0 })) };
 }
@@ -40,6 +43,8 @@ export function createInitialAcademy(season = 1): AcademyState {
         utility: base - 4 + ((i + 1) % 4), consistency: base - 1 + (i % 4),
         potential: Math.min(98, 76 + ((i * 5 + season * 2) % 19)), scouting: 15,
         focus: "aim", developmentRate: 1 + (i % 3) * 0.25,
+        discoveryMode: (i + season) % 3 === 0 ? "FACEIT" : "Ranked",
+        affiliationTeam: (i + season) % 4 === 0 ? scoutingClubs[(i + season) % scoutingClubs.length] : null,
       };
     }),
     members: [],
@@ -50,12 +55,12 @@ export function scoutYouthPlayer(academy: AcademyState, id: string): AcademyStat
   if (!prospect) throw new Error("Prospecto não encontrado.");
   return { ...academy, prospects: academy.prospects.map(player => player.id === id ? { ...player, scouting: Math.min(100, player.scouting + 25) } : player) };
 }
-export function signYouthPlayer(academy: AcademyState, id: string): AcademyState {
+export function signYouthPlayer(academy: AcademyState, id: string, teamName = "Atlantic Five"): AcademyState {
   const prospect = academy.prospects.find(player => player.id === id);
   if (!prospect) throw new Error("Prospecto não encontrado.");
   if (prospect.scouting < 65) throw new Error("É necessário concluir pelo menos 65% do scouting.");
   if (academy.members.length >= academy.capacity) throw new Error("A academia está cheia. Liberta espaço antes de contratar.");
-  return { ...academy, prospects: academy.prospects.filter(player => player.id !== id), members: [...academy.members, { ...prospect, focus: "aim" }] };
+  return { ...academy, prospects: academy.prospects.filter(player => player.id !== id), members: [...academy.members, { ...prospect, focus: "aim", affiliationTeam: `${teamName} Academy` }] };
 }
 export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: TrainingFocus): AcademyState {
   if (!academy.members.some(player => player.id === id)) throw new Error("Jogador da academia não encontrado.");
