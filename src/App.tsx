@@ -43,16 +43,6 @@ export default function App() {
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
 
-  useEffect(() => {
-    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock })); }
-    catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
-  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock]);
-
-  const advanceMonth = () => {
-    try { const next = advanceCareerMonth(transferState, clock); setTransferState(next.state); setHome(next.state.team); setClock(next.clock); setCareerNotice(next.developed.length ? `Mês pago. Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`); }
-    catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
-  };
-
   const play = () => {
     setBusy(true);
     window.setTimeout(() => {
