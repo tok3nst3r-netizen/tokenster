@@ -115,6 +115,12 @@ describe("career progression", () => {
     const invalidSeason = { ...JSON.parse(serializeCareer(save)), clock: { season: 0, month: 1 } };
     expect(parseCareer(JSON.stringify(invalidMonth))).toBeNull();
     expect(parseCareer(JSON.stringify(invalidSeason))).toBeNull();
+    const invalidFinance = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, finance: { ...transferState.finance, operatingCash: -1 } } };
+    const invalidContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], salary: Number.NaN } } } };
+    const invalidStrategy = { ...JSON.parse(serializeCareer(save)), buyStrategy: "unknown" };
+    expect(parseCareer(JSON.stringify(invalidFinance))).toBeNull();
+    expect(parseCareer(JSON.stringify(invalidContract))).toBeNull();
+    expect(parseCareer(JSON.stringify(invalidStrategy))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
     expect(parseCareer(JSON.stringify(legacy))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
