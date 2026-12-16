@@ -1,0 +1,150 @@
+export type Side = "CT" | "T";
+export type Player = {
+  id: string;
+  name: string;
+  role: "IGL" | "AWPer" | "Entry" | "Support" | "Lurker";
+  aim: number;
+  gamesense: number;
+  utility: number;
+  consistency: number;
+};
+export type Team = { name: string; players: Player[]; rating: number };
+export type RoundLog = {
+  round: number;
+  winner: "home" | "away";
+  score: [number, number];
+  side: Side;
+  method: string;
+  mvp: string;
+};
+export type MatchResult = {
+  home: Team;
+  away: Team;
+  score: [number, number];
+  winner: "home" | "away" | "draw";
+  rounds: RoundLog[];
+  overtimeCount: number;
+  map: string;
+  durationMinutes: number;
+  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number }>;
+};
+
+export const MAPS = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train"];
+
+export const starterTeam = (name: string): Team => ({
+  name,
+  rating: 72,
+  players: [
+    ["Afonso", "IGL", 70, 82, 78, 76],
+    ["Razor", "Entry", 86, 68, 61, 77],
+    ["Nox", "AWPer", 89, 73, 55, 70],
+    ["Mika", "Support", 68, 76, 91, 81],
+    ["Ghost", "Lurker", 81, 84, 66, 73],
+  ].map(([playerName, role, aim, gamesense, utility, consistency], i) => ({
+    id: `${name.toLowerCase().replace(/\W/g, "")}-${i}`,
+    name: String(playerName),
+    role: role as Player["role"],
+    aim: Number(aim),
+    gamesense: Number(gamesense),
+    utility: Number(utility),
+    consistency: Number(consistency),
+  })),
+});
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
+
+function teamStrength(team: Team): number {
+  return average(team.players.map(p => p.aim * 0.34 + p.gamesense * 0.28 + p.utility * 0.16 + p.consistency * 0.22));
+}
+
+function choose<T>(items: T[], weights: number[]): T {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < items.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+/** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
+export function simulateMatch(home: Team, away: Team, map = MAPS[0]): MatchResult {
+  if (home.players.length !== 5 || away.players.length !== 5) {
+    throw new Error("Cada equipa tem de apresentar cinco jogadores.");
+  }
+  const score: [number, number] = [0, 0];
+  const rounds: RoundLog[] = [];
+  const allPlayers = [...home.players, ...away.players];
+  const stats: MatchResult["playerStats"] = Object.fromEntries(
+    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1 }]),
+  );
+  const strengths = [teamStrength(home), teamStrength(away)];
+  const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
+  let roundNo = 0;
+  let overtimeCount = 0;
+  let homeLossStreak = 1;
+  let awayLossStreak = 1;
+
+  const playRound = (homeSide: Side) => {
+    roundNo++;
+    const awaySide: Side = homeSide === "CT" ? "T" : "CT";
+    const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
+    const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
+    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge, 0.22, 0.78);
+    const winner = Math.random() < homeChance ? "home" : "away";
+    const winningTeam = winner === "home" ? home : away;
+    const losingTeam = winner === "home" ? away : home;
+    const winnerPlayers = winningTeam.players;
+    const loserPlayers = losingTeam.players;
+    const fragWeights = winnerPlayers.map(p => p.aim * 0.65 + p.gamesense * 0.2 + p.consistency * 0.15);
+    const mvp = choose(winnerPlayers, fragWeights);
+    const method = choose(["Eliminação", "Explosão da bomba", "Desativação", "Tempo esgotado"], [0.55, 0.25, 0.12, 0.08]);
+    const kills = 3 + Math.floor(Math.random() * 3);
+    const sortedLosers = [...loserPlayers].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < kills; i++) {
+      const killer = choose(winnerPlayers, fragWeights);
+      stats[killer.id].kills++;
+      const victim = sortedLosers[i % sortedLosers.length];
+      stats[victim.id].deaths++;
+    }
+    const assister = choose(winnerPlayers.filter(p => p.id !== mvp.id), [1, 1, 1, 1].slice(0, 4));
+    stats[assister.id].assists++;
+    score[winner === "home" ? 0 : 1]++;
+    if (winner === "home") {
+      homeLossStreak = Math.max(0, homeLossStreak - 1);
+      awayLossStreak = Math.min(4, awayLossStreak + 1);
+    } else {
+      awayLossStreak = Math.max(0, awayLossStreak - 1);
+      homeLossStreak = Math.min(4, homeLossStreak + 1);
+    }
+    rounds.push({ round: roundNo, winner, score: [...score], side: homeSide, method, mvp: mvp.name });
+    void awaySide;
+  };
+
+  for (let i = 0; i < 24 && score[0] < 13 && score[1] < 13; i++) {
+    const homeSide: Side = i < 12 ? "CT" : "T";
+    playRound(homeSide);
+  }
+
+  while (score[0] === score[1] && overtimeCount < 10) {
+    overtimeCount++;
+    const otStart = score[0];
+    for (let i = 0; i < 6; i++) {
+      const homeSide: Side = i % 6 < 3 ? (overtimeCount % 2 ? "CT" : "T") : (overtimeCount % 2 ? "T" : "CT");
+      playRound(homeSide);
+    }
+    if (score[0] === score[1] && score[0] === otStart) break;
+  }
+
+  for (const p of allPlayers) {
+    const s = stats[p.id];
+    s.rating = Number(clamp(0.85 + (s.kills * 0.035) + (s.assists * 0.012) - (s.deaths * 0.018), 0.55, 2.2).toFixed(2));
+  }
+  const winner = score[0] > score[1] ? "home" : score[1] > score[0] ? "away" : "draw";
+  return {
+    home, away, score, winner, rounds, overtimeCount, map,
+    durationMinutes: Math.round(28 + rounds.length * 2.15 + Math.random() * 12),
+    playerStats: stats,
+  };
+}
