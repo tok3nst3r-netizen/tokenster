@@ -1,5 +1,5 @@
 import type { Player, Team } from "./engine";
-import type { TransferState } from "./transfers";
+import type { MarketPlayer, TransferState } from "./transfers";
 
 export type TrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
 export type YouthPlayer = Player & {
@@ -120,13 +120,25 @@ function createGraduateOffers(player: YouthPlayer): YouthPlayer {
   const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
   const count = player.potential >= 88 ? 3 : player.potential >= 80 ? 2 : 1;
   const seed = player.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const isFreeAgent = seed % 3 === 0;
-  const offers = isFreeAgent ? [] : Array.from({ length: count }, (_, index) => {
+  const offers: { team: string; salary: number; years: number }[] = [];
     const team = graduateClubs[(seed + index * 3) % graduateClubs.length];
     const salary = Math.round((1_800 + overall * 48 + player.potential * 24 + index * 350) / 100) * 100;
     return { team, salary, years: 2 + ((seed + index) % 2) };
   });
   return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: offers };
+}
+export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: YouthPlayer[]): TransferState {
+  const existing = new Set(state.market.map(player => player.alumniId).filter(Boolean));
+  const freeAgents: MarketPlayer[] = graduates.filter(player => !existing.has(player.id)).map(player => {
+    const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
+    const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
+    const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
+    return { id: player.id, alumniId: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
+  });
+  return { ...state, market: [...state.market, ...freeAgents].slice(-30) };
+}
+export function markAlumniAsContracted(academy: AcademyState, alumniId: string, club: string, salary: number, years: number): AcademyState {
+  return { ...academy, alumni: (academy.alumni ?? []).map(player => player.id === alumniId ? { ...player, careerStatus: "contracted" as const, professionalTeam: club, professionalSalary: salary, professionalContractYears: years, professionalOffers: [], careerHistory: [...(player.careerHistory ?? ["Graduado da academia"]), `Assinou por ${club} — contrato de ${years} anos`] } : player) };
 }
 export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offerIndex: number): AcademyState {
   const alumni = academy.alumni ?? [];
