@@ -1,0 +1,47 @@
+import type { Player } from "./engine";
+
+export type TeamStyle = "aggressive" | "balanced" | "defensive" | "structured";
+export type SideTactic = { style: TeamStyle; aggression: number; pace: number; utilityFocus: number; risk: number };
+export type MatchTactics = { attack: SideTactic; defence: SideTactic };
+export const DEFAULT_TACTICS: MatchTactics = {
+  attack: { style: "balanced", aggression: 55, pace: 50, utilityFocus: 60, risk: 45 },
+  defence: { style: "structured", aggression: 45, pace: 45, utilityFocus: 70, risk: 35 },
+};
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+const styleBonus: Record<TeamStyle, number> = { aggressive: 0.012, balanced: 0, defensive: 0.006, structured: 0.01 };
+const mapTraits: Record<string, { attack: number; defence: number }> = {
+  Mirage: { attack: 0.004, defence: 0.004 }, Inferno: { attack: 0.006, defence: 0.002 },
+  Nuke: { attack: -0.004, defence: 0.008 }, Ancient: { attack: 0.002, defence: 0.006 },
+  Anubis: { attack: 0.008, defence: 0 }, "Dust II": { attack: 0.006, defence: -0.002 }, Train: { attack: 0, defence: 0.006 },
+  Cache: { attack: 0.004, defence: 0.004 },
+};
+export function tacticalEdge(tactic: SideTactic, side: "T" | "CT", map: string, players: Player[]): number {
+  const roleFit = players.reduce((sum, p) => sum + (side === "T"
+    ? ({ Entry: 0.004, Lurker: 0.003, IGL: 0.002, Support: 0.001, AWPer: 0 }[p.role] ?? 0)
+    : ({ Support: 0.003, AWPer: 0.003, IGL: 0.002, Lurker: 0.001, Entry: 0 }[p.role] ?? 0)), 0) / 5;
+  const aggression = (tactic.aggression - 50) * (tactic.style === "aggressive" ? 0.00032 : -0.00008);
+  const pace = (tactic.pace - 50) * 0.00012;
+  const utility = (tactic.utilityFocus - 50) * 0.00014;
+  const riskPenalty = Math.max(0, tactic.risk - 65) * 0.00035;
+  const mapEdge = mapTraits[map]?.[side === "T" ? "attack" : "defence"] ?? 0;
+  return clamp(styleBonus[tactic.style] + aggression + pace + utility + roleFit + mapEdge - riskPenalty, -0.045, 0.045);
+}
+export const ACTIVE_DUTY_MAPS = ["Ancient", "Anubis", "Cache", "Dust II", "Inferno", "Mirage", "Nuke"] as const;
+export type VetoAction = { team: "home" | "away"; action: "ban" | "pick"; map: string };
+export function runBestOfThreeVeto(homePicks: string[], awayPicks: string[], pool: readonly string[] = ACTIVE_DUTY_MAPS): { maps: string[]; actions: VetoAction[]; decider: string } {
+  if (pool.length < 3 || new Set(pool).size !== pool.length) throw new Error("O conjunto de mapas tem de conter pelo menos três mapas únicos.");
+  const valid = (picks: string[]) => picks.every(m => pool.includes(m)) && new Set(picks).size === picks.length;
+  if (!valid(homePicks) || !valid(awayPicks)) throw new Error("Cada equipa só pode escolher mapas únicos do conjunto ativo.");
+  const remaining = [...pool]; const actions: VetoAction[] = [];
+  const remove = (team: "home" | "away", action: "ban" | "pick", map: string) => {
+    if (!remaining.includes(map)) throw new Error(`Mapa indisponível: ${map}`);
+    remaining.splice(remaining.indexOf(map), 1); actions.push({ team, action, map });
+  };
+  const homeBan = remaining.find(m => !homePicks.includes(m)) ?? remaining[0]; remove("home", "ban", homeBan);
+  const awayBan = remaining.find(m => !awayPicks.includes(m)) ?? remaining[0]; remove("away", "ban", awayBan);
+  const homePick = homePicks.find(m => remaining.includes(m)) ?? remaining[0]; remove("home", "pick", homePick);
+  const awayPick = awayPicks.find(m => remaining.includes(m)) ?? remaining[0]; remove("away", "pick", awayPick);
+  remove("home", "ban", remaining[0]);
+  const decider = remaining[0];
+  return { maps: [homePick, awayPick, decider], actions, decider };
+}
