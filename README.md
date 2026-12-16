@@ -10,7 +10,8 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 - Jogadores eliminados perdem equipamento; armas podem ser recolhidas por colegas sem arma.
 - Compras ajustadas ao equipamento transportado, evitando recompras de arma e armadura.
 - Registo de sobreviventes e drops por ronda, com painel de inventário pós-jogo.
-- Estratégias de compra: equilibrada, compra completa, force buy, eco e manual por jogador.\n- Preferência individual de arma, com adaptação automática às restrições de CT/T e ao orçamento.
+- Estratégias de compra: equilibrada, compra completa, force buy, eco e manual por jogador.
+- Preferência individual de arma, com adaptação automática às restrições de CT/T e ao orçamento.
 - Escada de bónus por derrotas consecutivas, com descida gradual após vitórias.
 - Recompensas por vitória, bomba, defuse e eliminações.
 - Limite de dinheiro de $16.000.
@@ -32,7 +33,8 @@ npm run build
 
 ## Arquitetura
 - `src/engine.ts`: motor de partidas, resultados e estatísticas.
-- `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.\n- `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
+- `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.
+- `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
 - `src/App.tsx`: interface e estado de apresentação.
 - `src/styles.css`: sistema visual responsivo.
 - `src/*.test.ts`: testes unitários com Vitest.
