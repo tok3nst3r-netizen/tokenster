@@ -92,7 +92,7 @@ export function negotiateTransfer(
 }
 
 export type CareerClock = { season: number; month: number };
-export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };
+export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; additionalMonthlyCosts: number; totalMonthlyCosts: number; developed: string[] };
 
 const generatedNames = ["Alex","Mateo","Luca","Noah","Elias","Dario","Iker","Milan","Tomas","Nikolai","Leon","Artem","Tiago","Rafael","Jules","Oscar","Filip","Enzo","Sami","Viktor","Andrei","Kai","Hugo","Marek"];
 const surnames = ["Varga","Costa","Novak","Silva","Petrov","Moreau","Lind","Kovac","Rossi","Santos","Berg","Ivanov","Ferreira","Muller","Popov","Dubois","Nielsen","Keller"];
@@ -123,12 +123,14 @@ export function renewContract(state: TransferState, playerId: string, offeredSal
   };
 }
 
-export function advanceCareerMonth(state: TransferState, clock: CareerClock): MonthAdvance {
+export function advanceCareerMonth(state: TransferState, clock: CareerClock, additionalMonthlyCosts = 0): MonthAdvance {
   if (!Number.isInteger(clock.season) || clock.season < 1 || !Number.isInteger(clock.month) || clock.month < 1 || clock.month > 12) {
     throw new Error("Calendário de carreira inválido.");
   }
+  if (!Number.isInteger(additionalMonthlyCosts) || additionalMonthlyCosts < 0) throw new Error("Custos mensais adicionais inválidos.");
   const wagesPaid = state.finance.monthlyWages;
-  if (state.finance.operatingCash < wagesPaid) throw new Error("Saldo operacional insuficiente para pagar a massa salarial deste mês.");
+  const totalMonthlyCosts = wagesPaid + additionalMonthlyCosts;
+  if (state.finance.operatingCash < totalMonthlyCosts) throw new Error("Saldo operacional insuficiente para pagar salários e custos fixos deste mês.");
   const contracts = Object.fromEntries(Object.entries(state.contracts).map(([id, contract]) => [
     id, { ...contract, monthsRemaining: Math.max(0, contract.monthsRemaining - 1) },
   ]));
@@ -158,11 +160,13 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
       ...state,
       team,
       market,
-      finance: { ...state.finance, operatingCash: state.finance.operatingCash - wagesPaid },
+      finance: { ...state.finance, operatingCash: state.finance.operatingCash - totalMonthlyCosts },
       contracts,
     },
     clock: nextClock,
     wagesPaid,
+    additionalMonthlyCosts,
+    totalMonthlyCosts,
     developed,
   };
 }
