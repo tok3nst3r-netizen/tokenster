@@ -1,4 +1,4 @@
-# CS2 Manager — 2.3.0
+# CS2 Manager — 2.5.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
@@ -9,7 +9,7 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 - Mercado de transferências, contratos, renovações e controlo salarial.
 - **Gerações fictícias de jogadores:** novos talentos criados deterministicamente em cada época, com nome, nacionalidade, idade, função, personalidade, potencial e atributos próprios. O mercado envelhece, renova-se e mantém dimensão controlada.
 - Carreira persistente no navegador, calendário mensal, salários e progressão anual.
-- Academia de jovens com scouting progressivo, atributos parcialmente ocultos, contratação, treino individual e promoção à equipa principal.
+- **Academia de formação dos 9 aos 16 anos:** entrada precoce, scouting, treino individual e evolução anual; a promoção à equipa principal só é permitida a partir dos 16 anos.
 - **Staff da academia:** contratação de treinador dedicado, custo salarial mensal e bónus de desenvolvimento.
 - **Competições da academia:** torneios Academy Open e liga persistente com cinco jornadas, classificação, resultados e final de playoffs.
 - Novas entradas de jovens a cada época e envelhecimento dos jogadores.
