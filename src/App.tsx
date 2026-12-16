@@ -160,7 +160,7 @@ export default function App() {
           <div className="youth-skills">{player.scouting >= 65 ? `MIRA ${player.aim} · JOGO ${player.gamesense} · UTIL. ${player.utility} · CONS. ${player.consistency}` : "Atributos por revelar — continua a observar."}</div>
           <div className="youth-buttons"><button className="market-sign-btn" onClick={() => handleYouthAction(() => setAcademy(old => scoutYouthPlayer(old, player.id)))}>SCOUT +25%</button><button className="market-sign-btn" disabled={player.scouting < 65 || academy.members.length >= academy.capacity || transferState.finance.transferBudget < youthRecruitmentFee(player)} onClick={() => handleYouthAction(() => { const fee=youthRecruitmentFee(player); setAcademy(old => signYouthPlayer(old, player.id, home.name)); setTransferState(old => ({...old, finance:{...old.finance, transferBudget:old.finance.transferBudget-fee}})); setYouthNotice(`${player.name} assinou contrato de formação por $ ${fee.toLocaleString("en-US")}${player.affiliationTeam ? `, incluindo compensação a ${player.affiliationTeam}` : ""}.`); })}>ASSINAR · $ {youthRecruitmentFee(player).toLocaleString("en-US")}</button></div>
         </article>)}</div></div>
-        <div><h3>ACADEMIA · 9–16 ANOS</h3><div className="youth-list">{academy.members.length ? academy.members.map(player => <article className="youth-card" key={player.id}>
+        <div><h3>ACADEMIA · 9–21 ANOS</h3><div className="youth-list">{academy.members.length ? academy.members.map(player => <article className="youth-card" key={player.id}>
           <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div><small>{player.affiliationTeam ? `CLUBE: ${player.affiliationTeam}` : "SEM LIGAÇÃO A OUTRO CLUBE"} · OVR {Math.round((player.aim*.34+player.gamesense*.28+player.utility*.16+player.consistency*.22))} · POTENCIAL {player.potential}</small>
           <div className="youth-skills">MIRA {player.aim} · JOGO {player.gamesense} · UTIL. {player.utility} · CONS. {player.consistency}</div>
           <label className="training-focus">FOCO DE TREINO<select value={player.focus} onChange={event => handleYouthAction(() => setAcademy(old => setYouthTrainingFocus(old, player.id, event.target.value as TrainingFocus)))}><option value="aim">Mira</option><option value="gamesense">Jogo</option><option value="utility">Utilitários</option><option value="consistency">Consistência</option></select></label>
@@ -169,7 +169,7 @@ export default function App() {
         </article>) : <div className="history-empty">Ainda não há jogadores inscritos na academia.</div>}</div>
         <div className="academy-alumni"><h3>ALUMNI · JOGADORES FORMADOS</h3>{academy.alumni?.length ? academy.alumni.slice(-5).reverse().map(player => <div className="academy-alumni-row" key={player.id}><b>{player.name}</b><span>{player.age} anos · {player.role} · potencial {player.potential}</span></div>) : <small>Ainda não existem jogadores graduados.</small>}</div>
       </div>
-      <div className="career-actions"><span>Capacidade: {academy.capacity} jogadores · Entrada: 9–16 anos · Promoção à equipa principal: a partir dos 16 · Treino e scouting avançam mensalmente.</span></div>
+      <div className="career-actions"><span>Capacidade: {academy.capacity} jogadores · Entrada: 9–16 anos · Formação até aos 21 anos · Promoção à equipa principal: a partir dos 16 · Treino e scouting avançam mensalmente.</span></div>
     </section>
 
     <section className="dashboard-grid">
