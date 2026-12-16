@@ -1,6 +1,6 @@
 import type { Player, Team } from "./engine";
 
-export type Contract = { playerId: string; salary: number; years: number; signingBonus: number };
+export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
 export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number };
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number };
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[] };
@@ -39,7 +39,7 @@ export function createTransferMarket(): MarketPlayer[] {
 export function createInitialTransferState(team: Team): TransferState {
   const contracts = Object.fromEntries(team.players.map((player, index) => {
     const salary = Math.round((playerOverall(player) * 105 + 1_200) / 100) * 100;
-    return [player.id, { playerId: player.id, salary, years: 2 + index % 2, signingBonus: 0 } satisfies Contract];
+    return [player.id, { playerId: player.id, salary, years: 2 + index % 2, signingBonus: 0, monthsRemaining: (2 + index % 2) * 12, potential: Math.min(99, playerOverall(player) + 5) } satisfies Contract];
   }));
   return {
     team,
@@ -70,7 +70,7 @@ export function negotiateTransfer(
   const player: Player = { id: incoming.id, name: incoming.name, role: incoming.role, aim: incoming.aim, gamesense: incoming.gamesense, utility: incoming.utility, consistency: incoming.consistency };
   const contracts = { ...state.contracts };
   delete contracts[outgoing.id];
-  contracts[player.id] = { playerId: player.id, salary: offeredSalary, years: contractYears, signingBonus: 0 };
+  contracts[player.id] = { playerId: player.id, salary: offeredSalary, years: contractYears, signingBonus: 0, monthsRemaining: contractYears * 12, potential: incoming.potential };
   const next: TransferState = {
     team: { ...state.team, players: state.team.players.map(member => member.id === outgoing.id ? player : member) },
     finance: { ...state.finance, transferBudget: state.finance.transferBudget - fee, monthlyWages },
@@ -78,4 +78,60 @@ export function negotiateTransfer(
     market: state.market.filter(member => member.id !== incoming.id),
   };
   return { state: next, outgoing, incoming, fee, monthlyWages };
+}
+
+export type CareerClock = { season: number; month: number };
+export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };
+
+export function renewContract(state: TransferState, playerId: string, offeredSalary: number, years: number): TransferState {
+  const player = state.team.players.find(member => member.id === playerId);
+  const current = state.contracts[playerId];
+  if (!player || !current) throw new Error("Jogador ou contrato não encontrado.");
+  if (!Number.isInteger(offeredSalary) || offeredSalary < Math.round(current.salary * 0.9)) throw new Error("A proposta salarial é demasiado baixa para renovar.");
+  if (!Number.isInteger(years) || years < 1 || years > 5) throw new Error("A renovação tem de ser entre 1 e 5 anos.");
+  const monthlyWages = state.finance.monthlyWages - current.salary + offeredSalary;
+  if (monthlyWages > state.finance.wageBudget) throw new Error("A massa salarial ultrapassa o orçamento mensal.");
+  const signingBonus = Math.round(offeredSalary * 1.5);
+  if (signingBonus > state.finance.transferBudget) throw new Error("Orçamento insuficiente para o prémio de assinatura.");
+  return {
+    ...state,
+    finance: { ...state.finance, monthlyWages, transferBudget: state.finance.transferBudget - signingBonus },
+    contracts: { ...state.contracts, [playerId]: { ...current, salary: offeredSalary, years, monthsRemaining: years * 12, signingBonus } },
+  };
+}
+
+export function advanceCareerMonth(state: TransferState, clock: CareerClock): MonthAdvance {
+  if (!Number.isInteger(clock.season) || clock.season < 1 || !Number.isInteger(clock.month) || clock.month < 1 || clock.month > 12) {
+    throw new Error("Calendário de carreira inválido.");
+  }
+  const wagesPaid = state.finance.monthlyWages;
+  if (state.finance.transferBudget < wagesPaid) throw new Error("Saldo insuficiente para pagar a massa salarial deste mês.");
+  const contracts = Object.fromEntries(Object.entries(state.contracts).map(([id, contract]) => [
+    id, { ...contract, monthsRemaining: Math.max(0, contract.monthsRemaining - 1) },
+  ]));
+  const nextClock = clock.month === 12 ? { season: clock.season + 1, month: 1 } : { season: clock.season, month: clock.month + 1 };
+  let players = state.team.players;
+  const developed: string[] = [];
+  if (clock.month === 12) {
+    players = state.team.players.map(player => {
+      const potential = contracts[player.id]?.potential ?? playerOverall(player);
+      if (playerOverall(player) >= potential) return player;
+      const weakest = (["aim", "gamesense", "utility", "consistency"] as const)
+        .sort((a, b) => player[a] - player[b])[0];
+      developed.push(player.id);
+      return { ...player, [weakest]: Math.min(99, player[weakest] + 1) };
+    });
+  }
+  const team = { ...state.team, players };
+  return {
+    state: {
+      ...state,
+      team,
+      finance: { ...state.finance, transferBudget: state.finance.transferBudget - wagesPaid },
+      contracts,
+    },
+    clock: nextClock,
+    wagesPaid,
+    developed,
+  };
 }
