@@ -126,6 +126,15 @@ describe("career progression", () => {
     const malformedAcademyPlayer = JSON.parse(serializeCareer(save));
     malformedAcademyPlayer.academy.prospects[0].aim = "excellent";
     expect(parseCareer(JSON.stringify(malformedAcademyPlayer))).toBeNull();
+    const overAgeProspect = JSON.parse(serializeCareer(save));
+    overAgeProspect.academy.prospects[0].age = 17;
+    expect(parseCareer(JSON.stringify(overAgeProspect))).toBeNull();
+    const duplicateAcademyPlayer = JSON.parse(serializeCareer(save));
+    duplicateAcademyPlayer.academy.members.push({ ...duplicateAcademyPlayer.academy.prospects[0] });
+    expect(parseCareer(JSON.stringify(duplicateAcademyPlayer))).toBeNull();
+    const invalidTrainingFocus = JSON.parse(serializeCareer(save));
+    invalidTrainingFocus.academy.members[0].focus = "unlimited";
+    expect(parseCareer(JSON.stringify(invalidTrainingFocus))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
