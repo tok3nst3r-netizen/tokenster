@@ -87,6 +87,10 @@ export function scoutYouthPlayer(academy: AcademyState, id: string): AcademyStat
   if (!prospect) throw new Error("Prospecto não encontrado.");
   return { ...academy, prospects: academy.prospects.map(player => player.id === id ? { ...player, scouting: Math.min(100, player.scouting + 25) } : player) };
 }
+export function youthRecruitmentFee(prospect: YouthPlayer): number {
+  return prospect.affiliationTeam ? 5_000 + prospect.potential * 250 : 5_000;
+}
+
 export function signYouthPlayer(academy: AcademyState, id: string, teamName = "Atlantic Five"): AcademyState {
   const prospect = academy.prospects.find(player => player.id === id);
   if (!prospect) throw new Error("Prospecto não encontrado.");
