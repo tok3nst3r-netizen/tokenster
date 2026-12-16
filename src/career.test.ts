@@ -52,6 +52,8 @@ describe("career progression", () => {
     const migrated = parseCareer(JSON.stringify(legacy));
     expect(migrated?.schema).toBe(2);
     expect(migrated?.academy.prospects.length).toBe(5);
+    legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
+    expect(parseCareer(JSON.stringify(legacy))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
