@@ -52,7 +52,7 @@ export default function App() {
       const graduated = youthMonth.academy.alumni.filter(player => !(academy.alumni ?? []).some(previous => previous.id === player.id));
       const marketWithGraduates = addGraduatesToFreeAgentMarket(next.state, graduated);
       setTransferState(marketWithGraduates);
-      setYouthNotice(graduated.length ? `Formação concluída: ${graduated.map(player => player.name).join(", ")} terminou aos 22 anos e entrou no histórico de alumni. ${youthMonth.developed.length} jovem(ns) evoluíram este mês.` : youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
+      setYouthNotice(graduated.length ? `Formação concluída: ${graduated.map(player => player.name).join(", ")} entrou no mercado de free agents. ${youthMonth.developed.length} jovem(ns) evoluíram este mês.` : youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
       setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`);
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
