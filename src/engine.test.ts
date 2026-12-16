@@ -13,6 +13,10 @@ describe("simulateMatch", () => {
     expect(result.map).toBe("Mirage");
     expect(["home", "away", "draw"]).toContain(result.winner);
     expect(Object.keys(result.playerStats)).toHaveLength(10);
+    expect(Object.keys(result.finalEconomy.home)).toHaveLength(5);
+    expect(Object.keys(result.finalEconomy.away)).toHaveLength(5);
+    expect(result.rounds.every(round => round.homeSpent >= 0 && round.awaySpent >= 0)).toBe(true);
+    expect(result.rounds.every(round => round.homeBank >= 0 && round.awayBank >= 0)).toBe(true);
   });
 
   it("records cumulative scores that add up to the round number", () => {
@@ -29,6 +33,13 @@ describe("simulateMatch", () => {
     expect(() => simulateMatch(incomplete, starterTeam("Away"))).toThrow(
       "Cada equipa tem de apresentar cinco jogadores.",
     );
+  });
+
+  it("accepts an explicit eco strategy and returns a complete economy ledger", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Nuke", "eco");
+    expect(result.map).toBe("Nuke");
+    expect(result.rounds.length).toBeGreaterThan(0);
+    expect(result.finalEconomy.home).toBeDefined();
   });
 
   it("keeps individual statistics non-negative", () => {
