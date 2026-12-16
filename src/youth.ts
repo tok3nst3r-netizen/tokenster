@@ -1,5 +1,5 @@
 import type { Player, Team } from "./engine";
-import type { MarketPlayer, TransferState } from "./transfers";
+import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from "./transfers";
 
 export type TrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
 export type YouthPlayer = Player & {
@@ -72,11 +72,11 @@ export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscover
   const surnames = ["Costa","Silva","Novak","Petrov","Moreau","Lind","Kovac","Santos","Berg","Ivanov","Rossi","Meyer"];
   const regions = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
   const nationalities: Record<string,string[]> = {"Iberia":["PT","ES"],"South America":["BR"],"Nordics":["DK","SE","FI"],"Central Europe":["FR","DE","IT"],"Eastern Europe":["PL","UA","RO"]};
-  const weights = regions.map(region => 1 + Math.max(0, regionalInfluence[region] ?? 0) / 10);
+  const weights = regions.map(region => 1 + regionalInfluenceLevel(regionalInfluence, region as import("./transfers").Region) / 10);
   let regionRoll = roll(3) * weights.reduce((sum, weight) => sum + weight, 0);
   let region = regions[0];
   for (let index = 0; index < regions.length; index++) { regionRoll -= weights[index]; if (regionRoll <= 0) { region = regions[index]; break; } }
-  const regionalBonus = Math.min(10, Math.floor((regionalInfluence[region] ?? 0) / 3));
+  const regionalBonus = Math.min(10, Math.floor(regionalInfluenceLevel(regionalInfluence, region as import("./transfers").Region) / 3));
   const age = 9 + Math.floor(roll(1) * 8);
   const performance = Math.min(100, Math.round(48 + roll(2) * 50 + (mode === "FACEIT" ? 4 : 0) + regionalBonus));
   const linked = roll(4) > 0.62;
