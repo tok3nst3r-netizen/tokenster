@@ -154,7 +154,7 @@ export default function App() {
       </div>
       <div className="academy-columns">
         <div><h3>PROSPEÇÃO</h3><div className="youth-list">{academy.prospects.map(player => <article className="youth-card" key={player.id}>
-          <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div>
+          <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}{player.generated ? ` · ${player.age} anos · ${player.nationality}` : ""}</span></div>
           <div className="scout-meter"><span style={{width:`${player.scouting}%`}}/></div><small>SCOUTING {player.scouting}% · POTENCIAL {player.scouting >= 65 ? player.potential : "??"}</small>
           <div className="youth-skills">{player.scouting >= 65 ? `MIRA ${player.aim} · JOGO ${player.gamesense} · UTIL. ${player.utility} · CONS. ${player.consistency}` : "Atributos por revelar — continua a observar."}</div>
           <div className="youth-buttons"><button className="market-sign-btn" onClick={() => handleYouthAction(() => setAcademy(old => scoutYouthPlayer(old, player.id)))}>SCOUT +25%</button><button className="market-sign-btn" disabled={player.scouting < 65 || academy.members.length >= academy.capacity || transferState.finance.transferBudget < 5000} onClick={() => handleYouthAction(() => { setAcademy(old => signYouthPlayer(old, player.id)); setTransferState(old => ({...old, finance:{...old.finance, transferBudget:old.finance.transferBudget-5000}})); setYouthNotice(`${player.name} assinou contrato de formação ($5.000).`); })}>ASSINAR · $5K</button></div>
