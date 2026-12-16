@@ -45,3 +45,5 @@ A gravação é local ao navegador e dispositivo; ainda não existe sincronizaç
 - Jogadores graduados aos 22 anos recebem propostas profissionais fictícias, ajustadas ao potencial e à avaliação individual.
 - Podem aceitar uma proposta externa, ficando registados o clube, salário, duração do contrato e histórico da carreira.
 - Jogadores já contratados por outro clube deixam de estar disponíveis para recontratação direta.
+
+- Os graduados entram diretamente no mercado de transferências existente como free agents, sem taxa de transferência. A contratação usa o fluxo normal de negociação e contrato; o estado profissional é sincronizado com o histórico da academia.
