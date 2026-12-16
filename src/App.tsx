@@ -203,8 +203,8 @@ export default function App() {
         const outgoingSalary = transferState.contracts[outgoingPlayerId]?.salary ?? 0;
         const affordable = player.value <= transferState.finance.transferBudget && transferState.finance.monthlyWages - outgoingSalary + player.askingSalary <= transferState.finance.wageBudget;
         return <article className="market-player" key={player.id}>
-          <div className="market-player-top"><div><b>{player.name}</b><small>{player.role}{player.generated ? ` · ${player.age} ANOS · ${player.nationality} · ${player.personality}` : ""} · POTENCIAL {player.potential}</small></div><strong>{playerOverallLabel(player)}</strong></div>
-          <div className="market-bars"><span>VALOR <b>$ {player.value.toLocaleString("en-US")}</b></span><span>SALÁRIO <b>$ {player.askingSalary.toLocaleString("en-US")}/mês</b></span></div>
+          <div className="market-player-top"><div><b>{player.name}</b><small>{player.role}{player.generated ? ` · ${player.age} ANOS · ${player.nationality ?? "—"}${player.personality ? ` · ${player.personality}` : ""}` : ""}{player.freeAgent ? " · FREE AGENT" : ` · POTENCIAL ${player.potential}`}</small></div><strong>{playerOverallLabel(player)}</strong></div>
+          <div className="market-bars"><span>{player.freeAgent ? "TAXA DE TRANSFERÊNCIA" : "VALOR"} <b>$ {player.value.toLocaleString("en-US")}</b></span><span>SALÁRIO <b>$ {player.askingSalary.toLocaleString("en-US")}/mês</b></span></div>
           <div className="market-skills"><span>MIRA {player.aim}</span><span>JOGO {player.gamesense}</span><span>UTIL. {player.utility}</span><span>CONS. {player.consistency}</span></div>
           <button className="market-sign-btn" disabled={!affordable} onClick={() => {
             try {
