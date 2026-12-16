@@ -1,9 +1,9 @@
-# CS2 Manager — 1.8.0
+# CS2 Manager — 1.9.0
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
 ## Funcionalidades
-- Simulação de partidas MR12, com troca de lados e overtime simplificado.
+- Simulação de partidas MR12, com troca de lados, overtime simplificado e modificadores táticos por lado.\n- Sala tática com estilos TR/CT, agressividade, ritmo, foco em utilitários, risco e adequação de funções.\n- Veto automático BO3 com cinco ações de ban/pick e decisão no mapa final.\n- Pool competitivo atualizado: Ancient, Anubis, Cache, Dust II, Inferno, Mirage e Nuke.
 - Simulação de rondas, métodos de vitória, MVP e estatísticas individuais.
 - Economia por jogador com saldo, compras automáticas e recompensas por ronda.
 - Inventário persistente: armas e armadura mantidas por sobreviventes.
@@ -39,7 +39,7 @@ npm run build
 ```
 
 ## Arquitetura
-- `src/engine.ts`: motor de partidas, resultados e estatísticas.
+- `src/engine.ts`: motor de partidas, resultados, estatísticas e aplicação de táticas.\n- `src/tactics.ts`: estilos táticos, modificadores por mapa/função e veto BO3.
 - `src/economy.ts`: compras, preços, bónus, prémios e gestão de dinheiro.
 - `src/inventory.ts`: equipamento persistente e recolha simplificada de armas.
 - `src/transfers.ts`: mercado, avaliação de jogadores, contratos, renovações e progressão mensal/anual.
