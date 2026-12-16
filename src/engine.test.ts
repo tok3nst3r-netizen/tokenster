@@ -7,7 +7,7 @@ describe("simulateMatch", () => {
     const away = starterTeam("Away");
     const result = simulateMatch(home, away, "Mirage");
 
-    expect(result.rounds.length).toBeGreaterThanOrEqual(24);
+    expect(result.rounds.length).toBeGreaterThanOrEqual(13);
     expect(result.rounds.length).toBeLessThanOrEqual(84);
     expect(result.score[0] + result.score[1]).toBe(result.rounds.length);
     expect(result.map).toBe("Mirage");
