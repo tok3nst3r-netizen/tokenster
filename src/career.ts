@@ -31,7 +31,7 @@ const isValidAcademyPlayer = (value: unknown): boolean => {
     roles.includes(String(value.role)) &&
     ["aim", "gamesense", "utility", "consistency", "potential", "scouting"].every(key =>
       typeof value[key] === "number" && Number.isFinite(value[key]) && value[key] >= 0 && value[key] <= 100) &&
-    Number.isInteger(value.age) && value.age >= 9 && value.age <= 99 &&
+    typeof value.age === "number" && Number.isInteger(value.age) && value.age >= 9 && value.age <= 99 &&
     typeof value.focus === "string" &&
     (value.discoveryMode === "Ranked" || value.discoveryMode === "FACEIT") &&
     (value.affiliationTeam === null || typeof value.affiliationTeam === "string") &&
