@@ -77,7 +77,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 2.12.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 2.13.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
