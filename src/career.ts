@@ -35,7 +35,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       !value.clock || !Number.isInteger(value.clock.season) || !Number.isInteger(value.clock.month) ||
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
-    const academy = value.academy ? { ...value.academy, league: value.academy.league ?? createInitialAcademy(value.clock.season).league, coach: value.academy.coach ?? null, reputation: value.academy.reputation ?? 0, eventsPlayed: value.academy.eventsPlayed ?? 0, tournamentWins: value.academy.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
+    const academy = value.academy ? { ...value.academy, prospects: (value.academy.prospects ?? []).map(player => ({ ...player, age: Math.max(9, Math.min(16, player.age ?? 16)) })), members: (value.academy.members ?? []).map(player => ({ ...player, age: Math.max(9, player.age ?? 9) })), league: value.academy.league ?? createInitialAcademy(value.clock.season).league, coach: value.academy.coach ?? null, reputation: value.academy.reputation ?? 0, eventsPlayed: value.academy.eventsPlayed ?? 0, tournamentWins: value.academy.tournamentWins ?? 0 } : createInitialAcademy(value.clock.season);
     if (!Array.isArray(academy.prospects) || !Array.isArray(academy.members) ||
       !Number.isInteger(academy.capacity) || academy.capacity < 1 ||
       academy.members.length > academy.capacity) return null;
