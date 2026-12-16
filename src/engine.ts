@@ -1,3 +1,4 @@
+import { tacticalEdge, DEFAULT_TACTICS, type MatchTactics } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 
@@ -41,7 +42,7 @@ export type MatchResult = {
   finalInventory: { home: Record<string, PlayerInventory>; away: Record<string, PlayerInventory> };
 };
 
-export const MAPS = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train"];
+export const MAPS = ["Ancient", "Anubis", "Cache", "Dust II", "Inferno", "Mirage", "Nuke"];
 
 export const starterTeam = (name: string): Team => ({
   name,
@@ -81,7 +82,7 @@ function choose<T>(items: T[], weights: number[]): T {
 }
 
 /** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}): MatchResult {
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): MatchResult {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -131,9 +132,12 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
+    const homeTactic = homeSide === "T" ? tactics.attack : tactics.defence;
+    const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
+    const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players);
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
-    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge, 0.18, 0.82);
+    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage, 0.18, 0.82);
     const winner = Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
     const losingTeam = winner === "home" ? away : home;
