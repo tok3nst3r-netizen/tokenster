@@ -115,17 +115,8 @@ export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: 
   if (!academy.members.some(player => player.id === id)) throw new Error("Jogador da academia não encontrado.");
   return { ...academy, members: academy.members.map(player => player.id === id ? { ...player, focus } : player) };
 }
-const graduateClubs = ["Nexus Esports", "Iron Wolves", "Nova Five", "Vertex Gaming", "Redline Esports", "Aurora Club"];
 function createGraduateOffers(player: YouthPlayer): YouthPlayer {
-  const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
-  const count = player.potential >= 88 ? 3 : player.potential >= 80 ? 2 : 1;
-  const seed = player.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const offers: { team: string; salary: number; years: number }[] = [];
-    const team = graduateClubs[(seed + index * 3) % graduateClubs.length];
-    const salary = Math.round((1_800 + overall * 48 + player.potential * 24 + index * 350) / 100) * 100;
-    return { team, salary, years: 2 + ((seed + index) % 2) };
-  });
-  return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: offers };
+  return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: [] };
 }
 export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: YouthPlayer[]): TransferState {
   const existing = new Set(state.market.map(player => player.alumniId).filter(Boolean));
