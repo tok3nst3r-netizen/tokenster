@@ -149,13 +149,22 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const kills = 3 + Math.floor(Math.random() * 3);
     const sortedLosers = [...loserPlayers].sort(() => Math.random() - 0.5);
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
+    const killedIds: string[] = [];
     for (let i = 0; i < kills; i++) {
       const killer = choose(winnerPlayers, fragWeights);
       stats[killer.id].kills++;
       roundKills[killer.id]++;
       const victim = sortedLosers[i % sortedLosers.length];
       stats[victim.id].deaths++;
+      killedIds.push(victim.id);
     }
+    const winningIds = new Set(winnerPlayers.map(player => player.id));
+    const homeAlive = home.players.filter(player => winningIds.has(player.id) || !killedIds.includes(player.id)).map(player => player.id);
+    const awayAlive = away.players.filter(player => winningIds.has(player.id) || !killedIds.includes(player.id)).map(player => player.id);
+    const homeResolution = resolveRoundInventory(home.players, homeInventory, homeAlive);
+    const awayResolution = resolveRoundInventory(away.players, awayInventory, awayAlive);
+    homeInventory = homeResolution.inventory;
+    awayInventory = awayResolution.inventory;
     const assister = choose(winnerPlayers.filter(p => p.id !== mvp.id), [1, 1, 1, 1].slice(0, 4));
     stats[assister.id].assists++;
     score[winner === "home" ? 0 : 1]++;
@@ -184,6 +193,9 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       homeSpent: homeBuy.spent, awaySpent: awayBuy.spent,
       homeBank: Object.values(homeCash).reduce((a, b) => a + b, 0),
       awayBank: Object.values(awayCash).reduce((a, b) => a + b, 0),
+      homeSurvivors: homeAlive.length,
+      awaySurvivors: awayAlive.length,
+      weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
     });
   };
 
