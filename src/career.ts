@@ -39,7 +39,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       typeof value.map !== "string" || !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
     const finance = value.transferState.finance;
-    if (!isRecord(finance) || !["transferBudget", "wageBudget", "monthlyWages", "operatingCash"].every(key => isNonNegativeFinite(finance[key]))) return null;
+    if (!isRecord(finance) || ![finance.transferBudget, finance.wageBudget, finance.monthlyWages, finance.operatingCash].every(isNonNegativeFinite)) return null;
     if (!isRecord(value.transferState.contracts) || Object.entries(value.transferState.contracts).some(([id, raw]) =>
       !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) ||
       !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||
