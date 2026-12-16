@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
 import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
+import { createInitialTransferState, negotiateTransfer, type TransferState } from "./transfers";
+
+const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
 const initialHome = starterTeam("Atlantic Five");
 const initialAway = starterTeam("Rival Esports");
@@ -11,6 +14,9 @@ initialAway.rating = 74;
 export default function App() {
   const [home, setHome] = useState<Team>(initialHome);
   const [away] = useState<Team>(initialAway);
+  const [transferState, setTransferState] = useState<TransferState>(() => createInitialTransferState(initialHome));
+  const [outgoingPlayerId, setOutgoingPlayerId] = useState(initialHome.players[0].id);
+  const [transferNotice, setTransferNotice] = useState("");
   const [map, setMap] = useState(MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");
   const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
@@ -36,7 +42,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 1.6.0 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><span className="live-dot"/> BUILD 1.7.0 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -70,10 +76,39 @@ export default function App() {
 
     {result && <section className="panel economy-panel"><div className="panel-head"><div><span className="eyebrow">05 / EQUIPAMENTO</span><h2>Inventário após a partida</h2></div><span className="tag">SOBREVIVÊNCIA · DROPS</span></div><div className="economy-players">{home.players.map(p => { const gear = result.finalInventory.home[p.id]; return <div className="economy-player" key={p.id}><span>{p.name} · {gear.weapon ? gear.weapon.toUpperCase() : "PISTOLA"} · {gear.armor ? gear.armor.toUpperCase() : "SEM COLETE"}</span><strong>{gear.utility.length} utilitários</strong></div>; })}</div><div className="economy-rounds"><div className="feed-title">SOBREVIVENTES E ARMAS LARGADAS · ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="economy-round" key={r.round}><b>R{String(r.round).padStart(2, "0")}</b><span>Casa: {r.homeSurvivors}/5</span><span>Rival: {r.awaySurvivors}/5</span><strong>{r.weaponDrops.length ? r.weaponDrops.map(w => w.toUpperCase()).join(", ") : "SEM DROPS"}</strong></div>)}</div></section>}
 
+    <section className="panel transfer-panel">
+      <div className="panel-head"><div><span className="eyebrow">04 / MERCADO</span><h2>Transferências e contratos</h2></div><span className="tag">15 JOGADORES DISPONÍVEIS</span></div>
+      <div className="transfer-finance">
+        <div><span>ORÇAMENTO DE TRANSFERÊNCIAS</span><strong>$ {transferState.finance.transferBudget.toLocaleString("en-US")}</strong></div>
+        <div><span>MASSA SALARIAL MENSAL</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")} / $ {transferState.finance.wageBudget.toLocaleString("en-US")}</strong></div>
+      </div>
+      <div className="transfer-toolbar"><label htmlFor="outgoing-player">JOGADOR A SUBSTITUIR</label><select id="outgoing-player" value={outgoingPlayerId} onChange={event => setOutgoingPlayerId(event.target.value)}>{home.players.map(player => <option key={player.id} value={player.id}>{player.name} · {transferState.contracts[player.id]?.salary.toLocaleString("en-US") ?? 0}$/mês</option>)}</select></div>
+      {transferNotice && <p className="transfer-notice" role="status">{transferNotice}</p>}
+      <div className="market-grid">{transferState.market.map(player => {
+        const outgoingSalary = transferState.contracts[outgoingPlayerId]?.salary ?? 0;
+        const affordable = player.value <= transferState.finance.transferBudget && transferState.finance.monthlyWages - outgoingSalary + player.askingSalary <= transferState.finance.wageBudget;
+        return <article className="market-player" key={player.id}>
+          <div className="market-player-top"><div><b>{player.name}</b><small>{player.role} · POTENCIAL {player.potential}</small></div><strong>{playerOverallLabel(player)}</strong></div>
+          <div className="market-bars"><span>VALOR <b>$ {player.value.toLocaleString("en-US")}</b></span><span>SALÁRIO <b>$ {player.askingSalary.toLocaleString("en-US")}/mês</b></span></div>
+          <div className="market-skills"><span>MIRA {player.aim}</span><span>JOGO {player.gamesense}</span><span>UTIL. {player.utility}</span><span>CONS. {player.consistency}</span></div>
+          <button className="market-sign-btn" disabled={!affordable} onClick={() => {
+            try {
+              const transaction = negotiateTransfer(transferState, player.id, outgoingPlayerId, player.askingSalary, 3);
+              setTransferState(transaction.state);
+              setHome(transaction.state.team);
+              setOutgoingPlayerId(transaction.state.team.players[0].id);
+              setManualLoadout(old => { const next = { ...old }; delete next[transaction.outgoing.id]; next[player.id] = player.role === "AWPer" ? "awp" : "ak47"; return next; });
+              setTransferNotice(`Contrato de ${player.name} assinado por 3 anos. Taxa: $ ${transaction.fee.toLocaleString("en-US")} · Salário: $ ${player.askingSalary.toLocaleString("en-US")}/mês.`);
+            } catch (error) { setTransferNotice(error instanceof Error ? error.message : "Não foi possível concluir a transferência."); }
+          }}>{affordable ? "CONTRATAR E SUBSTITUIR" : "FORA DO ORÇAMENTO"}</button>
+        </article>;
+      })}</div>
+    </section>
+
     {result && <section className="panel stats-panel"><div className="panel-head"><div><span className="eyebrow">04 / PERFORMANCE</span><h2>Estatísticas individuais</h2></div><span className="tag"><Medal size={14}/> MATCH MVP: {[...home.players, ...away.players].sort((a,b) => result.playerStats[b.id].rating - result.playerStats[a.id].rating)[0]?.name}</span></div><div className="table-wrap"><table><thead><tr><th>JOGADOR</th><th>EQUIPA</th><th>K</th><th>D</th><th>A</th><th>RATING</th></tr></thead><tbody>{[...home.players, ...away.players].sort((a,b) => result.playerStats[b.id].rating - result.playerStats[a.id].rating).map(p => <tr key={p.id}><td><b>{p.name}</b><small>{p.role}</small></td><td>{home.players.some(x => x.id === p.id) ? home.name : away.name}</td><td>{result.playerStats[p.id].kills}</td><td>{result.playerStats[p.id].deaths}</td><td>{result.playerStats[p.id].assists}</td><td><strong className="rating">{result.playerStats[p.id].rating.toFixed(2)}</strong></td></tr>)}</tbody></table></div></section>}
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
-    <footer><span>CS2 MANAGER <b>1.6.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
+    <footer><span>CS2 MANAGER <b>1.7.0</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
   </main>;
 }
