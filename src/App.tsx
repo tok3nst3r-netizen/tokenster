@@ -25,7 +25,10 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));\n  const [youthNotice, setYouthNotice] = useState("");\n  const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
+  const [youthNotice, setYouthNotice] = useState("");
+  const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
   const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);
   const [homeVetoPicks, setHomeVetoPicks] = useState<string[]>(["Mirage", "Nuke"]);
   const [awayVetoPicks, setAwayVetoPicks] = useState<string[]>(["Inferno", "Ancient"]);
@@ -45,11 +48,15 @@ export default function App() {
     try {
       const next = advanceCareerMonth(transferState, clock);
       setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
+      const youthMonth = advanceAcademyMonth(academy); setAcademy(youthMonth.academy);
+      setYouthNotice(youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
       setCareerNotice(next.developed.length ? `Nova época! Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}.` : `Mês pago: $ ${next.wagesPaid.toLocaleString("en-US")} em salários.`);
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
 
-  const handleYouthAction = (action: () => void) => { try { action(); } catch (error) { setYouthNotice(error instanceof Error ? error.message : "Não foi possível concluir a operação."); } };\n\n  const play = () => {
+  const handleYouthAction = (action: () => void) => { try { action(); } catch (error) { setYouthNotice(error instanceof Error ? error.message : "Não foi possível concluir a operação."); } };
+
+  const play = () => {
     setBusy(true);
     window.setTimeout(() => {
       const next = simulateMatch(home, away, map, buyStrategy, manualLoadout, tactics);
@@ -150,7 +157,8 @@ export default function App() {
       </div>
       <div className="career-actions"><span>Capacidade: {academy.capacity} jogadores · Inscrição: $5.000 · Salário de estreia: $5.000/mês · Treino e scouting avançam mensalmente.</span></div>
     </section>
-\n    <section className="dashboard-grid">
+
+    <section className="dashboard-grid">
       <div className="panel roster-panel"><div className="panel-head"><div><span className="eyebrow">02 / PLANTEL</span><h2>O teu lineup</h2></div><span className="counter"><Users size={14}/> 5 / 5</span></div>
         <div className="roster-list">{home.players.map((p, i) => <div className="player-row" key={p.id}><div className="player-number">0{i + 1}</div><div className="player-info"><input aria-label={`Nome de ${p.role}`} value={p.name} onChange={e => updatePlayer(p.id, e.target.value)}/><small>{p.role}</small><select className="player-loadout" aria-label={`Arma preferida de ${p.name}`} value={manualLoadout[p.id] ?? "ak47"} onChange={e => setManualLoadout(old => ({ ...old, [p.id]: e.target.value }))}><option value="ak47">AK-47 (T) / M4 (CT)</option><option value="awp">AWP</option><option value="galil">Galil (T) / FAMAS (CT)</option><option value="smg">SMG</option><option value="deagle">Desert Eagle</option></select></div><div className="player-bars"><span style={{ width: `${p.aim}%` }}/></div><strong>{Math.round((p.aim + p.gamesense + p.utility + p.consistency) / 4)}</strong></div>)}</div>
         <div className="roster-foot"><span>RATING MÉDIO DO PLANTEL</span><strong>{homeAvg}<small> / 100</small></strong></div>
