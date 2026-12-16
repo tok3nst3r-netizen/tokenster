@@ -147,6 +147,15 @@ export function promoteYouthPlayer(academy: AcademyState, state: TransferState, 
   };
 }
 
+export function signAcademyAlumni(academy: AcademyState, state: TransferState, alumniId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
+  const graduate = (academy.alumni ?? []).find(player => player.id === alumniId);
+  if (!graduate) throw new Error("Jogador alumni não encontrado.");
+  if (state.team.players.some(player => player.id === graduate.id)) throw new Error("Este jogador já pertence à equipa principal.");
+  const temporaryAcademy = { ...academy, members: [...academy.members, graduate] };
+  const signed = promoteYouthPlayer(temporaryAcademy, state, alumniId, outgoingId, salary);
+  return { academy: { ...academy, members: signed.academy.members }, state: signed.state };
+}
+
 export function hireAcademyCoach(academy: AcademyState): AcademyState {
   if (academy.coach) throw new Error("A academia já tem um treinador.");
   return { ...academy, coach: { name: "Rui «Tactical» Mendes", salary: 4_000, trainingBonus: 1 } };
