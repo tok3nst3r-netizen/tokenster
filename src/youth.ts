@@ -49,7 +49,7 @@ export function createInitialAcademy(season = 1): AcademyState {
         discoveryMode: (i + season) % 3 === 0 ? "FACEIT" : "Ranked",
         affiliationTeam: (i + season) % 4 === 0 ? scoutingClubs[(i + season) % scoutingClubs.length] : null,
         region: ["Europa","América do Sul","América do Norte","Ásia","CIS"][(i + season) % 5],
-        nationality: ["PT","BR","US","CN","PL"][(i + season) % 5],
+        nationality: ["PT","BR","DK","DE","PL"][(i + season) % 5],
       };
     }),
     members: [],
@@ -77,7 +77,7 @@ export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscover
     focus: "aim", developmentRate: 1 + roll(12) * .5, discoveryMode: mode,
     affiliationTeam: linked ? scoutingClubs[Math.floor(roll(13) * scoutingClubs.length)] : null,
     region,
-    nationality: ({"Europa":"PT","América do Sul":"BR","América do Norte":"US","Ásia":"CN","CIS":"PL"} as Record<string,string>)[region],
+    nationality: ({"Europa":"PT","América do Sul":"BR","América do Norte":"DK","Ásia":"DE","CIS":"PL"} as Record<string,string>)[region],
   };
   return { academy: { ...academy, prospects: [...academy.prospects, prospect].slice(-12), eventsPlayed: academy.eventsPlayed + 1 }, prospect, performance };
 }
