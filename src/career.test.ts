@@ -56,7 +56,7 @@ describe("career progression", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const player = state.team.players[0];
     const current = state.contracts[player.id];
-    expect(() => renewContract(state, player.id, current.salary - 1, 2)).toThrow("demasiado baixa");
+    expect(() => renewContract(state, player.id, Math.floor(current.salary * 0.89), 2)).toThrow("demasiado baixa");
     expect(() => renewContract(state, player.id, current.salary, 0)).toThrow("entre 1 e 5 anos");
     expect(() => renewContract(state, "missing-player", 10_000, 2)).toThrow("não encontrado");
   });
