@@ -40,7 +40,7 @@ npm run build
 - `src/*.test.ts`: testes unitários com Vitest.
 
 ## Limitações conhecidas
-A simulação modela agora sobrevivência, transporte de armas/armadura e recolha simplificada de armas largadas por colegas. Ainda não modela munições, estado detalhado das armas, drops manuais durante a ronda ou compras manuais por jogador. O motor continua a abstrair duelos e eventos táticos; o overtime usa uma aproximação simplificada.
+A simulação modela sobrevivência, transporte de armas/armadura, recolha simplificada de armas largadas e preferências manuais de compra por jogador. Ainda não modela munições, estado detalhado das armas ou drops manuais durante a ronda. O motor continua a abstrair duelos e eventos táticos; o overtime usa uma aproximação simplificada.
 
 ## Próximos passos
 1. Inventário persistente, sobrevivência e drops de armas.
