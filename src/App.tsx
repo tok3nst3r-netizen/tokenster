@@ -5,6 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, createInitialTransferState, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
+import { advanceAcademyMonth, createInitialAcademy, promoteYouthPlayer, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -24,7 +25,7 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));\n  const [youthNotice, setYouthNotice] = useState("");\n  const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
   const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);
   const [homeVetoPicks, setHomeVetoPicks] = useState<string[]>(["Mirage", "Nuke"]);
   const [awayVetoPicks, setAwayVetoPicks] = useState<string[]>(["Inferno", "Ancient"]);
@@ -36,9 +37,9 @@ export default function App() {
   const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
 
   useEffect(() => {
-    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 1, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics })); }
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics })); }
     catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
-  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics]);
+  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics, academy]);
 
   const advanceMonth = () => {
     try {
@@ -48,7 +49,7 @@ export default function App() {
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
 
-  const play = () => {
+  const handleYouthAction = (action: () => void) => { try { action(); } catch (error) { setYouthNotice(error instanceof Error ? error.message : "Não foi possível concluir a operação."); } };\n\n  const play = () => {
     setBusy(true);
     window.setTimeout(() => {
       const next = simulateMatch(home, away, map, buyStrategy, manualLoadout, tactics);
@@ -127,7 +128,29 @@ export default function App() {
       <div className="career-actions"><button className="play-btn" onClick={advanceMonth}>AVANÇAR UM MÊS →</button><span>Os salários são pagos ao avançar. No final da época, os jogadores elegíveis desenvolvem atributos.</span></div>
     </section>
 
-    <section className="dashboard-grid">
+
+    <section className="panel academy-panel">
+      <div className="panel-head"><div><span className="eyebrow">04 / FORMAÇÃO</span><h2>Academia de jovens</h2></div><span className="tag">{academy.members.length}/{academy.capacity} VAGAS · ÉPOCA {academy.intakeSeason}</span></div>
+      <p className="academy-intro">Descobre talento, investiga os atributos e desenvolve futuros titulares. O scouting avança com ações dedicadas e também a cada mês de carreira.</p>
+      {youthNotice && <p className="transfer-notice" role="status">{youthNotice}</p>}
+      <div className="academy-columns">
+        <div><h3>PROSPEÇÃO</h3><div className="youth-list">{academy.prospects.map(player => <article className="youth-card" key={player.id}>
+          <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div>
+          <div className="scout-meter"><span style={{width:`${player.scouting}%`}}/></div><small>SCOUTING {player.scouting}% · POTENCIAL {player.scouting >= 65 ? player.potential : "??"}</small>
+          <div className="youth-skills">{player.scouting >= 65 ? `MIRA ${player.aim} · JOGO ${player.gamesense} · UTIL. ${player.utility} · CONS. ${player.consistency}` : "Atributos por revelar — continua a observar."}</div>
+          <div className="youth-buttons"><button className="market-sign-btn" onClick={() => handleYouthAction(() => setAcademy(old => scoutYouthPlayer(old, player.id)))}>SCOUT +25%</button><button className="market-sign-btn" disabled={player.scouting < 65 || academy.members.length >= academy.capacity || transferState.finance.transferBudget < 5000} onClick={() => handleYouthAction(() => { setAcademy(old => signYouthPlayer(old, player.id)); setTransferState(old => ({...old, finance:{...old.finance, transferBudget:old.finance.transferBudget-5000}})); setYouthNotice(`${player.name} assinou contrato de formação ($5.000).`); })}>ASSINAR · $5K</button></div>
+        </article>)}</div></div>
+        <div><h3>PLANTEL SUB-19</h3><div className="youth-list">{academy.members.length ? academy.members.map(player => <article className="youth-card" key={player.id}>
+          <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.role}</span></div><small>OVR {Math.round((player.aim*.34+player.gamesense*.28+player.utility*.16+player.consistency*.22))} · POTENCIAL {player.potential}</small>
+          <div className="youth-skills">MIRA {player.aim} · JOGO {player.gamesense} · UTIL. {player.utility} · CONS. {player.consistency}</div>
+          <label className="training-focus">FOCO DE TREINO<select value={player.focus} onChange={event => handleYouthAction(() => setAcademy(old => setYouthTrainingFocus(old, player.id, event.target.value as TrainingFocus)))}><option value="aim">Mira</option><option value="gamesense">Jogo</option><option value="utility">Utilitários</option><option value="consistency">Consistência</option></select></label>
+          <label className="training-focus">SUBSTITUIR TITULAR<select value={youthOutgoingId} onChange={event => setYouthOutgoingId(event.target.value)}>{home.players.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+          <button className="market-sign-btn" disabled={transferState.finance.monthlyWages-(transferState.contracts[youthOutgoingId]?.salary ?? 0)+5000>transferState.finance.wageBudget} onClick={() => handleYouthAction(() => { const promoted=promoteYouthPlayer(academy, transferState, player.id, youthOutgoingId, 5000); setAcademy(promoted.academy); setTransferState(promoted.state); setHome(promoted.state.team); setYouthOutgoingId(promoted.state.team.players[0].id); setYouthNotice(`${player.name} promovido à equipa principal.`); })}>PROMOVER À EQUIPA PRINCIPAL</button>
+        </article>) : <div className="history-empty">Ainda não há jogadores inscritos na academia.</div>}</div></div>
+      </div>
+      <div className="career-actions"><span>Capacidade: {academy.capacity} jogadores · Inscrição: $5.000 · Salário de estreia: $5.000/mês · Treino e scouting avançam mensalmente.</span></div>
+    </section>
+\n    <section className="dashboard-grid">
       <div className="panel roster-panel"><div className="panel-head"><div><span className="eyebrow">02 / PLANTEL</span><h2>O teu lineup</h2></div><span className="counter"><Users size={14}/> 5 / 5</span></div>
         <div className="roster-list">{home.players.map((p, i) => <div className="player-row" key={p.id}><div className="player-number">0{i + 1}</div><div className="player-info"><input aria-label={`Nome de ${p.role}`} value={p.name} onChange={e => updatePlayer(p.id, e.target.value)}/><small>{p.role}</small><select className="player-loadout" aria-label={`Arma preferida de ${p.name}`} value={manualLoadout[p.id] ?? "ak47"} onChange={e => setManualLoadout(old => ({ ...old, [p.id]: e.target.value }))}><option value="ak47">AK-47 (T) / M4 (CT)</option><option value="awp">AWP</option><option value="galil">Galil (T) / FAMAS (CT)</option><option value="smg">SMG</option><option value="deagle">Desert Eagle</option></select></div><div className="player-bars"><span style={{ width: `${p.aim}%` }}/></div><strong>{Math.round((p.aim + p.gamesense + p.utility + p.consistency) / 4)}</strong></div>)}</div>
         <div className="roster-foot"><span>RATING MÉDIO DO PLANTEL</span><strong>{homeAvg}<small> / 100</small></strong></div>
