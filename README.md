@@ -1,4 +1,4 @@
-# CS2 Manager — 2.5.0
+# CS2 Manager — 2.9.2
 
 Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 
