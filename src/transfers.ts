@@ -1,9 +1,18 @@
 import type { Player, Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
-export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean };
+export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
+export type MarketPlayer = Player & { value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
+export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
+export function regionForNationality(nationality: string): Region { if (["PT","ES"].includes(nationality)) return "Iberia"; if (nationality === "BR") return "South America"; if (["DK","SE","FI"].includes(nationality)) return "Nordics"; if (["DE","FR","IT"].includes(nationality)) return "Central Europe"; return "Eastern Europe"; }
+export function awardRegionalInfluence(state: TransferState, nationalities: string[], amount = 3): TransferState {
+  if (!nationalities.length) return state;
+  const counts = nationalities.reduce<Record<string,number>>((acc,n)=>{ const region=regionForNationality(n); acc[region]=(acc[region]??0)+1; return acc; },{});
+  const region = Object.entries(counts).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]))[0][0];
+  return {...state, regionalInfluence:{...state.regionalInfluence,[region]:Math.min(30,(state.regionalInfluence?.[region]??0)+amount)}};
+}
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
-export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[] };
+export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number> };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 
 const prospects: Array<[string, Player["role"], number, number, number, number, number]> = [
@@ -46,6 +55,7 @@ export function createInitialTransferState(team: Team): TransferState {
     finance: { transferBudget: 325_000, wageBudget: 90_000, monthlyWages: Object.values(contracts).reduce((sum, contract) => sum + contract.salary, 0), operatingCash: 1_250_000 },
     contracts,
     market: createTransferMarket(),
+    regionalInfluence: Object.fromEntries(REGIONS.map(region => [region, 0])),
   };
 }
 
@@ -81,7 +91,19 @@ export function negotiateTransfer(
 }
 
 export type CareerClock = { season: number; month: number };
-export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };\n\nconst generatedNames = ["Alex","Mateo","Luca","Noah","Elias","Dario","Iker","Milan","Tomas","Nikolai","Leon","Artem","Tiago","Rafael","Jules","Oscar","Filip","Enzo","Sami","Viktor","Andrei","Kai","Hugo","Marek"];\nconst surnames = ["Varga","Costa","Novak","Silva","Petrov","Moreau","Lind","Kovac","Rossi","Santos","Berg","Ivanov","Ferreira","Muller","Popov","Dubois","Nielsen","Keller"];\nconst nationalities = ["PT","BR","FR","DE","DK","SE","PL","UA","ES","FI","RO","IT"];\nconst personalities = ["Disciplinado","Frio sob pressão","Líder natural","Arriscado","Trabalhador","Competitivo"];\nconst generatedRoles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];\nconst seeded = (seed:number) => { const x=Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.floor(x); };\nexport function generateYouthClass(season:number,count=8): MarketPlayer[] {\n  if (!Number.isInteger(season)||season<1||!Number.isInteger(count)||count<1||count>30) throw new Error("Geração de jogadores inválida.");\n  return Array.from({length:count},(_,i)=>{ const seed=season*101+i*17; const pick=(list:string[],offset=0)=>list[Math.floor(seeded(seed+offset)*list.length)]; const age=16+Math.floor(seeded(seed+1)*8); const base=Math.min(88,52+season*1.2+Math.floor(seeded(seed+2)*20)); const aim=Math.min(96,base+Math.floor(seeded(seed+3)*12)); const gamesense=Math.min(96,base-3+Math.floor(seeded(seed+4)*15)); const utility=Math.min(96,base-5+Math.floor(seeded(seed+5)*17)); const consistency=Math.min(96,base-2+Math.floor(seeded(seed+6)*14)); const stats={aim,gamesense,utility,consistency}; const overall=playerOverall(stats); const role=generatedRoles[Math.floor(seeded(seed+7)*generatedRoles.length)]; const id=\`regen-s\${season}-\${i+1}\`; return {id,name:\`\${pick(generatedNames,8)} \${pick(surnames,9)}\`,role,...stats,age,nationality:pick(nationalities,10),personality:pick(personalities,11),generated:true,value:estimatePlayerValue(stats,age),askingSalary:Math.round((overall*115+1500)/100)*100,contractYears:2+Math.floor(seeded(seed+12)*3),potential:Math.min(99,overall+(age<=19?12:age<=22?8:4))}; });\n}\n
+export type MonthAdvance = { state: TransferState; clock: CareerClock; wagesPaid: number; developed: string[] };
+
+const generatedNames = ["Alex","Mateo","Luca","Noah","Elias","Dario","Iker","Milan","Tomas","Nikolai","Leon","Artem","Tiago","Rafael","Jules","Oscar","Filip","Enzo","Sami","Viktor","Andrei","Kai","Hugo","Marek"];
+const surnames = ["Varga","Costa","Novak","Silva","Petrov","Moreau","Lind","Kovac","Rossi","Santos","Berg","Ivanov","Ferreira","Muller","Popov","Dubois","Nielsen","Keller"];
+const regionalNationalities: Record<Region,string[]> = {"Iberia":["PT","ES"],"South America":["BR"],"Nordics":["DK","SE","FI"],"Central Europe":["FR","DE","IT"],"Eastern Europe":["PL","UA","RO"]};
+const personalities = ["Disciplinado","Frio sob pressão","Líder natural","Arriscado","Trabalhador","Competitivo"];
+const generatedRoles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];
+const seeded = (seed:number) => { const x=Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.floor(x); };
+export function generateYouthClass(season:number,count=8,regionalInfluence:Record<string,number> = {}): MarketPlayer[] {
+  if (!Number.isInteger(season)||season<1||!Number.isInteger(count)||count<1||count>30) throw new Error("Geração de jogadores inválida.");
+  return Array.from({length:count},(_,i)=>{ const seed=season*101+i*17; const weights=REGIONS.map(region=>1+Math.max(0,regionalInfluence[region]??0)/10); let roll=seeded(seed+10)*weights.reduce((a,b)=>a+b,0); let region:Region=REGIONS[0]; for(let ri=0;ri<REGIONS.length;ri++){roll-=weights[ri];if(roll<=0){region=REGIONS[ri];break;}} const bonus=Math.min(8,Math.floor((regionalInfluence[region]??0)/4)); const pick=(list:string[],offset=0)=>list[Math.floor(seeded(seed+offset)*list.length)]; const age=16+Math.floor(seeded(seed+1)*8); const base=Math.min(90,52+season*1.2+Math.floor(seeded(seed+2)*20)+bonus); const aim=Math.min(96,base+Math.floor(seeded(seed+3)*12)); const gamesense=Math.min(96,base-3+Math.floor(seeded(seed+4)*15)); const utility=Math.min(96,base-5+Math.floor(seeded(seed+5)*17)); const consistency=Math.min(96,base-2+Math.floor(seeded(seed+6)*14)); const stats={aim,gamesense,utility,consistency}; const overall=playerOverall(stats); const role=generatedRoles[Math.floor(seeded(seed+7)*generatedRoles.length)]; const id=`regen-s${season}-${i+1}`; return {id,name:`${pick(generatedNames,8)} ${pick(surnames,9)}`,role,...stats,age,nationality:pick(regionalNationalities[region],10),region,personality:pick(personalities,11),generated:true,value:estimatePlayerValue(stats,age),askingSalary:Math.round((overall*115+1500)/100)*100,contractYears:2+Math.floor(seeded(seed+12)*3),potential:Math.min(99,overall+(age<=19?12:age<=22?8:4)+Math.floor(bonus/2))}; });
+}
+
 
 export function renewContract(state: TransferState, playerId: string, offeredSalary: number, years: number): TransferState {
   const player = state.team.players.find(member => member.id === playerId);
@@ -123,10 +145,12 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock): Mo
     });
   }
   const team = { ...state.team, players };
+  const market = clock.month === 12 ? [...state.market.map(player => ({...player, age:(player.age ?? 22)+1})).filter(player => (player.age ?? 23) <= 30), ...generateYouthClass(nextClock.season, 8, state.regionalInfluence ?? {})].slice(-30) : state.market;
   return {
     state: {
       ...state,
       team,
+      market,
       finance: { ...state.finance, operatingCash: state.finance.operatingCash - wagesPaid },
       contracts,
     },
