@@ -12,7 +12,8 @@ export default function App() {
   const [home, setHome] = useState<Team>(initialHome);
   const [away] = useState<Team>(initialAway);
   const [map, setMap] = useState(MAPS[0]);
-  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");\n  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
+  const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>("balanced");
+  const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
   const [result, setResult] = useState<MatchResult | null>(null);
   const [history, setHistory] = useState<MatchResult[]>([]);
   const [busy, setBusy] = useState(false);
