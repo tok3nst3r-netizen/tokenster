@@ -64,4 +64,22 @@ describe("CS2 economy rules", () => {
     expect(full.spent).toBeGreaterThan(eco.spent);
     expect(full.purchases.some(item => item.kind === "weapon")).toBe(true);
   });
+
+  it("supports manual per-player weapon preferences with side restrictions", () => {
+    const player = starterTeam("Manual").players[0];
+    const terrorist = planManualPlayerBuy(player, 16000, "T", "ak47");
+    const counterTerrorist = planManualPlayerBuy(player, 16000, "CT", "ak47");
+    expect(terrorist.purchases[0].id).toBe("ak47");
+    expect(counterTerrorist.purchases[0].id).toBe("m4");
+    expect(counterTerrorist.spent).toBeLessThanOrEqual(16000);
+  });
+
+  it("never exceeds the individual budget in manual mode", () => {
+    const player = starterTeam("Budget").players[0];
+    for (const budget of [0, 400, 800, 1900, 4700, 16000]) {
+      const buy = planManualPlayerBuy(player, budget, "CT", "awp");
+      expect(buy.spent).toBeLessThanOrEqual(budget);
+      expect(buy.spent).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
