@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { advanceCareerMonth, createInitialTransferState, renewContract } from "./transfers";
 import { parseCareer, serializeCareer, type CareerSave } from "./career";
+import { createInitialAcademy } from "./youth";
 
 describe("career progression", () => {
   it("charges monthly wages and advances the calendar", () => {
@@ -41,7 +42,7 @@ describe("career progression", () => {
   it("round-trips a career save and rejects corrupt data", () => {
     const transferState = createInitialTransferState(starterTeam("Atlantic Five"));
     const save: CareerSave = {
-      schema: 1, savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
+      schema: 2, academy: createInitialAcademy(), savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
       history: [], result: null, map: "Mirage", buyStrategy: "balanced",
       manualLoadout: {}, clock: { season: 1, month: 1 },
     };
