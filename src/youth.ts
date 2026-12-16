@@ -20,7 +20,7 @@ const roles: Player["role"][] = ["Entry","Lurker","Support","AWPer","IGL"];
 const clamp = (value: number) => Math.max(40, Math.min(99, value));
 export function createInitialAcademy(season = 1): AcademyState {
   return {
-    capacity: 8, intakeSeason: season,
+    capacity: 8, intakeSeason: season, coach: null, reputation: 0, eventsPlayed: 0, tournamentWins: 0,
     prospects: names.slice(0, 5).map((name, i) => {
       const base = 54 + ((i * 7 + season * 3) % 13);
       return {
@@ -56,7 +56,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const members = academy.members.map(player => {
     const focus = player.focus;
     const chance = player.developmentRate;
-    const gain = chance >= 1.5 ? 2 : 1;
+    const gain = chance >= 1.5 || academy.coach ? 2 : 1;
     const shouldGrow = player[focus] < player.potential;
     if (!shouldGrow) return player;
     developed.push(player.id);
@@ -82,5 +82,28 @@ export function promoteYouthPlayer(academy: AcademyState, state: TransferState, 
   return {
     academy: { ...academy, members: academy.members.filter(member => member.id !== youthId) },
     state: { ...state, team, contracts, finance: { ...state.finance, monthlyWages } },
+  };
+}
+
+export function hireAcademyCoach(academy: AcademyState): AcademyState {
+  if (academy.coach) throw new Error("A academia já tem um treinador.");
+  return { ...academy, coach: { name: "Rui «Tactical» Mendes", salary: 4_000, trainingBonus: 1 } };
+}
+export type AcademyTournamentResult = { academy: AcademyState; won: boolean; rating: number; prize: number; eventName: string };
+export function competeAcademyTournament(academy: AcademyState): AcademyTournamentResult {
+  if (academy.members.length < 5) throw new Error("São necessários cinco jogadores na academia para competir.");
+  const rating = Math.round(academy.members.reduce((sum, player) => sum + player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22, 0) / 5 + (academy.coach?.trainingBonus ?? 0) * 2);
+  const eventNumber = academy.eventsPlayed + 1;
+  const difficulty = 65 + (eventNumber % 4) * 3 + Math.min(academy.reputation, 12);
+  const won = rating >= difficulty;
+  const prize = won ? 18_000 + Math.max(0, rating - difficulty) * 1_000 : 3_000;
+  const members = academy.members.map((player, index) => {
+    const focus = player.focus;
+    const gain = won && player[focus] < player.potential ? 1 : 0;
+    return gain ? { ...player, [focus]: Math.min(player.potential, player[focus] + gain) } : player;
+  });
+  return {
+    academy: { ...academy, members, reputation: Math.max(0, academy.reputation + (won ? 4 : 1)), eventsPlayed: eventNumber, tournamentWins: academy.tournamentWins + (won ? 1 : 0) },
+    won, rating, prize, eventName: `Academy Open #${eventNumber}`,
   };
 }
