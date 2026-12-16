@@ -165,7 +165,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       planted: bombPlanted && homeSide === "T",
       planterId: homePlanter?.id,
       defuserId: method === "Desativação" && homeSide === "CT" ? mvp.id : undefined,
-      individualBonuses: Object.fromEntries(home.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(homeBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
+      individualBonuses: Object.fromEntries(home.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(homeBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? homeInventory[p.id]?.weapon ?? "")])),
     });
     const awayAwards = awardRoundMoney({
       players: away.players, cash: awayCash, winner: winner === "away", side: awaySide,
@@ -173,7 +173,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       planted: bombPlanted && awaySide === "T",
       planterId: awayPlanter?.id,
       defuserId: method === "Desativação" && awaySide === "CT" ? mvp.id : undefined,
-      individualBonuses: Object.fromEntries(away.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(awayBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? "")])),
+      individualBonuses: Object.fromEntries(away.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(awayBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? awayInventory[p.id]?.weapon ?? "")])),
     });
     homeCash = homeAwards.cash;
     awayCash = awayAwards.cash;
