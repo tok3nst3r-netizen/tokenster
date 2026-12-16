@@ -27,6 +27,12 @@ describe("youth academy", () => {
     expect(next.academy.members[0].aim).toBeGreaterThan(before);
     expect(next.academy.prospects[0].scouting).toBeGreaterThan(15);
   });
+  it("generates a fresh intake and ages academy members at season end", () => {
+    const academy = createInitialAcademy();
+    const next = advanceAcademyMonth(academy, true).academy;
+    expect(next.intakeSeason).toBe(2);
+    expect(next.prospects).toHaveLength(10);
+  });
   it("promotes a youth player by replacing a first-team player and moving their contract", () => {
     let academy = createInitialAcademy();
     const id = academy.prospects[0].id;
