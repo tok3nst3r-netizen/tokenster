@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState } from "./transfers";
-import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signAcademyAlumni, signYouthPlayer, youthRecruitmentFee } from "./youth";
+import { advanceAcademyMonth, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, acceptAlumniOffer, signAcademyAlumni, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("graduates academy members after age 21 and keeps an alumni record", () => {
@@ -112,6 +112,24 @@ describe("youth academy", () => {
     academy = signYouthPlayer(academy,id);
     const state = createInitialTransferState(starterTeam("Test"));
     expect(() => promoteYouthPlayer(academy,state,id,state.team.players[0].id,5000)).toThrow(/16 anos/);
+  });
+  it("generates professional offers at graduation and lets an alumnus accept one", () => {
+    const base = createInitialAcademy();
+    const graduate = { ...base.prospects[0], id: "graduate-offers", age: 21, potential: 94 };
+    const aged = { ...base, members: [graduate] };
+    const graduated = advanceAcademyMonth(aged, true).academy;
+    const player = graduated.alumni.find(member => member.id === graduate.id)!;
+    expect(player.age).toBe(22);
+    expect(player.professionalOffers?.length).toBe(3);
+    expect(player.professionalTeam).toBeNull();
+    const signed = acceptAlumniOffer(graduated, player.id, 0);
+    const signedPlayer = signed.alumni.find(member => member.id === player.id)!;
+    expect(signedPlayer.professionalTeam).toBe(player.professionalOffers?.[0].team);
+    expect(signedPlayer.professionalSalary).toBeGreaterThan(0);
+    expect(signedPlayer.professionalContractYears).toBeGreaterThan(0);
+    expect(signedPlayer.professionalOffers).toHaveLength(0);
+    expect(signedPlayer.careerHistory?.length).toBeGreaterThan(1);
+    expect(() => acceptAlumniOffer(signed, player.id, 0)).toThrow(/contrato profissional/);
   });
   it("re-signs a graduated alumnus to the main roster while preserving the alumni record", () => {
     const base = createInitialAcademy();
