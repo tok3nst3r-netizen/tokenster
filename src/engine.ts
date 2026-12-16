@@ -116,7 +116,9 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const homePlan = homeStrategy === "manual"\n      ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)\n      : planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
+    const homePlan = homeStrategy === "manual"
+      ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)
+      : planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
     const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
     const homeBuy = { ...homePlan, players: applyCarriedEquipment(homePlan.players, homeInventory) };
     const awayBuy = { ...awayPlan, players: applyCarriedEquipment(awayPlan.players, awayInventory) };
