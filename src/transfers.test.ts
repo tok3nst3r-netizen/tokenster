@@ -21,7 +21,7 @@ describe("transfer market", () => {
     expect(first).toEqual(generateYouthClass(3));
     expect(first).toHaveLength(8);
     expect(new Set(first.map(player => player.id)).size).toBe(8);
-    expect(first.every(player => player.age! >= 16 && player.age! <= 23 && player.nationality && player.personality && player.potential >= playerOverall(player))).toBe(true);
+    expect(first.every(player => player.age! >= 16 && player.age! <= 23 && player.nationality && player.personality && player.potential >= Math.round(player.aim*.34+player.gamesense*.28+player.utility*.16+player.consistency*.22))).toBe(true);
   });
 
   it("refreshes the transfer market with a new generation each season", () => {
