@@ -32,6 +32,32 @@ describe("transfer market", () => {
     expect(next.clock).toEqual({season:2,month:1});
   });
 
+
+  it("keeps every academy alumnus while enforcing the regular market cap", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const alumni = Array.from({ length: 32 }, (_, index) => ({
+      ...state.market[index % state.market.length],
+      id: `alumni-${index + 1}`,
+      alumniId: `graduate-${index + 1}`,
+      freeAgent: true,
+      age: 22,
+    }));
+    const regular = Array.from({ length: 10 }, (_, index) => ({
+      ...state.market[index],
+      id: `regular-${index + 1}`,
+      alumniId: undefined,
+      freeAgent: undefined,
+      age: 22,
+    }));
+    const next = advanceCareerMonth({
+      ...state,
+      market: [...regular, ...alumni],
+      finance: { ...state.finance, operatingCash: 2_000_000 },
+    }, { season: 1, month: 12 });
+    expect(next.state.market.filter(player => player.alumniId)).toHaveLength(32);
+    expect(next.state.market.some(player => player.id.startsWith("regular-"))).toBe(false);
+  });
+
   it("rewards tournament winners with persistent regional influence", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const winner = awardRegionalInfluence(state, ["PT", "ES", "PT"], 3);
