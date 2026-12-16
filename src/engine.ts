@@ -1,4 +1,5 @@
 import { START_MONEY, awardRoundMoney, planTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
+import { applyCarriedEquipment, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -22,6 +23,9 @@ export type RoundLog = {
   awaySpent: number;
   homeBank: number;
   awayBank: number;
+  homeSurvivors: number;
+  awaySurvivors: number;
+  weaponDrops: string[];
 };
 export type MatchResult = {
   home: Team;
@@ -34,6 +38,7 @@ export type MatchResult = {
   durationMinutes: number;
   playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number }>;
   finalEconomy: { home: Record<string, number>; away: Record<string, number> };
+  finalInventory: { home: Record<string, PlayerInventory>; away: Record<string, PlayerInventory> };
 };
 
 export const MAPS = ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust II", "Train"];
@@ -94,12 +99,33 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   let awayLossStreak = 1;
   let homeCash: Record<string, number> = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
   let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
+  let homeInventory: Record<string, PlayerInventory> = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
+  let awayInventory: Record<string, PlayerInventory> = Object.fromEntries(away.players.map(p => [p.id, emptyInventory()]));
+  const applyBuysToInventory = (players: Player[], buys: ReturnType<typeof planTeamBuy>["players"], inventory: Record<string, PlayerInventory>) => {
+    for (const buy of buys) {
+      const current = inventory[buy.playerId] ?? emptyInventory();
+      for (const item of buy.purchases) {
+        if (item.kind === "weapon") current.weapon = item.id;
+        else if (item.kind === "armor") current.armor = item.id;
+        else if (item.kind === "utility" || item.kind === "kit") current.utility.push(item.id);
+      }
+      inventory[buy.playerId] = current;
+    }
+  };
 
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const homeBuy = planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
-    const awayBuy = planTeamBuy(away.players, awayCash, awaySide, "balanced");
+    const homePlan = planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
+    const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
+    const homeBuy = { ...homePlan, players: applyCarriedEquipment(homePlan.players, homeInventory) };
+    const awayBuy = { ...awayPlan, players: applyCarriedEquipment(awayPlan.players, awayInventory) };
+    homeBuy.spent = homeBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
+    awayBuy.spent = awayBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
+    homeBuy.averagePower = homeBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / homeBuy.players.length;
+    awayBuy.averagePower = awayBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / awayBuy.players.length;
+    applyBuysToInventory(home.players, homeBuy.players, homeInventory);
+    applyBuysToInventory(away.players, awayBuy.players, awayInventory);
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
@@ -191,6 +217,6 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     home, away, score, winner, rounds, overtimeCount, map,
     durationMinutes: Math.round(28 + rounds.length * 2.15 + Math.random() * 12),
     playerStats: stats,
-    finalEconomy: { home: homeCash, away: awayCash },
+    finalEconomy: { home: homeCash, away: awayCash },\n    finalInventory: { home: homeInventory, away: awayInventory },
   };
 }
