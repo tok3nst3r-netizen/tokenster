@@ -38,6 +38,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const homeAvg = useMemo(() => Math.round(home.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [home]);
   const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
+  const academyStaffSalary = academy.coach?.salary ?? 0;
+  const monthlyOperatingCosts = transferState.finance.monthlyWages + academyStaffSalary;
+  const operatingRunwayMonths = monthlyOperatingCosts > 0 ? Math.floor(transferState.finance.operatingCash / monthlyOperatingCosts) : 0;
 
   useEffect(() => {
     try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics })); }
@@ -127,7 +130,8 @@ export default function App() {
       <p className="market-generation-note">MERCADO GLOBAL · NOVAS GERAÇÕES DE TALENTO A CADA ÉPOCA</p>
       <div className="transfer-finance">
         <div><span>CAIXA OPERACIONAL</span><strong>$ {transferState.finance.operatingCash.toLocaleString("en-US")}</strong></div>
-        <div><span>SALÁRIOS MENSAIS</span><strong>$ {transferState.finance.monthlyWages.toLocaleString("en-US")}</strong></div>
+        <div><span>CUSTOS OPERACIONAIS / MÊS</span><strong>$ {monthlyOperatingCosts.toLocaleString("en-US")}</strong><small>Plantel $ {transferState.finance.monthlyWages.toLocaleString("en-US")} · Academia $ {academyStaffSalary.toLocaleString("en-US")}</small></div>
+        <div><span>AUTONOMIA FINANCEIRA ESTIMADA</span><strong>{operatingRunwayMonths} MESES</strong></div>
         <div><span>CONTRATOS A EXPIRAR (3 MESES)</span><strong>{Object.values(transferState.contracts).filter(c => c.monthsRemaining <= 3).length}</strong></div>
       </div>
       {careerNotice && <p className="transfer-notice" role="status">{careerNotice}</p>}
