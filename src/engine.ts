@@ -14,6 +14,7 @@ export type Player = {
 };
 export type Team = { name: string; players: Player[]; rating: number };
 export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy };
+export type MatchStep = { type: "choose"; round: number; side: Side; score: [number, number] } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -84,7 +85,7 @@ function choose<T>(items: T[], weights: number[]): T {
 }
 
 /** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}): MatchResult {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -116,10 +117,10 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     }
   };
 
-  const playRound = (homeSide: Side) => {
+  function* playRound(homeSide: Side): Generator<MatchStep, void, RoundPlan | undefined> {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const roundPlan = roundPlans[roundNo] ?? {};
+    const roundPlan = yield { type: "choose", round: roundNo, side: homeSide, score: [...score] };
     const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const homePlan = activeStrategy === "manual"
@@ -209,7 +210,8 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
       tacticalPlan: [roundPlan.attack?.style ? `TR ${roundPlan.attack.style}` : "", roundPlan.defence?.style ? `CT ${roundPlan.defence.style}` : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
-  };
+    yield { type: "round", log: rounds[rounds.length - 1] };
+  }
 
   for (let i = 0; i < 24 && score[0] < 13 && score[1] < 13; i++) {
     if (i === 12) {
@@ -221,7 +223,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       awayInventory = Object.fromEntries(away.players.map(p => [p.id, emptyInventory()]));
     }
     const homeSide: Side = i < 12 ? "CT" : "T";
-    playRound(homeSide);
+    yield* playRound(homeSide);
   }
 
   while (score[0] === score[1] && overtimeCount < 10) {
@@ -229,7 +231,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     const otStart = score[0];
     for (let i = 0; i < 6; i++) {
       const homeSide: Side = i % 6 < 3 ? (overtimeCount % 2 ? "CT" : "T") : (overtimeCount % 2 ? "T" : "CT");
-      playRound(homeSide);
+      yield* playRound(homeSide);
     }
     if (score[0] === score[1] && score[0] === otStart) break;
   }
@@ -246,4 +248,13 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     finalEconomy: { home: homeCash, away: awayCash },
     finalInventory: { home: homeInventory, away: awayInventory },
   };
+}
+
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}): MatchResult {
+  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics);
+  let step = flow.next();
+  while (!step.done) {
+    step = step.value.type === "choose" ? flow.next(roundPlans[step.value.round] ?? {}) : flow.next();
+  }
+  return step.value;
 }
