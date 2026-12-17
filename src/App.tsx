@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatch, simulateMatchFlow, starterTeam, type MatchResult, type MatchStep, type RoundPlan, type Team } from "./engine";
+import { MAPS, simulateMatchFlow, starterTeam, type MatchResult, type MatchStep, type RoundPlan, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
@@ -26,7 +26,6 @@ export default function App() {
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
   const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
-  const [roundPlans, setRoundPlans] = useState<Record<number, RoundPlan>>({});
   const [roundPrompt, setRoundPrompt] = useState<Extract<MatchStep, { type: "choose" }> | null>(null);
   const [roundLogs, setRoundLogs] = useState<Extract<MatchStep, { type: "round" }>["log"][]>([]);
   const [currentRoundPlan, setCurrentRoundPlan] = useState<RoundPlan>({});
@@ -40,7 +39,6 @@ export default function App() {
   const [manualLoadout, setManualLoadout] = useState<Record<string, string>>(() => savedCareer?.manualLoadout ?? Object.fromEntries(initialHome.players.map(p => [p.id, p.role === "AWPer" ? "awp" : "ak47"])));
   const [result, setResult] = useState<MatchResult | null>(() => savedCareer?.result ?? null);
   const [history, setHistory] = useState<MatchResult[]>(() => savedCareer?.history ?? []);
-  const [busy, setBusy] = useState(false);
   const homeAvg = useMemo(() => Math.round(home.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [home]);
   const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
   const academyStaffSalary = academy.coach?.salary ?? 0;
@@ -71,13 +69,13 @@ export default function App() {
   const play = () => {
     matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics);
     const first = matchFlow.current.next();
-    setResult(null); setRoundLogs([]); setRoundPlans({}); setCurrentRoundPlan({});
+    setResult(null); setRoundLogs([]); setCurrentRoundPlan({});
     setRoundPrompt(first.done ? null : first.value.type === "choose" ? first.value : null);
   };
   const playNextRound = () => {
     if (!matchFlow.current || !roundPrompt) return;
     const played = matchFlow.current.next(currentRoundPlan);
-    if (!played.done && played.value.type === "round") setRoundLogs(old => [...old, played.value.log]);
+    if (!played.done && played.value.type === "round") { const completedLog = played.value.log; setRoundLogs(old => [...old, completedLog]); }
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
       setResult(upcoming.value); setHistory(old => [upcoming.value, ...old].slice(0, 8));
@@ -108,7 +106,7 @@ export default function App() {
       <div className="match-meta"><span><Shield size={14}/> COMPETIÇÃO REGIONAL</span><span>MAPA: <b>{map.toUpperCase()}</b></span><label>BO1</label></div>
       <div className="versus">
         <div className="team-block home-team"><div className="team-logo">AF</div><div><span>CASA · CT / T</span><h3>{home.name}</h3><small>FORÇA MÉDIA <b>{homeAvg}</b></small></div></div>
-        <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
+        <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : roundPrompt ? <><strong>{roundPrompt.score[0]} <i>:</i> {roundPrompt.score[1]}</strong><small>RONDA {roundPrompt.round} · EM CURSO</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
       <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={!!roundPrompt}><Swords size={17}/>{roundPrompt ? "PARTIDA EM CURSO" : "INICIAR PARTIDA"} <span>→</span></button></div>
