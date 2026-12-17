@@ -67,6 +67,7 @@ export function createInitialAcademy(season = 1): AcademyState {
 
 export type YouthDiscoveryMode = "Ranked" | "FACEIT";
 export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscoveryMode, regionalInfluence: Record<string, number> = {}): { academy: AcademyState; prospect: YouthPlayer; performance: number } {
+  if (academy.prospects.length >= 12) throw new Error("A lista de prospeção está cheia. Recruta ou liberta um prospecto antes de procurar mais talentos.");
   const seed = academy.intakeSeason * 97 + academy.eventsPlayed * 31 + academy.prospects.length * 13 + (mode === "FACEIT" ? 41 : 7);
   const roll = (offset: number) => { const value = Math.sin(seed * 12.9898 + offset * 78.233) * 43758.5453; return value - Math.floor(value); };
   const names = ["Alex","Noah","Luka","Tiago","Milan","Elias","Rui","Dani","Niko","Sam","Ivo","Leon"];
