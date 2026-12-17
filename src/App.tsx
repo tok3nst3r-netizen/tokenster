@@ -26,6 +26,7 @@ export default function App() {
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
   const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [preMatchPrepared, setPreMatchPrepared] = useState(false);
   const [roundPrompt, setRoundPrompt] = useState<Extract<MatchStep, { type: "choose" }> | null>(null);
   const [roundLogs, setRoundLogs] = useState<Extract<MatchStep, { type: "round" }>["log"][]>([]);
   const [currentRoundPlan, setCurrentRoundPlan] = useState<RoundPlan>({});
@@ -79,7 +80,7 @@ export default function App() {
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
       setResult(upcoming.value); setHistory(old => [upcoming.value, ...old].slice(0, 8));
-      setRoundPrompt(null); matchFlow.current = null;
+      setRoundPrompt(null); setPreMatchPrepared(false); matchFlow.current = null;
     } else {
       setRoundPrompt(upcoming.value.type === "choose" ? upcoming.value : null);
       setCurrentRoundPlan({});
@@ -109,7 +110,7 @@ export default function App() {
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : roundPrompt ? <><strong>{roundPrompt.score[0]} <i>:</i> {roundPrompt.score[1]}</strong><small>RONDA {roundPrompt.round} · EM CURSO</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
-      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div><button className="play-btn" onClick={play} disabled={!!roundPrompt}><Swords size={17}/>{roundPrompt ? "PARTIDA EM CURSO" : "INICIAR PARTIDA"} <span>→</span></button></div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div>{roundPrompt ? <button className="play-btn" disabled><Swords size={17}/>PARTIDA EM CURSO</button> : !preMatchPrepared ? <button className="play-btn" onClick={() => setPreMatchPrepared(true)}><Shield size={17}/>CONFIRMAR PREPARAÇÃO · D-1 <span>→</span></button> : <button className="play-btn" onClick={play}><Swords size={17}/>DIA DE JOGO · INICIAR <span>→</span></button>}</div>
     </section>
 
     <section className="panel career-panel">
@@ -119,7 +120,7 @@ export default function App() {
           <h3>IDENTIDADE TÁTICA · DEFINIR 1 DIA ANTES</h3>
           <p className="market-generation-note">O estilo escolhido prepara a equipa para o encontro inteiro e influencia o ritmo, a agressividade e a gestão do risco.</p>
           <label>Estilo de jogo
-            <select disabled={!!roundPrompt} value={tactics.attack.style === "aggressive" ? "aggressive" : tactics.attack.style === "defensive" ? "passive" : "cadenced"} onChange={e => {
+            <select disabled={preMatchPrepared || !!roundPrompt} value={tactics.attack.style === "aggressive" ? "aggressive" : tactics.attack.style === "defensive" ? "passive" : "cadenced"} onChange={e => {
               const style = e.target.value as "aggressive" | "passive" | "cadenced";
               setTactics(old => ({ attack: { ...old.attack, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 78 : style === "passive" ? 30 : 48, pace: style === "aggressive" ? 82 : style === "passive" ? 28 : 52, risk: style === "aggressive" ? 72 : style === "passive" ? 24 : 38 }, defence: { ...old.defence, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 72 : style === "passive" ? 28 : 46, pace: style === "aggressive" ? 76 : style === "passive" ? 30 : 50, risk: style === "aggressive" ? 68 : style === "passive" ? 22 : 36 } }));
             }}>
@@ -128,7 +129,7 @@ export default function App() {
               <option value="cadenced">Cadenciado — controlo e execução ponderada</option>
             </select>
           </label>
-          <div className="career-actions"><span>O estilo fica definido para o jogo. As ordens de cada ronda são escolhidas separadamente durante a partida.</span></div>
+          <div className="career-actions"><span>{preMatchPrepared ? "Preparação D-1 confirmada. O estilo está bloqueado; inicia a partida no dia seguinte." : "Define a identidade tática antes de confirmar a preparação D-1. As ordens de cada ronda são escolhidas durante a partida."}</span></div>
         </div>
       </div>
       <div className="panel-head"><div><span className="eyebrow">PLANO DA PRÓXIMA RONDA</span><h3>Decisão em tempo real</h3></div><span className="tag">{roundPrompt ? `RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
@@ -139,15 +140,15 @@ export default function App() {
           <label>{roundPrompt.side === "T" ? "EXECUÇÃO DE ATAQUE" : "POSICIONAMENTO DEFENSIVO"}
             <select value={currentRoundPlan.approach ?? "default"} onChange={e => setCurrentRoundPlan(old => ({...old, approach:e.target.value as import("./tactics").RoundApproach}))}>
               {roundPrompt.side === "T" ? <>
-                <option value="default">Default / leitura do adversário</option><option value="rush-mid">Rush Meio</option><option value="rush-a">Rush A</option><option value="rush-b">Rush B</option><option value="mid-control">Garantir domínio do meio</option><option value="fake-a">Fake A</option><option value="fake-b">Fake B</option><option value="split-a">Split A</option><option value="split-b">Split B</option><option value="slow-default">Default lento</option><option value="contact-a">Contacto A</option><option value="contact-b">Contacto B</option>
+                <option value="default">Default / leitura do adversário</option><option value="rush-mid">Rush Meio</option><option value="rush-a">Rush A</option><option value="rush-b">Rush B</option><option value="mid-control">Garantir domínio do meio</option><option value="fake-a">Fake A</option><option value="fake-b">Fake B</option><option value="split-a">Split A</option><option value="split-b">Split B</option><option value="slow-default">Default lento</option><option value="contact-a">Contacto A</option><option value="contact-b">Contacto B</option><option value="late-a">Execução tardia A</option><option value="late-b">Execução tardia B</option><option value="lurker-mid">Lurker pelo Meio</option>
               </> : <>
-                <option value="default">Setup defensivo padrão</option><option value="stack-a">Stack A</option><option value="stack-b">Stack B</option><option value="mid-control">Contestar / dominar meio</option><option value="aggressive-push">Push agressivo</option><option value="retake">Retake coordenado</option><option value="fast-retake">Retake rápido</option>
+                <option value="default">Setup defensivo padrão</option><option value="hold-a">Defender A recuado</option><option value="hold-b">Defender B recuado</option><option value="stack-a">Stack A</option><option value="stack-b">Stack B</option><option value="crossfire-a">Crossfire A</option><option value="crossfire-b">Crossfire B</option><option value="mid-control">Contestar / dominar meio</option><option value="early-info">Recolha de informação</option><option value="utility-denial">Negar espaço com utilitários</option><option value="aggressive-push">Push agressivo</option><option value="retake">Retake coordenado</option><option value="fast-retake">Retake rápido</option>
               </>}
             </select>
           </label>
           <button className="play-btn" onClick={playNextRound}><Swords size={17}/> JOGAR RONDA {roundPrompt.round} →</button>
         </div>
-      </> : <p className="market-generation-note">Inicia uma partida. No final de cada ronda poderás escolher o plano seguinte.</p>}
+      </> : <p className="market-generation-note">{preMatchPrepared ? "Preparação concluída (D-1). O estilo global está fechado. Avança para o dia de jogo para começar a decidir ronda a ronda." : "Confirma primeiro a preparação do encontro (D-1). No dia de jogo, cada ronda terá uma decisão tática própria."}</p>}
       {roundLogs.length > 0 && <div className="round-feed"><div className="feed-title">RONDA ANTERIOR</div>{[...roundLogs].reverse().slice(0,1).map(r=><div className="feed-row" key={r.round}><b>R{String(r.round).padStart(2,"0")}</b><span>{r.winner==="home" ? home.name : away.name}</span><small>{r.method} · {r.tacticalPlan}</small><strong>{r.score[0]}:{r.score[1]}</strong></div>)}</div>}
       <div className="veto-picks">
         <label>2 mapas preferidos · {home.name}<span><select value={homeVetoPicks[0]} onChange={e => setHomeVetoPicks([e.target.value, homeVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[1]) ?? ACTIVE_DUTY_MAPS[0] : homeVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={homeVetoPicks[1]} onChange={e => setHomeVetoPicks([homeVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[0]) ?? ACTIVE_DUTY_MAPS[1] : homeVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
