@@ -4,7 +4,7 @@ import { MAPS, simulateMatchFlow, starterTeam, type MatchResult, type MatchStep,
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
-import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics, type TeamStyle } from "./tactics";
+import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
@@ -115,19 +115,20 @@ export default function App() {
     <section className="panel career-panel">
       <div className="panel-head"><div><span className="eyebrow">02 / PREPARAÇÃO</span><h2>Sala tática</h2></div><span className="tag">TÁTICAS COM IMPACTO NO MOTOR</span></div>
       <div className="tactic-grid">
-        <div className="tactic-side"><h3>ATAQUE · TR</h3>
-          <label>Estilo<select value={tactics.attack.style} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, style: e.target.value as TeamStyle } }))}><option value="aggressive">Agressivo</option><option value="balanced">Equilibrado</option><option value="defensive">Defensivo</option><option value="structured">Estruturado</option></select></label>
-          <label>Agressividade <b>{tactics.attack.aggression}</b><input type="range" min="0" max="100" value={tactics.attack.aggression} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, aggression: Number(e.target.value) } }))}/></label>
-          <label>Ritmo <b>{tactics.attack.pace}</b><input type="range" min="0" max="100" value={tactics.attack.pace} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, pace: Number(e.target.value) } }))}/></label>
-          <label>Utilitários <b>{tactics.attack.utilityFocus}</b><input type="range" min="0" max="100" value={tactics.attack.utilityFocus} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, utilityFocus: Number(e.target.value) } }))}/></label>
-          <label>Risco <b>{tactics.attack.risk}</b><input type="range" min="0" max="100" value={tactics.attack.risk} onChange={e => setTactics(old => ({ ...old, attack: { ...old.attack, risk: Number(e.target.value) } }))}/></label>
-        </div>
-        <div className="tactic-side"><h3>DEFESA · CT</h3>
-          <label>Estilo<select value={tactics.defence.style} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, style: e.target.value as TeamStyle } }))}><option value="aggressive">Agressivo</option><option value="balanced">Equilibrado</option><option value="defensive">Defensivo</option><option value="structured">Estruturado</option></select></label>
-          <label>Agressividade <b>{tactics.defence.aggression}</b><input type="range" min="0" max="100" value={tactics.defence.aggression} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, aggression: Number(e.target.value) } }))}/></label>
-          <label>Ritmo <b>{tactics.defence.pace}</b><input type="range" min="0" max="100" value={tactics.defence.pace} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, pace: Number(e.target.value) } }))}/></label>
-          <label>Utilitários <b>{tactics.defence.utilityFocus}</b><input type="range" min="0" max="100" value={tactics.defence.utilityFocus} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, utilityFocus: Number(e.target.value) } }))}/></label>
-          <label>Risco <b>{tactics.defence.risk}</b><input type="range" min="0" max="100" value={tactics.defence.risk} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, risk: Number(e.target.value) } }))}/></label>
+        <div className="tactic-side">
+          <h3>IDENTIDADE TÁTICA · DEFINIR 1 DIA ANTES</h3>
+          <p className="market-generation-note">O estilo escolhido prepara a equipa para o encontro inteiro e influencia o ritmo, a agressividade e a gestão do risco.</p>
+          <label>Estilo de jogo
+            <select value={tactics.attack.style === "aggressive" ? "aggressive" : tactics.attack.style === "defensive" ? "passive" : "cadenced"} onChange={e => {
+              const style = e.target.value as "aggressive" | "passive" | "cadenced";
+              setTactics(old => ({ attack: { ...old.attack, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 78 : style === "passive" ? 30 : 48, pace: style === "aggressive" ? 82 : style === "passive" ? 28 : 52, risk: style === "aggressive" ? 72 : style === "passive" ? 24 : 38 }, defence: { ...old.defence, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 72 : style === "passive" ? 28 : 46, pace: style === "aggressive" ? 76 : style === "passive" ? 30 : 50, risk: style === "aggressive" ? 68 : style === "passive" ? 22 : 36 } }));
+            }}>
+              <option value="aggressive">Agressivo — pressão e ritmo alto</option>
+              <option value="passive">Passivo — segurança e reação</option>
+              <option value="cadenced">Cadenciado — controlo e execução ponderada</option>
+            </select>
+          </label>
+          <div className="career-actions"><span>O estilo fica definido para o jogo. As ordens de cada ronda são escolhidas separadamente durante a partida.</span></div>
         </div>
       </div>
       <div className="panel-head"><div><span className="eyebrow">PLANO DA PRÓXIMA RONDA</span><h3>Decisão em tempo real</h3></div><span className="tag">{roundPrompt ? `RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
@@ -135,8 +136,15 @@ export default function App() {
         <p className="market-generation-note">Resultado atual: {roundPrompt.score[0]} : {roundPrompt.score[1]} · Lado: {roundPrompt.side}. Define agora a abordagem e confirma para jogar esta ronda.</p>
         <div className="round-plan-editor">
           <label>Compra<select value={currentRoundPlan.buyStrategy ?? "base"} onChange={e => setCurrentRoundPlan(old => ({...old, buyStrategy:e.target.value==="base" ? undefined : e.target.value as BuyStrategy}))}><option value="base">Automática / estratégia geral</option><option value="balanced">Equilibrada</option><option value="full">Full buy</option><option value="force">Force buy</option><option value="eco">Eco</option><option value="full-eco">Full eco</option><option value="manual">Manual por jogador</option></select></label>
-          <label>Plano TR<select value={currentRoundPlan.attack?.style ?? "base"} onChange={e => setCurrentRoundPlan(old => ({...old, attack:e.target.value==="base" ? undefined : {...tactics.attack,style:e.target.value as TeamStyle}}))}><option value="base">Plano geral</option><option value="aggressive">Execução rápida</option><option value="balanced">Equilibrado</option><option value="defensive">Controlo lento</option><option value="structured">Execução estruturada</option></select></label>
-          <label>Plano CT<select value={currentRoundPlan.defence?.style ?? "base"} onChange={e => setCurrentRoundPlan(old => ({...old, defence:e.target.value==="base" ? undefined : {...tactics.defence,style:e.target.value as TeamStyle}}))}><option value="base">Plano geral</option><option value="aggressive">Pressão / retake</option><option value="balanced">Equilibrado</option><option value="defensive">Defesa recuada</option><option value="structured">Defesa estruturada</option></select></label>
+          <label>{roundPrompt.side === "T" ? "EXECUÇÃO DE ATAQUE" : "POSICIONAMENTO DEFENSIVO"}
+            <select value={currentRoundPlan.approach ?? "default"} onChange={e => setCurrentRoundPlan(old => ({...old, approach:e.target.value as import("./tactics").RoundApproach}))}>
+              {roundPrompt.side === "T" ? <>
+                <option value="default">Default / leitura do adversário</option><option value="rush-mid">Rush Meio</option><option value="rush-a">Rush A</option><option value="rush-b">Rush B</option><option value="mid-control">Garantir domínio do meio</option><option value="fake-a">Fake A</option><option value="fake-b">Fake B</option><option value="split-a">Split A</option><option value="split-b">Split B</option><option value="slow-default">Default lento</option><option value="contact-a">Contacto A</option><option value="contact-b">Contacto B</option>
+              </> : <>
+                <option value="default">Setup defensivo padrão</option><option value="stack-a">Stack A</option><option value="stack-b">Stack B</option><option value="mid-control">Contestar / dominar meio</option><option value="aggressive-push">Push agressivo</option><option value="retake">Retake coordenado</option><option value="fast-retake">Retake rápido</option>
+              </>}
+            </select>
+          </label>
           <button className="play-btn" onClick={playNextRound}><Swords size={17}/> JOGAR RONDA {roundPrompt.round} →</button>
         </div>
       </> : <p className="market-generation-note">Inicia uma partida. No final de cada ronda poderás escolher o plano seguinte.</p>}
