@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAPS, simulateMatch, starterTeam } from "./engine";
+import { MAPS, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 
 describe("simulateMatch", () => {
   it("simulates a valid MR12 match and records all rounds", () => {
@@ -56,6 +56,20 @@ describe("simulateMatch", () => {
     expect(result.rounds[0].homeSpent).toBe(0);
     expect(result.rounds[0].tacticalPlan).toContain("Compra full-eco");
     expect(result.rounds.slice(1).some(round => round.homeSpent > 0)).toBe(true);
+  });
+
+
+  it("pauses before each round and accepts the strategy chosen live", () => {
+    const flow = simulateMatchFlow(starterTeam("Home"), starterTeam("Away"), "Mirage", "full");
+    const prompt = flow.next();
+    expect(prompt.done).toBe(false);
+    expect(prompt.value).toMatchObject({ type: "choose", round: 1 });
+    const firstRound = flow.next({ buyStrategy: "full-eco" });
+    expect(firstRound.done).toBe(false);
+    expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0, tacticalPlan: "Compra full-eco" } });
+    const nextPrompt = flow.next();
+    expect(nextPrompt.done).toBe(false);
+    expect(nextPrompt.value).toMatchObject({ type: "choose", round: 2 });
   });
 
   it("keeps individual statistics non-negative", () => {
