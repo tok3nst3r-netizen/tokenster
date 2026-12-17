@@ -141,7 +141,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
-    const repetitionCount = roundPlan.approach ? approachHistory[roundPlan.approach] ?? 0 : 0;
+    const repetitionCount = roundPlan.approach && roundPlan.approach !== "default" ? approachHistory[roundPlan.approach] ?? 0 : 0;
     const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players) + roundApproachEdge(roundPlan.approach, map, homeSide, home.players, repetitionCount);
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
@@ -202,7 +202,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     awayCash = awayAwards.cash;
     homeLossStreak = homeAwards.nextLossStreak;
     awayLossStreak = awayAwards.nextLossStreak;
-    if (roundPlan.approach) approachHistory[roundPlan.approach] = repetitionCount + 1;
+    if (roundPlan.approach && roundPlan.approach !== "default") approachHistory[roundPlan.approach] = repetitionCount + 1;
     rounds.push({
       round: roundNo, winner, score: [...score], side: homeSide, method, mvp: mvp.name,
       homeSpent: homeBuy.spent, awaySpent: awayBuy.spent,
