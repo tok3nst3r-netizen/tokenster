@@ -36,6 +36,7 @@ const isValidAcademyPlayer = (value: unknown, minAge: number, maxAge: number): v
     typeof value.developmentRate === "number" && Number.isFinite(value.developmentRate) && value.developmentRate >= 1 && value.developmentRate <= 10 &&
     (value.discoveryMode === "Ranked" || value.discoveryMode === "FACEIT") &&
     (value.affiliationTeam === null || typeof value.affiliationTeam === "string") &&
+    (value.scoutingAffiliationTeam === undefined || value.scoutingAffiliationTeam === null || typeof value.scoutingAffiliationTeam === "string") &&
     typeof value.region === "string";
 };
 
