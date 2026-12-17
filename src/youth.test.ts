@@ -57,6 +57,7 @@ describe("youth academy", () => {
     const signed = signYouthPlayer(academy, id, "Atlantic Five");
     expect(signed.members).toHaveLength(1);
     expect(signed.members[0].affiliationTeam).toBe("Atlantic Five Academy");
+    expect(signed.members[0].scoutingAffiliationTeam).toBeNull();
     const attached = { ...createInitialAcademy().prospects[1], affiliationTeam: "Nexus Academy" };
     const independent = { ...createInitialAcademy().prospects[2], affiliationTeam: null };
     expect(youthRecruitmentFee(attached)).toBeGreaterThan(youthRecruitmentFee(independent));
