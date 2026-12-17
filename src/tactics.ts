@@ -27,7 +27,7 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
 export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[]): number {
   if (!approach || approach === "default") return 0;
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b"].includes(approach);
-  if ((side === "T" && !attack) || (side === "CT" && attack)) return 0;
+  if ((side === "T" && !attack) || (side === "CT" && attack && approach !== "mid-control")) return 0;
   const mapFit = approachMapFit[map]?.[approach] ?? 0;
   const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
   const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
