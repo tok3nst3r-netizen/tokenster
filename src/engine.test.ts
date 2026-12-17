@@ -73,6 +73,20 @@ describe("simulateMatch", () => {
     expect(nextPrompt.value).toMatchObject({ type: "choose", round: 2 });
   });
 
+  it("applies the selected map route to the individual round and records its call", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, {
+      1: { approach: "mid-control" },
+    });
+    expect(result.rounds[0].tacticalPlan).toContain("Garantir domínio do meio");
+  });
+
+  it("uses map-specific tactical fit and supports CT mid control", () => {
+    const players = starterTeam("Home").players;
+    expect(roundApproachEdge("rush-mid", "Dust II", "T", players)).toBeGreaterThan(roundApproachEdge("rush-mid", "Nuke", "T", players));
+    expect(roundApproachEdge("mid-control", "Mirage", "CT", players)).toBeGreaterThan(0);
+    expect(roundApproachEdge("stack-a", "Mirage", "T", players)).toBe(0);
+  });
+
   it("keeps individual statistics non-negative", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"));
     Object.values(result.playerStats).forEach((stats) => {
