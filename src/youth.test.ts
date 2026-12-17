@@ -37,12 +37,12 @@ describe("youth academy", () => {
     const seniorProspect = { ...base.prospects[0], id: "unsigned-senior-prospect", age: 16 };
     const agedOut = advanceAcademyMonth({ ...base, prospects: [seniorProspect] }, true).academy;
     const initialMarket = createInitialTransferState(starterTeam("Atlantic Five"));
-    const market = addUnplacedProspectsToFreeAgentMarket(initialMarket, [seniorProspect]);
+    const market = addUnplacedProspectsToFreeAgentMarket(initialMarket, [{ ...seniorProspect, age: 17 }]);
     const freeAgent = market.market.find(player => player.id === seniorProspect.id);
     expect(agedOut.prospects.some(player => player.id === seniorProspect.id)).toBe(false);
-    expect(freeAgent).toMatchObject({ id: seniorProspect.id, age: 16, freeAgent: true, value: 0 });
+    expect(freeAgent).toMatchObject({ id: seniorProspect.id, age: 17, freeAgent: true, value: 0 });
     expect(freeAgent?.alumniId).toBeUndefined();
-    expect(addUnplacedProspectsToFreeAgentMarket(market, [seniorProspect]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
+    expect(addUnplacedProspectsToFreeAgentMarket(market, [{ ...seniorProspect, age: 17 }]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
   });
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
