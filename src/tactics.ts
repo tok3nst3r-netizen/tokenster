@@ -3,11 +3,40 @@ import type { Player } from "./engine";
 export type TeamStyle = "aggressive" | "balanced" | "defensive" | "structured";
 export type SideTactic = { style: TeamStyle; aggression: number; pace: number; utilityFocus: number; risk: number };
 export type MatchTactics = { attack: SideTactic; defence: SideTactic };
+export type RoundApproach = "rush-mid" | "rush-a" | "rush-b" | "mid-control" | "fake-a" | "fake-b" | "split-a" | "split-b" | "slow-default" | "contact-a" | "contact-b" | "fast-retake" | "retake" | "stack-a" | "stack-b" | "aggressive-push" | "default";
+export const ROUND_APPROACH_LABELS: Record<RoundApproach, string> = {
+  "rush-mid": "Rush Meio", "rush-a": "Rush A", "rush-b": "Rush B", "mid-control": "Garantir domínio do meio",
+  "fake-a": "Fake A", "fake-b": "Fake B", "split-a": "Split A", "split-b": "Split B", "slow-default": "Default lento",
+  "contact-a": "Contacto A", "contact-b": "Contacto B", "fast-retake": "Retake rápido", retake: "Retake coordenado",
+  "stack-a": "Stack A", "stack-b": "Stack B", "aggressive-push": "Push agressivo", default: "Setup padrão",
+};
 export const DEFAULT_TACTICS: MatchTactics = {
   attack: { style: "balanced", aggression: 55, pace: 50, utilityFocus: 60, risk: 45 },
   defence: { style: "structured", aggression: 45, pace: 45, utilityFocus: 70, risk: 35 },
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
+  Mirage: { "rush-mid": .014, "mid-control": .018, "split-a": .012, "fake-b": .008, "rush-b": -.004 },
+  Ancient: { "mid-control": .014, "rush-b": .012, "split-b": .012, "fake-a": .008, "rush-a": -.004 },
+  Anubis: { "rush-mid": .012, "rush-b": .014, "split-a": .01, "fake-b": .012 },
+  "Dust II": { "rush-mid": .018, "rush-a": .012, "rush-b": .012, "mid-control": .014 },
+  Inferno: { "mid-control": .012, "contact-a": .014, "contact-b": .014, "fake-a": .01, "fake-b": .01 },
+  Nuke: { "mid-control": .01, "slow-default": .014, "fake-a": .012, "fake-b": .012, "rush-a": -.006 },
+  Cache: { "rush-mid": .012, "split-a": .014, "split-b": .014, "fake-a": .008, "fake-b": .008 },
+};
+export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[]): number {
+  if (!approach || approach === "default") return 0;
+  const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b"].includes(approach);
+  if ((side === "T" && !attack) || (side === "CT" && attack)) return 0;
+  const mapFit = approachMapFit[map]?.[approach] ?? 0;
+  const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
+  const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
+  const skillFit = side === "T"
+    ? (approach.startsWith("fake") || approach === "mid-control" || approach.startsWith("split") ? (gamesense - 50) * .00012 : (utility - 50) * .0001)
+    : (approach === "stack-a" || approach === "stack-b" ? (gamesense - 50) * .00012 : (utility - 50) * .00008);
+  const risk = approach.startsWith("rush") || approach === "aggressive-push" ? -.004 : 0;
+  return clamp(mapFit + skillFit + risk, -.025, .03);
+}
 const styleBonus: Record<TeamStyle, number> = { aggressive: 0.012, balanced: 0, defensive: 0.006, structured: 0.01 };
 const mapTraits: Record<string, { attack: number; defence: number }> = {
   Mirage: { attack: 0.004, defence: 0.004 }, Inferno: { attack: 0.006, defence: 0.002 },
