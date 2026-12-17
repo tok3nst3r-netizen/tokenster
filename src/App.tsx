@@ -5,7 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics } from "./tactics";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -58,9 +58,12 @@ export default function App() {
       setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
       const youthMonth = advanceAcademyMonth(academy, clock.month === 12); setAcademy(youthMonth.academy);
       const graduated = youthMonth.academy.alumni.filter(player => !(academy.alumni ?? []).some(previous => previous.id === player.id));
+      const unplacedProspects = clock.month === 12 ? academy.prospects.filter(player => player.age === 16) : [];
       const marketWithGraduates = addGraduatesToFreeAgentMarket(next.state, graduated);
-      setTransferState(marketWithGraduates);
-      setYouthNotice(graduated.length ? `Formação concluída: ${graduated.map(player => player.name).join(", ")} entrou no mercado de free agents. ${youthMonth.developed.length} jovem(ns) evoluíram este mês.` : youthMonth.developed.length ? `Treino concluído: ${youthMonth.developed.length} jovem(ns) evoluíram.` : "Scouting atualizado; treino mensal concluído.");
+      const marketWithAllFreeAgents = addUnplacedProspectsToFreeAgentMarket(marketWithGraduates, unplacedProspects);
+      setTransferState(marketWithAllFreeAgents);
+      const freeAgentNotice = unplacedProspects.length ? ` ${unplacedProspects.map(player => player.name).join(", ")} sem contrato entraram no mercado de free agents.` : "";
+      setYouthNotice(`${graduated.length ? `Formação concluída: ${graduated.map(player => player.name).join(", ")} entrou no mercado de free agents. ` : ""}${freeAgentNotice}${youthMonth.developed.length ? ` ${youthMonth.developed.length} jovem(ns) evoluíram este mês.` : !graduated.length && !unplacedProspects.length ? "Scouting atualizado; treino mensal concluído." : ""}`);
       setCareerNotice(`${clock.month === 12 ? `Nova época! ${next.developed.length ? `Evoluíram: ${next.developed.map(id => next.state.team.players.find(p => p.id === id)?.name).join(", ")}. ` : ""}` : ""}Mês pago: $ ${next.totalMonthlyCosts.toLocaleString("en-US")} em custos operacionais${coachSalary ? ` (inclui $ ${coachSalary.toLocaleString("en-US")} do treinador).` : "."}`);
     } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível avançar o calendário."); }
   };
