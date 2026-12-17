@@ -45,6 +45,12 @@ describe("simulateMatch", () => {
     expect(result.finalEconomy.home).toBeDefined();
   });
 
+  it("runs full eco without purchasing any equipment in any round", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full-eco");
+    expect(result.rounds.length).toBeGreaterThan(0);
+    expect(result.rounds.every(round => round.homeSpent === 0)).toBe(true);
+  });
+
   it("keeps individual statistics non-negative", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"));
     Object.values(result.playerStats).forEach((stats) => {
