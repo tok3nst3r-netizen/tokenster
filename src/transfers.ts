@@ -41,6 +41,28 @@ function assertValidFinance(finance: ClubFinance): void {
   }
 }
 
+function assertValidContracts(state: TransferState): void {
+  const playerIds = state.team.players.map(player => player.id);
+  if (playerIds.length !== 5 || new Set(playerIds).size !== 5) {
+    throw new Error("O plantel tem de manter cinco titulares únicos.");
+  }
+  const contractIds = Object.keys(state.contracts ?? {});
+  if (contractIds.length !== playerIds.length || playerIds.some(id => !contractIds.includes(id)) || contractIds.some(id => !playerIds.includes(id))) {
+    throw new Error("Os contratos não correspondem ao plantel atual.");
+  }
+  for (const id of playerIds) {
+    const contract = state.contracts[id];
+    if (!contract || contract.playerId !== id ||
+      !Number.isInteger(contract.salary) || contract.salary < 0 ||
+      !Number.isInteger(contract.years) || contract.years < 1 || contract.years > 5 ||
+      !Number.isInteger(contract.signingBonus) || contract.signingBonus < 0 ||
+      !Number.isInteger(contract.monthsRemaining) || contract.monthsRemaining < 0 ||
+      !Number.isFinite(contract.potential) || contract.potential < 0 || contract.potential > 100) {
+      throw new Error("Os dados dos contratos do plantel são inválidos.");
+    }
+  }
+}
+
 const prospects: Array<[string, Player["role"], number, number, number, number, number]> = [
   ["Nyx","AWPer",91,78,59,76,20],["Kestrel","Entry",88,73,62,72,19],["Morrow","IGL",72,91,83,84,24],
   ["Vanta","Lurker",86,87,68,79,22],["Sable","Support",75,82,94,86,23],["Rift","Entry",92,70,57,68,18],
@@ -93,6 +115,7 @@ export function negotiateTransfer(
   contractYears: number,
 ): TransferResult {
   assertValidFinance(state.finance);
+  assertValidContracts(state);
   const incoming = state.market.find(player => player.id === marketPlayerId);
   const outgoing = state.team.players.find(player => player.id === outgoingPlayerId);
   if (!incoming || !outgoing) throw new Error("Jogador ou alvo de transferência não encontrado.");
@@ -135,6 +158,7 @@ export function generateYouthClass(season:number,count=8,regionalInfluence:Recor
 
 export function renewContract(state: TransferState, playerId: string, offeredSalary: number, years: number): TransferState {
   assertValidFinance(state.finance);
+  assertValidContracts(state);
   const player = state.team.players.find(member => member.id === playerId);
   const current = state.contracts[playerId];
   if (!player || !current) throw new Error("Jogador ou contrato não encontrado.");
@@ -153,6 +177,7 @@ export function renewContract(state: TransferState, playerId: string, offeredSal
 
 export function advanceCareerMonth(state: TransferState, clock: CareerClock, additionalMonthlyCosts = 0): MonthAdvance {
   assertValidFinance(state.finance);
+  assertValidContracts(state);
   if (!Number.isInteger(clock.season) || clock.season < 1 || !Number.isInteger(clock.month) || clock.month < 1 || clock.month > 12) {
     throw new Error("Calendário de carreira inválido.");
   }
