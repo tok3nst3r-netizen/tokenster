@@ -28,6 +28,7 @@ export type RoundLog = {
   homeSurvivors: number;
   awaySurvivors: number;
   weaponDrops: string[];
+  tacticalPlan: string;
 };
 export type MatchResult = {
   home: Team;
@@ -118,7 +119,10 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const roundPlan = roundPlans[roundNo] ?? {};\n    const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;\n    const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };\n    const homePlan = activeStrategy === "manual"
+    const roundPlan = roundPlans[roundNo] ?? {};
+    const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
+    const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
+    const homePlan = activeStrategy === "manual"
       ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)
       : planTeamBuy(home.players, homeCash, homeSide, activeStrategy);
     const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
@@ -202,7 +206,8 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       awayBank: Object.values(awayCash).reduce((a, b) => a + b, 0),
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
-      weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],\n      tacticalPlan: [roundPlan.attack?.style ? `TR ${roundPlan.attack.style}` : "", roundPlan.defence?.style ? `CT ${roundPlan.defence.style}` : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
+      tacticalPlan: [roundPlan.attack?.style ? `TR ${roundPlan.attack.style}` : "", roundPlan.defence?.style ? `CT ${roundPlan.defence.style}` : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
   };
 
