@@ -161,7 +161,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
   const graduates = seasonEnd ? agedMembers.filter(player => player.age > 21) : [];
   const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 21) : agedMembers;
-  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)].slice(-20), league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)], league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
