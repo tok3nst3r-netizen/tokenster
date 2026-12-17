@@ -56,8 +56,8 @@ export function planPlayerBuy(
   const add = (id: string) => { remaining = purchase(purchases, id, remaining); };
 
   if (strategy === "eco") {
-    if (remaining >= 650) add("kevlar");
-    else if (remaining >= 700) add("deagle");
+    if (remaining >= 700) add("deagle");
+    else if (remaining >= 650) add("kevlar");
   } else {
     if (strategy === "full") {
       add("helmet");
