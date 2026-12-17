@@ -50,11 +50,12 @@ describe("youth academy", () => {
     expect(() => discoverYouthProspect(full, "Ranked")).toThrow(/lista de prospeção está cheia/i);
     const rollover = advanceAcademyMonth(full, true).academy;
     expect(rollover.prospects).toHaveLength(12);
-    expect(rollover.prospects.every(player => full.prospects.some(previous => previous.id === player.id))).toBe(true);
+    expect(full.prospects.filter(player => player.age < 16).every(player => rollover.prospects.some(candidate => candidate.id === player.id))).toBe(true);
+    expect(rollover.prospects.some(player => player.id === "preserved-11")).toBe(false);
     const room = { ...full, prospects: full.prospects.slice(0, 9) };
     const next = advanceAcademyMonth(room, true).academy;
     expect(next.prospects).toHaveLength(12);
-    expect(room.prospects.every(player => next.prospects.some(candidate => candidate.id === player.id))).toBe(true);
+    expect(room.prospects.filter(player => player.age < 16).every(player => next.prospects.some(candidate => candidate.id === player.id))).toBe(true);
   });
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
