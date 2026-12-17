@@ -150,6 +150,9 @@ describe("career progression", () => {
     const missingStarterContract = JSON.parse(serializeCareer(save));
     delete missingStarterContract.transferState.contracts[missingStarterContract.home.players[0].id];
     expect(parseCareer(JSON.stringify(missingStarterContract))).toBeNull();
+    const orphanedContract = JSON.parse(serializeCareer(save));
+    orphanedContract.transferState.contracts["former-player"] = { playerId: "former-player", salary: 10_000, years: 2, signingBonus: 0, monthsRemaining: 24, potential: 80 };
+    expect(parseCareer(JSON.stringify(orphanedContract))).toBeNull();
     const mismatchedTeam = JSON.parse(serializeCareer(save));
     mismatchedTeam.transferState.team.players[0].id = "orphan-player";
     expect(parseCareer(JSON.stringify(mismatchedTeam))).toBeNull();
