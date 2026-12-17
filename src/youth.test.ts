@@ -18,6 +18,14 @@ describe("youth academy", () => {
     expect(lastTrainingMonth.alumni.some(player => player.id === "last-season")).toBe(false);
     expect(result.alumni.some(player => player.id === "veteran-academy" && player.age === 22)).toBe(true);
   });
+  it("preserves the full alumni history beyond twenty graduates", () => {
+    const base = createInitialAcademy();
+    const alumni = Array.from({ length: 25 }, (_, index) => ({ ...base.prospects[0], id: `historic-alumni-${index}`, age: 21 }));
+    const result = advanceAcademyMonth({ ...base, alumni, members: [{ ...base.prospects[1], id: "new-graduate", age: 21 }] }, true).academy;
+    expect(result.alumni).toHaveLength(26);
+    expect(result.alumni.some(player => player.id === "historic-alumni-0")).toBe(true);
+    expect(result.alumni.some(player => player.id === "new-graduate" && player.age === 22)).toBe(true);
+  });
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
     expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);
