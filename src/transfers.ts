@@ -35,6 +35,12 @@ export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyW
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number> };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 
+function assertValidFinance(finance: ClubFinance): void {
+  if (!finance || ![finance.transferBudget, finance.wageBudget, finance.monthlyWages, finance.operatingCash].every(value => Number.isFinite(value) && value >= 0)) {
+    throw new Error("Os dados financeiros do clube são inválidos.");
+  }
+}
+
 const prospects: Array<[string, Player["role"], number, number, number, number, number]> = [
   ["Nyx","AWPer",91,78,59,76,20],["Kestrel","Entry",88,73,62,72,19],["Morrow","IGL",72,91,83,84,24],
   ["Vanta","Lurker",86,87,68,79,22],["Sable","Support",75,82,94,86,23],["Rift","Entry",92,70,57,68,18],
@@ -86,6 +92,7 @@ export function negotiateTransfer(
   offeredSalary: number,
   contractYears: number,
 ): TransferResult {
+  assertValidFinance(state.finance);
   const incoming = state.market.find(player => player.id === marketPlayerId);
   const outgoing = state.team.players.find(player => player.id === outgoingPlayerId);
   if (!incoming || !outgoing) throw new Error("Jogador ou alvo de transferência não encontrado.");
@@ -127,6 +134,7 @@ export function generateYouthClass(season:number,count=8,regionalInfluence:Recor
 
 
 export function renewContract(state: TransferState, playerId: string, offeredSalary: number, years: number): TransferState {
+  assertValidFinance(state.finance);
   const player = state.team.players.find(member => member.id === playerId);
   const current = state.contracts[playerId];
   if (!player || !current) throw new Error("Jogador ou contrato não encontrado.");
@@ -144,6 +152,7 @@ export function renewContract(state: TransferState, playerId: string, offeredSal
 }
 
 export function advanceCareerMonth(state: TransferState, clock: CareerClock, additionalMonthlyCosts = 0): MonthAdvance {
+  assertValidFinance(state.finance);
   if (!Number.isInteger(clock.season) || clock.season < 1 || !Number.isInteger(clock.month) || clock.month < 1 || clock.month > 12) {
     throw new Error("Calendário de carreira inválido.");
   }
