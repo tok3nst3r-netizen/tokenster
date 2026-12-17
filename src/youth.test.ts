@@ -44,6 +44,18 @@ describe("youth academy", () => {
     expect(freeAgent?.alumniId).toBeUndefined();
     expect(addUnplacedProspectsToFreeAgentMarket(market, [{ ...seniorProspect, age: 17 }]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
   });
+  it("never discards unsigned prospects when the scouting list is full or a new season starts", () => {
+    const base = createInitialAcademy();
+    const full = { ...base, prospects: Array.from({ length: 12 }, (_, index) => ({ ...base.prospects[index % base.prospects.length], id: `preserved-${index}`, age: 12 + (index % 5) })) };
+    expect(() => discoverYouthProspect(full, "Ranked")).toThrow(/lista de prospeção está cheia/i);
+    const rollover = advanceAcademyMonth(full, true).academy;
+    expect(rollover.prospects).toHaveLength(12);
+    expect(rollover.prospects.every(player => full.prospects.some(previous => previous.id === player.id))).toBe(true);
+    const room = { ...full, prospects: full.prospects.slice(0, 9) };
+    const next = advanceAcademyMonth(room, true).academy;
+    expect(next.prospects).toHaveLength(12);
+    expect(room.prospects.every(player => next.prospects.some(candidate => candidate.id === player.id))).toBe(true);
+  });
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
     const ranked = discoverYouthProspect(base, "Ranked");
