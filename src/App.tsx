@@ -58,7 +58,7 @@ export default function App() {
       setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
       const youthMonth = advanceAcademyMonth(academy, clock.month === 12); setAcademy(youthMonth.academy);
       const graduated = youthMonth.academy.alumni.filter(player => !(academy.alumni ?? []).some(previous => previous.id === player.id));
-      const unplacedProspects = clock.month === 12 ? academy.prospects.filter(player => player.age === 16) : [];
+      const unplacedProspects = clock.month === 12 ? academy.prospects.filter(player => player.age === 16).map(player => ({ ...player, age: player.age + 1 })) : [];
       const marketWithGraduates = addGraduatesToFreeAgentMarket(next.state, graduated);
       const marketWithAllFreeAgents = addUnplacedProspectsToFreeAgentMarket(marketWithGraduates, unplacedProspects);
       setTransferState(marketWithAllFreeAgents);
