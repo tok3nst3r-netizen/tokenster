@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAPS, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
   it("simulates a valid MR12 match and records all rounds", () => {
