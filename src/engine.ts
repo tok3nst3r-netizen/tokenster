@@ -120,7 +120,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   function* playRound(homeSide: Side): Generator<MatchStep, void, RoundPlan | undefined> {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const roundPlan = yield { type: "choose", round: roundNo, side: homeSide, score: [...score] };
+    const roundPlan = (yield { type: "choose", round: roundNo, side: homeSide, score: [...score] }) ?? {};
     const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const homePlan = activeStrategy === "manual"
