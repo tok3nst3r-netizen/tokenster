@@ -13,6 +13,7 @@ export type Player = {
   consistency: number;
 };
 export type Team = { name: string; players: Player[]; rating: number };
+export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -82,7 +83,7 @@ function choose<T>(items: T[], weights: number[]): T {
 }
 
 /** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): MatchResult {
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}): MatchResult {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -117,9 +118,9 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
   const playRound = (homeSide: Side) => {
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
-    const homePlan = homeStrategy === "manual"
+    const roundPlan = roundPlans[roundNo] ?? {};\n    const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;\n    const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };\n    const homePlan = activeStrategy === "manual"
       ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)
-      : planTeamBuy(home.players, homeCash, homeSide, homeStrategy);
+      : planTeamBuy(home.players, homeCash, homeSide, activeStrategy);
     const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
     const homeBuy = { ...homePlan, players: applyCarriedEquipment(homePlan.players, homeInventory) };
     const awayBuy = { ...awayPlan, players: applyCarriedEquipment(awayPlan.players, awayInventory) };
@@ -132,7 +133,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
-    const homeTactic = homeSide === "T" ? tactics.attack : tactics.defence;
+    const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
     const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players);
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
@@ -201,7 +202,7 @@ export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrateg
       awayBank: Object.values(awayCash).reduce((a, b) => a + b, 0),
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
-      weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
+      weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],\n      tacticalPlan: [roundPlan.attack?.style ? `TR ${roundPlan.attack.style}` : "", roundPlan.defence?.style ? `CT ${roundPlan.defence.style}` : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
   };
 
