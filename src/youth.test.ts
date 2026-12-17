@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState, negotiateTransfer } from "./transfers";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("graduates academy members after age 21 and keeps an alumni record", () => {
@@ -32,13 +32,17 @@ describe("youth academy", () => {
     expect(createInitialAcademy().prospects.every(player => ["Ranked", "FACEIT"].includes(player.discoveryMode))).toBe(true);
     expect(createInitialAcademy().prospects.some(player => player.affiliationTeam)).toBe(true);
   });
-  it("keeps an unsigned 16-year-old prospect available after a season rollover", () => {
+  it("moves unsigned 16-year-old prospects into the existing free-agent market at season rollover", () => {
     const base = createInitialAcademy();
     const seniorProspect = { ...base.prospects[0], id: "unsigned-senior-prospect", age: 16 };
-    const result = advanceAcademyMonth({ ...base, prospects: [seniorProspect] }, true).academy;
-    expect(result.prospects).toHaveLength(1);
-    expect(result.prospects[0]).toMatchObject({ id: "unsigned-senior-prospect", age: 16 });
-    expect(result.members.some(player => player.id === seniorProspect.id)).toBe(false);
+    const agedOut = advanceAcademyMonth({ ...base, prospects: [seniorProspect] }, true).academy;
+    const initialMarket = createInitialTransferState(starterTeam("Atlantic Five"));
+    const market = addUnplacedProspectsToFreeAgentMarket(initialMarket, [seniorProspect]);
+    const freeAgent = market.market.find(player => player.id === seniorProspect.id);
+    expect(agedOut.prospects.some(player => player.id === seniorProspect.id)).toBe(false);
+    expect(freeAgent).toMatchObject({ id: seniorProspect.id, age: 16, freeAgent: true, value: 0 });
+    expect(freeAgent?.alumniId).toBeUndefined();
+    expect(addUnplacedProspectsToFreeAgentMarket(market, [seniorProspect]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
   });
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
