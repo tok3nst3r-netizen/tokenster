@@ -211,7 +211,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
-      tacticalPlan: [roundPlan.approach ? ROUND_APPROACH_LABELS[roundPlan.approach] : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      tacticalPlan: [roundPlan.approach ? ROUND_APPROACH_LABELS[roundPlan.approach] : "", repetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };
   }
