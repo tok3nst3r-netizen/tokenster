@@ -84,7 +84,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       !isNonNegativeFinite(raw.potential) || (raw.potential as number) > 100)) return null;
     if (teamIds.some(id => !Object.prototype.hasOwnProperty.call(transferState.contracts, id))) return null;
     if (Object.keys(transferState.contracts).some(id => !teamIds.includes(id))) return null;
-    if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "manual"].includes(value.buyStrategy) ||
+    if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "full-eco", "manual"].includes(value.buyStrategy) ||
       !isRecord(value.manualLoadout) || Object.values(value.manualLoadout).some(item => typeof item !== "string")) return null;
     const academyInput = value.academy;
     if (academyInput && (!isRecord(academyInput) ||
