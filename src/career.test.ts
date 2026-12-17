@@ -100,12 +100,16 @@ describe("career progression", () => {
 
   it("round-trips a career save and rejects corrupt data", () => {
     const transferState = createInitialTransferState(starterTeam("Atlantic Five"));
+    const initialAcademy = createInitialAcademy();
+    const linkedProspect = initialAcademy.prospects[0];
+    const academy = { ...initialAcademy, prospects: initialAcademy.prospects.slice(1), members: [{ ...linkedProspect, id: "signed-prospect", scoutingAffiliationTeam: "Nexus Academy", affiliationTeam: "Atlantic Five Academy" }] };
     const save: CareerSave = {
-      schema: 2, academy: createInitialAcademy(), savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
+      schema: 2, academy, savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
       history: [], result: null, map: "Mirage", buyStrategy: "balanced",
       manualLoadout: {}, clock: { season: 1, month: 1 },
     };
     expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");
+    expect(parseCareer(serializeCareer(save))?.academy.members[0].scoutingAffiliationTeam).toBe("Nexus Academy");
     const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;
     legacy.schema = 1; delete legacy.academy;
     const migrated = parseCareer(JSON.stringify(legacy));
@@ -127,6 +131,9 @@ describe("career progression", () => {
     expect(parseCareer(JSON.stringify(zeroSalaryContract))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
     expect(parseCareer(JSON.stringify(legacy))).toBeNull();
+    const invalidScoutingAffiliation = JSON.parse(serializeCareer(save));
+    invalidScoutingAffiliation.academy.members[0].scoutingAffiliationTeam = 42;
+    expect(parseCareer(JSON.stringify(invalidScoutingAffiliation))).toBeNull();
     const malformedAcademyPlayer = JSON.parse(serializeCareer(save));
     malformedAcademyPlayer.academy.prospects[0].aim = "excellent";
     expect(parseCareer(JSON.stringify(malformedAcademyPlayer))).toBeNull();
