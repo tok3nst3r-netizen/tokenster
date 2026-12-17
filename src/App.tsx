@@ -104,7 +104,7 @@ export default function App() {
 
     <section className="section-head"><div><span className="eyebrow">01 / CENTRO DE JOGO</span><h2>Próxima partida</h2></div><span className="tag"><Activity size={14}/> SIMULAÇÃO ATIVA</span></section>
     <section className="match-card">
-      <div className="match-meta"><span><Shield size={14}/> COMPETIÇÃO REGIONAL</span><span>MAPA: <b>{map.toUpperCase()}</b></span><label>BO1</label></div>
+      <div className="match-meta"><span><Shield size={14}/> COMPETIÇÃO REGIONAL</span><span>MAPA: <b>{map.toUpperCase()}</b></span><span>ESTILO: <b>{tactics.attack.style === "aggressive" ? "AGRESSIVO" : tactics.attack.style === "defensive" ? "PASSIVO" : "CADENCIADO"}</b></span><label>BO1</label></div>
       <div className="versus">
         <div className="team-block home-team"><div className="team-logo">AF</div><div><span>CASA · CT / T</span><h3>{home.name}</h3><small>FORÇA MÉDIA <b>{homeAvg}</b></small></div></div>
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : roundPrompt ? <><strong>{roundPrompt.score[0]} <i>:</i> {roundPrompt.score[1]}</strong><small>RONDA {roundPrompt.round} · EM CURSO</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
@@ -129,7 +129,7 @@ export default function App() {
               <option value="cadenced">Cadenciado — controlo e execução ponderada</option>
             </select>
           </label>
-          <div className="career-actions"><span>{preMatchPrepared ? "Preparação D-1 confirmada. O estilo está bloqueado; inicia a partida no dia seguinte." : "Define a identidade tática antes de confirmar a preparação D-1. As ordens de cada ronda são escolhidas durante a partida."}</span></div>
+          <div className="career-actions"><span>{preMatchPrepared ? "Preparação D-1 confirmada. O estilo está bloqueado; inicia a partida no dia seguinte." : "Define a identidade tática antes de confirmar a preparação D-1. As ordens de cada ronda são escolhidas durante a partida."}</span>{preMatchPrepared && <button className="subtle-btn" onClick={() => setPreMatchPrepared(false)}>ALTERAR PREPARAÇÃO</button>}</div>
         </div>
       </div>
       <div className="panel-head"><div><span className="eyebrow">PLANO DA PRÓXIMA RONDA</span><h3>Decisão em tempo real</h3></div><span className="tag">{roundPrompt ? `RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
