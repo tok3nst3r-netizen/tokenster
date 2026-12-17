@@ -68,6 +68,7 @@ export function createInitialAcademy(season = 1): AcademyState {
 export type YouthDiscoveryMode = "Ranked" | "FACEIT";
 export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscoveryMode, regionalInfluence: Record<string, number> = {}): { academy: AcademyState; prospect: YouthPlayer; performance: number } {
   if (academy.prospects.length >= 12) throw new Error("A lista de prospeção está cheia. Recruta ou liberta um prospecto antes de procurar mais talentos.");
+  if (academy.prospects.length >= 12) throw new Error("A lista de prospeção está cheia. Recruta ou liberta um prospecto antes de procurar mais talentos.");
   const seed = academy.intakeSeason * 97 + academy.eventsPlayed * 31 + academy.prospects.length * 13 + (mode === "FACEIT" ? 41 : 7);
   const roll = (offset: number) => { const value = Math.sin(seed * 12.9898 + offset * 78.233) * 43758.5453; return value - Math.floor(value); };
   const names = ["Alex","Noah","Luka","Tiago","Milan","Elias","Rui","Dani","Niko","Sam","Ivo","Leon"];
@@ -94,7 +95,7 @@ export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscover
     region,
     nationality: nationalities[region][Math.floor(roll(14) * nationalities[region].length)],
   };
-  return { academy: { ...academy, prospects: [...academy.prospects, prospect].slice(-12), eventsPlayed: academy.eventsPlayed + 1 }, prospect, performance };
+  return { academy: { ...academy, prospects: [...academy.prospects, prospect], eventsPlayed: academy.eventsPlayed + 1 }, prospect, performance };
 }
 
 export function scoutYouthPlayer(academy: AcademyState, id: string): AcademyState {
@@ -177,7 +178,8 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
   const graduates = seasonEnd ? agedMembers.filter(player => player.age > 21) : [];
   const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 21) : agedMembers;
-  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects].slice(-12) : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)], league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
+  const availableIntakeSlots = Math.max(0, 12 - prospects.length);
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects.slice(0, availableIntakeSlots)] : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)], league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
