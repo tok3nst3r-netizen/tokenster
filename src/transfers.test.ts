@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -170,4 +170,14 @@ describe("transfer market", () => {
     const target = state.market[0];
     expect(() => negotiateTransfer(state, target.id, state.team.players[0].id, target.askingSalary - 100, 2)).toThrow("abaixo das exigências");
   });
+  it("rejects corrupted club finances before transfers, renewals and month advancement", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const corrupted = { ...state, finance: { ...state.finance, operatingCash: Number.NaN } };
+    expect(() => negotiateTransfer(corrupted, state.market[0].id, state.team.players[0].id, state.market[0].askingSalary, 2)).toThrow("dados financeiros");
+    expect(() => renewContract(corrupted, state.team.players[0].id, state.contracts[state.team.players[0].id].salary, 2)).toThrow("dados financeiros");
+    expect(() => advanceCareerMonth(corrupted, { season: 1, month: 1 })).toThrow("dados financeiros");
+    const negativeBudget = { ...state, finance: { ...state.finance, transferBudget: -1 } };
+    expect(() => negotiateTransfer(negativeBudget, state.market[0].id, state.team.players[0].id, state.market[0].askingSalary, 2)).toThrow("dados financeiros");
+  });
+
 });
