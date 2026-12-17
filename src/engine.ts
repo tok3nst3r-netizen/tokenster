@@ -1,4 +1,4 @@
-import { tacticalEdge, DEFAULT_TACTICS, type MatchTactics } from "./tactics";
+import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 
@@ -13,7 +13,7 @@ export type Player = {
   consistency: number;
 };
 export type Team = { name: string; players: Player[]; rating: number };
-export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy };
+export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; approach?: RoundApproach };
 export type MatchStep = { type: "choose"; round: number; side: Side; score: [number, number] } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
@@ -140,7 +140,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
-    const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players);
+    const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players) + roundApproachEdge(roundPlan.approach, map, homeSide, home.players);
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
     const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage, 0.18, 0.82);
@@ -208,7 +208,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
-      tacticalPlan: [roundPlan.attack?.style ? `TR ${roundPlan.attack.style}` : "", roundPlan.defence?.style ? `CT ${roundPlan.defence.style}` : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      tacticalPlan: [roundPlan.approach ? ROUND_APPROACH_LABELS[roundPlan.approach] : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };
   }
