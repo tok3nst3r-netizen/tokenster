@@ -11,8 +11,8 @@ export const ROUND_APPROACH_LABELS: Record<RoundApproach, string> = {
   "stack-a": "Stack A", "stack-b": "Stack B", "aggressive-push": "Push agressivo", default: "Setup padrão",
 };
 export const DEFAULT_TACTICS: MatchTactics = {
-  attack: { style: "balanced", aggression: 55, pace: 50, utilityFocus: 60, risk: 45 },
-  defence: { style: "structured", aggression: 45, pace: 45, utilityFocus: 70, risk: 35 },
+  attack: { style: "structured", aggression: 48, pace: 52, utilityFocus: 60, risk: 38 },
+  defence: { style: "structured", aggression: 46, pace: 50, utilityFocus: 70, risk: 36 },
 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
