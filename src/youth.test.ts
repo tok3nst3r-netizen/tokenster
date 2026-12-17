@@ -32,6 +32,14 @@ describe("youth academy", () => {
     expect(createInitialAcademy().prospects.every(player => ["Ranked", "FACEIT"].includes(player.discoveryMode))).toBe(true);
     expect(createInitialAcademy().prospects.some(player => player.affiliationTeam)).toBe(true);
   });
+  it("keeps an unsigned 16-year-old prospect available after a season rollover", () => {
+    const base = createInitialAcademy();
+    const seniorProspect = { ...base.prospects[0], id: "unsigned-senior-prospect", age: 16 };
+    const result = advanceAcademyMonth({ ...base, prospects: [seniorProspect] }, true).academy;
+    expect(result.prospects).toHaveLength(1);
+    expect(result.prospects[0]).toMatchObject({ id: "unsigned-senior-prospect", age: 16 });
+    expect(result.members.some(player => player.id === seniorProspect.id)).toBe(false);
+  });
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
     const ranked = discoverYouthProspect(base, "Ranked");
