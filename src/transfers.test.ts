@@ -170,6 +170,18 @@ describe("transfer market", () => {
     const target = state.market[0];
     expect(() => negotiateTransfer(state, target.id, state.team.players[0].id, target.askingSalary - 100, 2)).toThrow("abaixo das exigências");
   });
+  it("rejects missing, orphaned and malformed contracts before career operations", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const playerId = state.team.players[0].id;
+    const missing = { ...state, contracts: Object.fromEntries(Object.entries(state.contracts).filter(([id]) => id !== playerId)) };
+    const orphaned = { ...state, contracts: { ...state.contracts, "former-player": { ...state.contracts[playerId], playerId: "former-player" } } };
+    const malformed = { ...state, contracts: { ...state.contracts, [playerId]: { ...state.contracts[playerId], monthsRemaining: -1 } } };
+    for (const corrupted of [missing, orphaned, malformed]) {
+      expect(() => renewContract(corrupted, playerId, state.contracts[playerId].salary, 2)).toThrow(/contratos|contrato/i);
+      expect(() => advanceCareerMonth(corrupted, { season: 1, month: 1 })).toThrow(/contratos|contrato/i);
+    }
+  });
+
   it("rejects corrupted club finances before transfers, renewals and month advancement", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const corrupted = { ...state, finance: { ...state.finance, operatingCash: Number.NaN } };
