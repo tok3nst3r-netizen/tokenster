@@ -104,6 +104,15 @@ describe("simulateMatch", () => {
     expect(lateExecute.rounds[0].tacticalPlan).toContain("Execução tardia A");
   });
 
+  it("reports when the opponent starts reading a repeated approach", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, {
+      1: { approach: "stack-a" },
+      2: { approach: "stack-a" },
+    });
+    expect(result.rounds[0].tacticalPlan).not.toContain("Adversário a adaptar-se");
+    expect(result.rounds[1].tacticalPlan).toContain("Adversário a adaptar-se");
+  });
+
   it("keeps individual statistics non-negative", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"));
     Object.values(result.playerStats).forEach((stats) => {
