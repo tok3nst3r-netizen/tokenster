@@ -51,7 +51,14 @@ describe("simulateMatch", () => {
     expect(result.rounds.every(round => round.homeSpent === 0)).toBe(true);
   });
 
-  it("applies an individual full-eco plan to only the selected round", () => {\n    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, { 1: { buyStrategy: "full-eco" } });\n    expect(result.rounds[0].homeSpent).toBe(0);\n    expect(result.rounds[0].tacticalPlan).toContain("Compra full-eco");\n    expect(result.rounds.slice(1).some(round => round.homeSpent > 0)).toBe(true);\n  });\n\n  it("keeps individual statistics non-negative", () => {
+  it("applies an individual full-eco plan to only the selected round", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, { 1: { buyStrategy: "full-eco" } });
+    expect(result.rounds[0].homeSpent).toBe(0);
+    expect(result.rounds[0].tacticalPlan).toContain("Compra full-eco");
+    expect(result.rounds.slice(1).some(round => round.homeSpent > 0)).toBe(true);
+  });
+
+  it("keeps individual statistics non-negative", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"));
     Object.values(result.playerStats).forEach((stats) => {
       expect(stats.kills).toBeGreaterThanOrEqual(0);
