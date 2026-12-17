@@ -87,6 +87,17 @@ describe("simulateMatch", () => {
     expect(roundApproachEdge("stack-a", "Mirage", "T", players)).toBe(0);
   });
 
+  it("records the expanded defensive and late-round calls in the round report", () => {
+    const defensive = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Inferno", "full", {}, undefined, {
+      1: { approach: "crossfire-a" },
+    });
+    const lateExecute = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, {
+      1: { approach: "late-a" },
+    });
+    expect(defensive.rounds[0].tacticalPlan).toContain("Crossfire A");
+    expect(lateExecute.rounds[0].tacticalPlan).toContain("Execução tardia A");
+  });
+
   it("keeps individual statistics non-negative", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"));
     Object.values(result.playerStats).forEach((stats) => {
