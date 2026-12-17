@@ -10,6 +10,7 @@ export type YouthPlayer = Player & {
   developmentRate: number;
   discoveryMode: "Ranked" | "FACEIT";
   affiliationTeam: string | null;
+  scoutingAffiliationTeam?: string | null;
   region: string;
   generated?: boolean;
   nationality?: string;
@@ -109,7 +110,7 @@ export function signYouthPlayer(academy: AcademyState, id: string, teamName = "A
   if (!prospect) throw new Error("Prospecto não encontrado.");
   if (prospect.scouting < 65) throw new Error("É necessário concluir pelo menos 65% do scouting.");
   if (academy.members.length >= academy.capacity) throw new Error("A academia está cheia. Liberta espaço antes de contratar.");
-  return { ...academy, prospects: academy.prospects.filter(player => player.id !== id), members: [...academy.members, { ...prospect, focus: "aim", affiliationTeam: `${teamName} Academy` }] };
+  return { ...academy, prospects: academy.prospects.filter(player => player.id !== id), members: [...academy.members, { ...prospect, focus: "aim", scoutingAffiliationTeam: prospect.affiliationTeam, affiliationTeam: `${teamName} Academy` }] };
 }
 export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: TrainingFocus): AcademyState {
   if (!academy.members.some(player => player.id === id)) throw new Error("Jogador da academia não encontrado.");
