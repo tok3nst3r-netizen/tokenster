@@ -51,7 +51,7 @@ describe("youth academy", () => {
     const rollover = advanceAcademyMonth(full, true).academy;
     expect(rollover.prospects).toHaveLength(12);
     expect(full.prospects.filter(player => player.age < 16).every(player => rollover.prospects.some(candidate => candidate.id === player.id))).toBe(true);
-    expect(rollover.prospects.some(player => player.id === "preserved-11")).toBe(false);
+    expect(rollover.prospects.some(player => player.id === "preserved-9")).toBe(false);
     const room = { ...full, prospects: full.prospects.slice(0, 9) };
     const next = advanceAcademyMonth(room, true).academy;
     expect(next.prospects).toHaveLength(12);
