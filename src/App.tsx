@@ -119,7 +119,7 @@ export default function App() {
           <h3>IDENTIDADE TÁTICA · DEFINIR 1 DIA ANTES</h3>
           <p className="market-generation-note">O estilo escolhido prepara a equipa para o encontro inteiro e influencia o ritmo, a agressividade e a gestão do risco.</p>
           <label>Estilo de jogo
-            <select value={tactics.attack.style === "aggressive" ? "aggressive" : tactics.attack.style === "defensive" ? "passive" : "cadenced"} onChange={e => {
+            <select disabled={!!roundPrompt} value={tactics.attack.style === "aggressive" ? "aggressive" : tactics.attack.style === "defensive" ? "passive" : "cadenced"} onChange={e => {
               const style = e.target.value as "aggressive" | "passive" | "cadenced";
               setTactics(old => ({ attack: { ...old.attack, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 78 : style === "passive" ? 30 : 48, pace: style === "aggressive" ? 82 : style === "passive" ? 28 : 52, risk: style === "aggressive" ? 72 : style === "passive" ? 24 : 38 }, defence: { ...old.defence, style: style === "passive" ? "defensive" : style === "cadenced" ? "structured" : "aggressive", aggression: style === "aggressive" ? 72 : style === "passive" ? 28 : 46, pace: style === "aggressive" ? 76 : style === "passive" ? 30 : 50, risk: style === "aggressive" ? 68 : style === "passive" ? 22 : 36 } }));
             }}>
