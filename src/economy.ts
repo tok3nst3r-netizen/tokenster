@@ -1,6 +1,6 @@
 import type { Player, Side } from "./engine";
 
-export type BuyStrategy = "balanced" | "full" | "force" | "eco" | "manual";
+export type BuyStrategy = "balanced" | "full" | "force" | "eco" | "full-eco" | "manual";
 export type BuyItem = { id: string; label: string; price: number; power: number; kind: "weapon" | "armor" | "utility" | "kit" };
 export type PlayerBuy = { playerId: string; playerName: string; purchases: BuyItem[]; spent: number; weaponPower: number; armor: number };
 export type TeamBuy = { players: PlayerBuy[]; spent: number; averagePower: number };
@@ -55,7 +55,9 @@ export function planPlayerBuy(
   const isCT = side === "CT";
   const add = (id: string) => { remaining = purchase(purchases, id, remaining); };
 
-  if (strategy === "eco") {
+  if (strategy === "full-eco") {
+    // Full eco: não comprar qualquer equipamento nesta ronda.
+  } else if (strategy === "eco") {
     if (remaining >= 700) add("deagle");
     else if (remaining >= 650) add("kevlar");
   } else {
