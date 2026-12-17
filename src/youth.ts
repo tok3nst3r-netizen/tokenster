@@ -147,7 +147,7 @@ export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offer
 }
 
 export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
-  const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? Math.min(17, player.age + 1) : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
+  const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? Math.min(16, player.age + 1) : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
