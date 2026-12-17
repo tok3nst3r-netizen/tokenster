@@ -61,6 +61,12 @@ describe("youth academy", () => {
     const attached = { ...createInitialAcademy().prospects[1], affiliationTeam: "Nexus Academy" };
     const independent = { ...createInitialAcademy().prospects[2], affiliationTeam: null };
     expect(youthRecruitmentFee(attached)).toBeGreaterThan(youthRecruitmentFee(independent));
+    let linkedAcademy = createInitialAcademy();
+    const linkedId = linkedAcademy.prospects[0].id;
+    linkedAcademy = { ...linkedAcademy, prospects: linkedAcademy.prospects.map(player => player.id === linkedId ? { ...player, affiliationTeam: "Nexus Academy", scouting: 65 } : player) };
+    const linkedSigned = signYouthPlayer(linkedAcademy, linkedId, "Atlantic Five");
+    expect(linkedSigned.members[0].affiliationTeam).toBe("Atlantic Five Academy");
+    expect(linkedSigned.members[0].scoutingAffiliationTeam).toBe("Nexus Academy");
   });
   it("trains academy members and progresses scouting monthly", () => {
     let academy = createInitialAcademy();
