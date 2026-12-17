@@ -119,6 +119,20 @@ export function setYouthTrainingFocus(academy: AcademyState, id: string, focus: 
 function createGraduateOffers(player: YouthPlayer): YouthPlayer {
   return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: [] };
 }
+export function addUnplacedProspectsToFreeAgentMarket(state: TransferState, prospects: YouthPlayer[]): TransferState {
+  const existingIds = new Set(state.market.map(player => player.id));
+  const freeAgents: MarketPlayer[] = prospects.filter(player => !existingIds.has(player.id)).map(player => {
+    const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
+    const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
+    const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
+    return { id: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
+  });
+  const combined = [...state.market, ...freeAgents];
+  const alumni = combined.filter(player => player.alumniId);
+  const regularMarket = combined.filter(player => !player.alumniId).slice(-Math.max(0, 30 - alumni.length));
+  return { ...state, market: [...regularMarket, ...alumni] };
+}
+
 export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: YouthPlayer[]): TransferState {
   const existing = new Set(state.market.map(player => player.alumniId).filter(Boolean));
   const freeAgents: MarketPlayer[] = graduates.filter(player => !existing.has(player.id)).map(player => {
@@ -147,7 +161,7 @@ export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offer
 }
 
 export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
-  const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? Math.min(16, player.age + 1) : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
+  const prospects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? player.age + 1 : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
