@@ -87,6 +87,12 @@ describe("simulateMatch", () => {
     expect(roundApproachEdge("stack-a", "Mirage", "T", players)).toBe(0);
   });
 
+  it("reduces the value of a repeated call as the opponent reads the pattern", () => {
+    const players = starterTeam("Home").players;
+    expect(roundApproachEdge("rush-mid", "Dust II", "T", players, 2))
+      .toBeLessThan(roundApproachEdge("rush-mid", "Dust II", "T", players, 0));
+  });
+
   it("records the expanded defensive and late-round calls in the round report", () => {
     const defensive = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Inferno", "full", {}, undefined, {
       1: { approach: "crossfire-a" },
