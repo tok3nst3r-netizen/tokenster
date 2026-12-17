@@ -25,7 +25,9 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [roundPlans, setRoundPlans] = useState<Record<number, RoundPlan>>({});\n  const [editingRound, setEditingRound] = useState(1);
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [roundPlans, setRoundPlans] = useState<Record<number, RoundPlan>>({});
+  const [editingRound, setEditingRound] = useState(1);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
   const [youthNotice, setYouthNotice] = useState("");
   const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
