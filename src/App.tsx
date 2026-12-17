@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatch, starterTeam, type MatchResult, type Team } from "./engine";
+import { MAPS, simulateMatch, starterTeam, type MatchResult, type RoundPlan, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
@@ -25,7 +25,7 @@ export default function App() {
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
-  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
+  const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);\n  const [roundPlans, setRoundPlans] = useState<Record<number, RoundPlan>>({});\n  const [editingRound, setEditingRound] = useState(1);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
   const [youthNotice, setYouthNotice] = useState("");
   const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
@@ -66,7 +66,7 @@ export default function App() {
   const play = () => {
     setBusy(true);
     window.setTimeout(() => {
-      const next = simulateMatch(home, away, map, buyStrategy, manualLoadout, tactics);
+      const next = simulateMatch(home, away, map, buyStrategy, manualLoadout, tactics, roundPlans);
       setResult(next);
       setHistory(old => [next, ...old].slice(0, 8));
       setBusy(false);
@@ -117,6 +117,14 @@ export default function App() {
           <label>Risco <b>{tactics.defence.risk}</b><input type="range" min="0" max="100" value={tactics.defence.risk} onChange={e => setTactics(old => ({ ...old, defence: { ...old.defence, risk: Number(e.target.value) } }))}/></label>
         </div>
       </div>
+      <div className="panel-head"><div><span className="eyebrow">PLANEAMENTO POR RONDA</span><h3>Estratégia individual</h3></div><span className="tag">MR12 · 1–24</span></div>
+      <div className="round-plan-editor">
+        <label>RONDA<select value={editingRound} onChange={e => setEditingRound(Number(e.target.value))}>{Array.from({length:24},(_,i)=>i+1).map(n=><option key={n} value={n}>Ronda {n}</option>)}</select></label>
+        <label>Compra<select value={roundPlans[editingRound]?.buyStrategy ?? "base"} onChange={e => setRoundPlans(old => { const next={...old,[editingRound]:{...old[editingRound]}}; if(e.target.value==="base") delete next[editingRound].buyStrategy; else next[editingRound].buyStrategy=e.target.value as BuyStrategy; if(!Object.values(next[editingRound]).some(Boolean)) delete next[editingRound]; return next; })}><option value="base">Usar estratégia geral</option><option value="balanced">Equilibrada</option><option value="full">Full buy</option><option value="force">Force buy</option><option value="eco">Eco</option><option value="full-eco">Full eco</option></select></label>
+        <label>Plano TR<select value={roundPlans[editingRound]?.attack?.style ?? "base"} onChange={e => setRoundPlans(old => {const next={...old,[editingRound]:{...old[editingRound]}}; if(e.target.value==="base") delete next[editingRound].attack; else next[editingRound].attack={...tactics.attack,style:e.target.value as TeamStyle}; if(!Object.values(next[editingRound]).some(Boolean)) delete next[editingRound]; return next;})}><option value="base">Plano geral</option><option value="aggressive">Execução rápida</option><option value="balanced">Equilibrado</option><option value="defensive">Controlo lento</option><option value="structured">Execução estruturada</option></select></label>
+        <label>Plano CT<select value={roundPlans[editingRound]?.defence?.style ?? "base"} onChange={e => setRoundPlans(old => {const next={...old,[editingRound]:{...old[editingRound]}}; if(e.target.value==="base") delete next[editingRound].defence; else next[editingRound].defence={...tactics.defence,style:e.target.value as TeamStyle}; if(!Object.values(next[editingRound]).some(Boolean)) delete next[editingRound]; return next;})}><option value="base">Plano geral</option><option value="aggressive">Pressão / retake</option><option value="balanced">Equilibrado</option><option value="defensive">Defesa recuada</option><option value="structured">Defesa estruturada</option></select></label>
+      </div>
+      <p className="market-generation-note">Define compras e abordagem tática apenas para a ronda escolhida. As restantes mantêm o plano geral. Configuradas: {Object.keys(roundPlans).length} rondas.</p>
       <div className="veto-picks">
         <label>2 mapas preferidos · {home.name}<span><select value={homeVetoPicks[0]} onChange={e => setHomeVetoPicks([e.target.value, homeVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[1]) ?? ACTIVE_DUTY_MAPS[0] : homeVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={homeVetoPicks[1]} onChange={e => setHomeVetoPicks([homeVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== homeVetoPicks[0]) ?? ACTIVE_DUTY_MAPS[1] : homeVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
         <label>2 mapas preferidos · {away.name}<span><select value={awayVetoPicks[0]} onChange={e => setAwayVetoPicks([e.target.value, awayVetoPicks[1] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== awayVetoPicks[1]) ?? ACTIVE_DUTY_MAPS[0] : awayVetoPicks[1]])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select><select value={awayVetoPicks[1]} onChange={e => setAwayVetoPicks([awayVetoPicks[0] === e.target.value ? ACTIVE_DUTY_MAPS.find(m => m !== e.target.value && m !== awayVetoPicks[0]) ?? ACTIVE_DUTY_MAPS[1] : awayVetoPicks[0], e.target.value])}>{MAPS.map(m => <option key={m}>{m}</option>)}</select></span></label>
@@ -188,7 +196,7 @@ export default function App() {
         <div className="roster-foot"><span>RATING MÉDIO DO PLANTEL</span><strong>{homeAvg}<small> / 100</small></strong></div>
       </div>
       <div className="panel result-panel"><div className="panel-head"><div><span className="eyebrow">03 / ANÁLISE</span><h2>Relatório do jogo</h2></div><div className="panel-icon"><Activity size={17}/></div></div>
-        {result ? <><div className="result-summary"><div><span>RONDA FINAL</span><strong>{result.rounds.length}</strong></div><div><span>DURAÇÃO</span><strong>{result.durationMinutes}<small> min</small></strong></div><div><span>OVERTIMES</span><strong>{result.overtimeCount}</strong></div></div><div className="round-feed"><div className="feed-title">ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="feed-row" key={r.round}><span className={r.winner === "home" ? "win-dot" : "loss-dot"}/><b>R{String(r.round).padStart(2, "0")}</b><span>{r.winner === "home" ? home.name : away.name}</span><small>{r.method}</small><strong>{r.score[0]}:{r.score[1]}</strong></div>)}</div></> : <div className="empty-report"><div className="empty-icon"><Gamepad2 size={28}/></div><strong>Sem dados de partida</strong><p>Quando o jogo terminar, vais encontrar aqui o resumo tático e as rondas decisivas.</p></div>}
+        {result ? <><div className="result-summary"><div><span>RONDA FINAL</span><strong>{result.rounds.length}</strong></div><div><span>DURAÇÃO</span><strong>{result.durationMinutes}<small> min</small></strong></div><div><span>OVERTIMES</span><strong>{result.overtimeCount}</strong></div></div><div className="round-feed"><div className="feed-title">ÚLTIMAS RONDAS</div>{result.rounds.slice(-5).reverse().map(r => <div className="feed-row" key={r.round}><span className={r.winner === "home" ? "win-dot" : "loss-dot"}/><b>R{String(r.round).padStart(2, "0")}</b><span>{r.winner === "home" ? home.name : away.name}</span><small>{r.method} · {r.tacticalPlan}</small><strong>{r.score[0]}:{r.score[1]}</strong></div>)}</div></> : <div className="empty-report"><div className="empty-icon"><Gamepad2 size={28}/></div><strong>Sem dados de partida</strong><p>Quando o jogo terminar, vais encontrar aqui o resumo tático e as rondas decisivas.</p></div>}
       </div>
     </section>
 
