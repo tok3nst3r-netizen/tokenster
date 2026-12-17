@@ -82,4 +82,16 @@ describe("CS2 economy rules", () => {
       expect(buy.spent).toBeGreaterThanOrEqual(0);
     }
   });
+  it("uses a Desert Eagle for an eco buy when the player can afford it", () => {
+    const player = starterTeam("Eco test").players[0];
+    const deagleEco = planPlayerBuy(player, 800, "T", "eco");
+    expect(deagleEco.purchases.map(item => item.id)).toEqual(["deagle"]);
+    expect(deagleEco.spent).toBe(700);
+    const lowEco = planPlayerBuy(player, 650, "T", "eco");
+    expect(lowEco.purchases.map(item => item.id)).toEqual(["kevlar"]);
+    expect(lowEco.spent).toBe(650);
+    const poorEco = planPlayerBuy(player, 600, "T", "eco");
+    expect(poorEco.purchases).toHaveLength(0);
+  });
+
 });
