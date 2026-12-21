@@ -204,7 +204,12 @@ export default function App() {
           {roundPrompt.phase === "afterplant" ? <label>DECISÃO PÓS-PLANT — CT
             <select value={currentRoundPlan.postPlantAction ?? "retake"} onChange={event => setCurrentRoundPlan(old => ({...old, postPlantAction:event.target.value as PostPlantAction}))}>
               <option value="retake">Retake — tentar recuperar o bombsite</option><option value="save">Save — preservar armas e equipamento</option>
-            </select></label> : <>
+            </select></label>
+            <label>EXECUÇÃO DO RETAKE — {map} · CT
+              <select value={currentRoundPlan.postPlantApproach ?? "retake"} onChange={event => setCurrentRoundPlan(old => ({...old, postPlantApproach:event.target.value as import("./tactics").RoundApproach}))}>
+                {getRoundApproachOptions(map, "CT", "post-plant").filter(option => ["retake", "fast-retake", "rotate-a", "rotate-b", "hold-a", "hold-b", "crossfire-a", "crossfire-b"].includes(option) || option.startsWith(map.toLowerCase().replace(" ", "") + "-") || (map === "Dust II" && option.startsWith("dust2-"))).map(option => <option key={option} value={option}>{ROUND_APPROACH_LABELS[option] ?? option}</option>)}
+              </select>
+            </label> : <>
           <label>DECISÃO PRIMÁRIA — {roundPrompt.side === "T" ? "ATAQUE" : "DEFESA"}
             <select value={(roundPrompt.phase === "start" ? currentRoundPlan.primaryAction : currentRoundPlan.midRoundPrimaryAction) ?? (roundPrompt.side === "T" ? "rush" : "hold")} onChange={event => setCurrentRoundPlan(old => roundPrompt.phase === "start" ? ({...old, primaryAction:event.target.value as import("./engine").PrimaryRoundAction}) : ({...old, midRoundPrimaryAction:event.target.value as import("./engine").PrimaryRoundAction}))}>
               {roundPrompt.side === "T" ? <><option value="rush">Rush</option><option value="contact">Contacto</option><option value="fake">Fake</option></> : <><option value="hold">Manter posições / defender</option><option value="info-push">Push de informação</option></>}

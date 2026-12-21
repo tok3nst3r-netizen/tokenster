@@ -16,7 +16,7 @@ export type Player = {
 export type Team = { name: string; players: Player[]; rating: number };
 export type PrimaryRoundAction = "rush" | "contact" | "fake" | "hold" | "info-push";
 export type PostPlantAction = "retake" | "save";
-export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; primaryAction?: PrimaryRoundAction; midRoundPrimaryAction?: PrimaryRoundAction; postPlantAction?: PostPlantAction; approach?: RoundApproach; midRoundApproach?: RoundApproach };
+export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; primaryAction?: PrimaryRoundAction; midRoundPrimaryAction?: PrimaryRoundAction; postPlantAction?: PostPlantAction; postPlantApproach?: RoundApproach; approach?: RoundApproach; midRoundApproach?: RoundApproach };
 function primaryActionEdge(action: PrimaryRoundAction | undefined, side: Side): number {
   if (!action) return 0;
   const edge: Record<PrimaryRoundAction, number> = {
@@ -205,7 +205,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       + contextBonus;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
-    const postPlantEdge = homeSide === "CT" && bombPlanted ? ((afterPlantPlan.postPlantAction ?? "retake") === "retake" ? 0.055 : -0.04) : 0;
+    const postPlantEdge = homeSide === "CT" && bombPlanted
+      ? ((afterPlantPlan.postPlantAction ?? "retake") === "retake"
+        ? 0.055 + roundApproachEdge(afterPlantPlan.postPlantApproach ?? "retake", map, "CT", home.players, 0, "post-plant")
+        : -0.04)
+      : 0;
     const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage + postPlantEdge, 0.18, 0.82);
     const winner = homeSide === "CT" && bombPlanted && afterPlantPlan.postPlantAction === "save" ? "away" : Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
@@ -307,7 +311,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
       midRoundContext,
       ...(bombReport ? { bomb: bombReport } : {}),
-      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", afterPlantPlan.postPlantAction ? `Pós-plant CT: ${afterPlantPlan.postPlantAction === "retake" ? "Retake" : "Save"}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", afterPlantPlan.postPlantAction ? `Pós-plant CT: ${afterPlantPlan.postPlantAction === "retake" ? "Retake" : "Save"}${afterPlantPlan.postPlantApproach ? ` · ${ROUND_APPROACH_LABELS[afterPlantPlan.postPlantApproach]}` : ""}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };
   }

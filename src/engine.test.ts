@@ -96,6 +96,27 @@ describe("simulateMatch", () => {
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
   });
 
+  it("offers Retake or Save only after a CT-side plant and records the post-plant choice", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 20 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam("Postplant Home " + attempt), starterTeam("Postplant Away " + attempt), "Mirage", "full-eco");
+      let step = flow.next();
+      while (!step.done) {
+        if (step.value.type === "choose" && step.value.phase === "afterplant") {
+          observed = true;
+          expect(step.value.side).toBe("CT");
+          expect(step.value.context).toMatchObject({ bombStatus: "planted", bombTimerSeconds: 40 });
+          step = flow.next({ postPlantAction: "save" });
+          expect(step.done).toBe(false);
+          expect(step.value).toMatchObject({ type: "round", log: { tacticalPlan: expect.stringContaining("Pós-plant CT: Save") } });
+          break;
+        }
+        step = flow.next({});
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
   it("records bomb site, C4 timer, defuse timing and explosion damage", () => {
     const results = Array.from({ length: 8 }, (_, index) =>
       simulateMatch(starterTeam(`Home bomb ${index}`), starterTeam(`Away bomb ${index}`), "Mirage")
