@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { applyMobilityImpact, createMapMovementEnvironment, getActiveMapObjects, stepMovement, traceProjectile, traceVisibility, type MapCollisionGeometry, type MapObject, type MovementState } from "./physics";
+import { applyMobilityImpact, createMapMovementEnvironment, getActiveMapObjects, stepMovement, traceProjectile, traceVisibility, type MapCollisionGeometry, type MapObject, type MovementState, type SmokeVolume } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -213,7 +213,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry, mapSmokes: SmokeVolume[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -233,7 +233,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   let awayLossStreak = 1;
   const approachHistory: Partial<Record<RoundApproach, number>> = {};
   // Durabilidade persistente: coberturas danificadas continuam danificadas nas rondas seguintes.
-  const objectHealth = new Map(mapObjects.map(object => [object.id, object.health ?? (object.destructible ? 100 : Number.POSITIVE_INFINITY)]));
+  const mapObjectCatalog = [...new Map([...mapObjects, ...(movementGeometry?.objects ?? [])].map(object => [object.id, object])).values()];
+  const objectHealth = new Map(mapObjectCatalog.map(object => [object.id, object.health ?? (object.destructible ? 100 : Number.POSITIVE_INFINITY)]));
   let homeCash: Record<string, number> = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
   let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
   let homeInventory: Record<string, PlayerInventory> = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
@@ -408,11 +409,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           const sight = traceVisibility(
             { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
             { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
-            movementGeometry, [], simulationTick, objectHealth,
+            movementGeometry, mapSmokes, simulationTick, objectHealth,
           );
           if (!sight.visible) continue;
         }
-        const liveObjects = getActiveMapObjects(mapObjects, objectHealth);
+        const liveObjects = getActiveMapObjects(mapObjectCatalog, objectHealth);
         const projectile = traceProjectile(
           { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
           { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
@@ -420,7 +421,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           rawDamage,
         );
         for (const impact of projectile.impacts) {
-          const object = mapObjects.find(candidate => candidate.id === impact.objectId);
+          const object = mapObjectCatalog.find(candidate => candidate.id === impact.objectId);
           if (object?.destructible && Number.isFinite(objectHealth.get(object.id))) {
             objectHealth.set(object.id, Math.max(0, (objectHealth.get(object.id) ?? 0) - impact.objectDamage));
           }
@@ -605,8 +606,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   };
 }
 
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry): MatchResult {
-  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects, movementGeometry);
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry, mapSmokes: SmokeVolume[] = []): MatchResult {
+  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects, movementGeometry, mapSmokes);
   let step = flow.next();
   while (!step.done) {
     step = step.value.type === "choose" ? flow.next(roundPlans[step.value.round] ?? {}) : flow.next();
