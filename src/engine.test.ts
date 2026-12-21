@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, createDuelPositions, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
+function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep, import("./engine").MatchResult, import("./engine").RoundPlan | undefined>, plan?: import("./engine").RoundPlan) {
+  let step = flow.next(plan);
+  const frames: import("./engine").RoundVisualFrame[] = [];
+  while (!step.done && step.value.type === "visual") {
+    frames.push(step.value.frame);
+    step = flow.next();
+  }
+  return { step, frames };
+}
+
+
 describe("simulateMatch", () => {
 
   it("uses normalized tactical 2D coordinates for map representation", () => {
@@ -142,7 +153,10 @@ describe("simulateMatch", () => {
     const prompt = flow.next();
     expect(prompt.done).toBe(false);
     expect(prompt.value).toMatchObject({ type: "choose", phase: "start", round: 1 });
-    const midRound = flow.next({ buyStrategy: "full-eco", approach: "rush-a" });
+    const { step: midRound, frames: openingFrames } = nextVisibleDecisionOrRound(flow, { buyStrategy: "full-eco", approach: "rush-a" });
+    expect(openingFrames.length).toBeGreaterThan(0);
+    expect(openingFrames[0].players).toHaveLength(10);
+    expect(openingFrames[0].players.every(player => player.x >= 0 && player.x <= 100 && player.y >= 0 && player.y <= 100)).toBe(true);
     expect(midRound.done).toBe(false);
     expect(midRound.value).toMatchObject({ type: "choose", phase: "mid", round: 1, context: { bombStatus: "not-planted" } });
     if (!midRound.done && midRound.value.type === "choose" && midRound.value.phase === "mid") {
@@ -156,19 +170,19 @@ describe("simulateMatch", () => {
       expect(midRound.value.context?.utilityChargesRemaining).toBeGreaterThanOrEqual(0);
       expect(midRound.value.context?.utilityChargesRemaining).toBeLessThanOrEqual(5);
     }
-    let firstRound = flow.next({ midRoundApproach: "rotate-b" });
+    let firstRound = nextVisibleDecisionOrRound(flow, { midRoundApproach: "rotate-b" }).step;
     if (!firstRound.done && firstRound.value.type === "choose" && firstRound.value.phase === "afterplant") {
-      firstRound = flow.next({ postPlantAction: "retake" });
+      firstRound = nextVisibleDecisionOrRound(flow, { postPlantAction: "retake" }).step;
     }
     if (!firstRound.done && firstRound.value.type === "choose" && firstRound.value.phase === "round-end") {
-      firstRound = flow.next({ endRoundAction: "save-equipment" });
+      firstRound = nextVisibleDecisionOrRound(flow, { endRoundAction: "save-equipment" }).step;
     }
     expect(firstRound.done).toBe(false);
     expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
     const roundLog = "type" in firstRound.value && firstRound.value.type === "round" ? firstRound.value.log : undefined;
     expect(roundLog?.tacticalPlan).toContain("Meio: Rodar para o site B");
     expect(roundLog?.midRoundContext?.bombStatus).toBe("not-planted");
-    const nextPrompt = flow.next();
+    const nextPrompt = nextVisibleDecisionOrRound(flow).step;
     expect(nextPrompt.done).toBe(false);
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
   });
@@ -183,7 +197,7 @@ describe("simulateMatch", () => {
           observed = true;
           expect(step.value.side).toBe("CT");
           expect(step.value.context).toMatchObject({ bombStatus: "planted", bombTimerSeconds: 40 });
-          step = flow.next({ postPlantAction: "save" });
+          step = nextVisibleDecisionOrRound(flow, { postPlantAction: "save" }).step;
           expect(step.done).toBe(false);
           expect(step.value).toMatchObject({ type: "choose", phase: "round-end" });
           step = flow.next({ endRoundAction: "save-equipment" });
@@ -210,7 +224,7 @@ describe("simulateMatch", () => {
           expect(["T-carrier", "contested", "CT-controlled"]).toContain(step.value.context.bombLocation);
           expect(step.value.context.bombPossession).toBe(step.value.context.bombLocation === "T-carrier");
           const choice = step.value.context.bombPossession ? "fake-rotation" : "fight-for-bomb";
-          step = flow.next({ failedEntryAction: choice });
+          step = nextVisibleDecisionOrRound(flow, { failedEntryAction: choice }).step;
           expect(step.done).toBe(false);
           expect(step.value).toMatchObject({ type: "choose", phase: "round-end" });
           step = flow.next({ endRoundAction: "save-equipment" });
