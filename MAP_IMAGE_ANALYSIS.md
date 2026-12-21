@@ -1,123 +1,71 @@
-# Análise visual dos mapas CS2 como referência para a geometria
+# Mapas táticos 2D — base visual da simulação
 
-## Objetivo e regra de autoridade
+## Objetivo do produto
 
-As imagens de radar e plantas superiores ajudam a reconstruir a topologia, identificar zonas, entradas, ligações, cobertura aparente e pontos de referência. **Não são fonte suficiente para colisão física, alturas, espessura de paredes, visibilidade balística ou escala do mundo.** A geometria física autoritativa continua a ser a exportação da build Source 2 instalada e a validação dentro do CS2, conforme `MAP_GEOMETRY_PIPELINE.md`.
+O CS2 Manager é um jogo de gestão e simulação da carreira de um treinador de Counter-Strike 2. **Não é um simulador 3D, não recria o motor Source 2 e não precisa de reproduzir a física interna do CS2.**
 
-Não converter pixels diretamente em unidades Source 2 sem transformação calibrada. Não inventar coordenadas, alturas ou colisores a partir de uma imagem.
+Os mapas 2D são a representação visual principal das partidas. A simulação utiliza padrões competitivos reais de CS2 — posicionamento, rotas, timings, controlo de zonas, ângulos, execuções, rotações, economia, utilitários, leitura do adversário e decisões do treinador — para calcular o que acontece. O mapa mostra esses acontecimentos de forma clara e acompanhável.
 
-## Referências visuais iniciais consultadas
+## O que deve ser simulado
 
-Estas referências servem para análise de layout e nomenclatura, não como substituto dos ficheiros de mapa:
+- Preparação antes da partida: mapa, lado, veto, plano de jogo, estilo e leitura do adversário.
+- Decisões no início de cada ronda: compra, abordagem, execução, contacto, rush, fake, controlo de meio, distribuição dos jogadores e utilitários.
+- Decisões durante a ronda: reagir à informação, rodar para outro bombsite, adaptar a execução, recuperar a bomba, contestar espaço e gerir o tempo.
+- Pós-plant: defender o bombsite, retake, save, gestão do relógio e utilização dos recursos restantes.
+- Fim da ronda: preservar equipamento, procurar armas, controlar saídas e preparar a economia da ronda seguinte.
+- Comportamento individual: funções, qualidade de decisão, aim, game sense, consistência, comunicação, confiança, forma, fadiga e adaptação.
+- Comportamento adversário: estilos, tendências, padrões repetidos, capacidade de leitura e adaptação às decisões da equipa.
 
-- Mirage: radar de CS2 com Mid, Connector, Window, Catwalk/Short, Underpass, A Ramp, Palace, B Apartments, Market e spawns. Referência visual: https://zsiguel.github.io/cs2_utilities/mirage.html
-- Dust II: radar com Long, Short, Mid, Upper/Lower Tunnels, Doors, A e B. Referência visual: https://csnades.gg/dust2/callouts
-- Inferno: radar com Banana, Mid, Second Mid, Arch, Library, A e B. Referência visual: https://www.gamemaps.co.uk/game/cs2
-- Nuke: radar com Outside, Garage, Secret, Ramp, Heaven, Lobby, Vent e níveis distintos de A/B. Referência visual: https://steamcommunity.com/sharedfiles/filedetails/?id=2721539148
-- Ancient: radar com A Main, Mid, Donut, Temple, B Main, Ruins, Water e spawns. Referência visual: https://www.gamemaps.co.uk/game/cs2
-- Mirage com base de radar proveniente dos ficheiros do jogo, distinguindo base Valve de anotações comunitárias: https://gamemapa.com/en/cs-2/map/mirage/
+## O papel do mapa 2D
 
-As imagens podem representar versões/builds diferentes. Antes de as usar, registar mapa, modo, build/data da imagem, origem e se a imagem é radar oficial, radar anotado ou planta comunitária. Não assumir que os rótulos comunitários são entidades oficiais do mapa.
+O mapa 2D é uma camada de visualização ligada ao estado tático da ronda. Deve representar:
+- Imagem/planta superior do mapa escolhido, sem necessidade de callouts escritos.
+- Jogadores individuais com identificador, equipa, orientação e estado.
+- Rotas e deslocações animadas entre zonas e posições plausíveis.
+- Linhas de visão e ângulos de controlo como informação tática, não como ray tracing físico.
+- Smokes, flashes, HE, molotovs/incendiárias e respetivas áreas/efeitos de jogo.
+- Plant da bomba, temporizador, explosão, defuse, retake e save.
+- Eliminações, trades, assistências, dano e eventos relevantes.
+- Mudanças de plano e rotações com indicação visual e temporal.
+- Mudanças de lado e de ronda, mantendo continuidade e legibilidade.
 
-## Leitura espacial por mapa
+A apresentação deve acompanhar a simulação em sequência temporal. As decisões do treinador devem ter consequências observáveis no mapa e no relatório da ronda.
 
-### Mirage
-- Estrutura de três corredores: aproximações A por Ramp/Palace, B por Apartments e eixo central Mid.
-- Mid liga-se a A por Connector e a B por Catwalk/Short; Underpass cria uma ligação inferior.
-- A geometria precisa de distinguir plataformas e desníveis de Window, Catwalk, Connector, Stairs e entradas dos edifícios.
-- Coberturas relevantes devem ser objetos individuais, não uma única área genérica: caixas de Mid, Tetris/caixas de A, Van/Bench em B e elementos de Market.
-- O radar ajuda a definir o grafo de zonas e as rotas; não determina os ângulos de tiro nem a altura das janelas.
+## Regras para as referências visuais
 
-### Dust II
-- Eixos Long, Mid/Doors e Short ligam a zona T aos dois bombsites; Upper/Lower Tunnels acrescentam a rota subterrânea para B.
-- Separar portas, arcos, janelas, caixas, carros, barrels e outros objetos de cobertura.
-- Tratar o túnel como volume fechado e com altura própria, não como linha no plano.
-- Medir tempos de rotação pela rede de navegação real, não pela distância em linha reta do radar.
+- Utilizar plantas/radares 2D de cada mapa como base visual, preservando a origem e os direitos de utilização.
+- Preferir imagens limpas, sem callouts, publicidade ou marcas de água; os nomes de posições são etiquetas opcionais.
+- Manter zonas, passagens, bombsites, spawns, coberturas e rotas identificadas por IDs internos estáveis.
+- Cada mapa deve ter o seu próprio layout e rede tática. Não reutilizar coordenadas genéricas iguais para mapas diferentes.
+- Quando houver pisos distintos (por exemplo, Nuke), apresentar a planta 2D do piso relevante e transições visuais entre pisos. Não é necessário construir geometria 3D.
+- Não converter pixels em unidades do mundo Source 2. As coordenadas normalizadas da planta servem exclusivamente para posicionamento e animação no mapa 2D.
 
-### Inferno
-- Banana é um corredor estreito com curvas, pontos de estrangulamento e cobertura variável até B.
-- Mid, Second Mid, Apartments, Arch e Library formam ligações importantes para A e rotações.
-- Modelar paredes, cantos, arcos, caixas e desníveis localmente; o radar não revela espessura nem a possibilidade de penetração de cada superfície.
+## Como a simulação calcula os acontecimentos
 
-### Nuke
-- É obrigatória uma representação 3D multi-piso: A e B não podem ser reduzidos a uma única planta 2D.
-- Separar Outside, Garage, Secret, Ramp, Lobby, Heaven, Rafters, Vent e corredores subterrâneos por pisos e ligações verticais.
-- Escadas, rampas, elevadores/aberturas, vent e quedas precisam de conexões 3D explícitas e alturas exportadas.
-- O radar anotado é útil para nomes e topologia, mas não basta para resolver linhas de visão entre pisos.
+O motor usa um modelo de jogo abstrato, determinístico quando possível e com variação controlada, com base em:
+1. Atributos e funções dos jogadores.
+2. Lado CT/T e mapa selecionado.
+3. Estratégia económica e equipamento.
+4. Plano tático e decisões ronda a ronda.
+5. Zonas, rotas, timings, controlo de espaço e ângulos plausíveis do mapa.
+6. Informação disponível para cada equipa e incerteza sobre os adversários.
+7. Utilitários, estado da bomba, tempo restante e número de jogadores vivos.
+8. Histórico de rondas e adaptação dos treinadores/equipas.
 
-### Ancient
-- Distinguir A Main/Temple, Mid/Donut, B Main/Ruins/Water e os corredores de ligação.
-- Registar ângulos e coberturas em torno de Donut, Temple, Red e Ruins como geometrias separadas.
-- A vegetação, água, elementos decorativos e objetos só bloqueiam movimento/visão se a colisão e o material exportados do jogo assim o indicarem.
-
-## Pipeline de análise de imagens
-
-1. **Catalogar a referência**: mapa, build, data, origem, resolução, tipo de vista, orientação e se contém rótulos.
-2. **Normalizar a imagem apenas para análise**: recortar margens e legendas; preservar o original e nunca modificar o ficheiro-fonte.
-3. **Registar pontos de controlo**: spawn T/CT, centro de A/B, Mid e pelo menos mais dois marcos reconhecíveis. Guardar os pontos em pixels e os correspondentes pontos Source 2 apenas quando estes forem obtidos da exportação oficial.
-4. **Calibrar transformação**: ajustar rotação, escala, translação e, se necessário, transformação projetiva. Calcular erro residual dos pontos de controlo. Se não houver coordenadas de referência Source 2, a transformação permanece visual/relativa e não pode gerar coordenadas físicas.
-5. **Segmentar zonas**: bombsites, corredores, salas, escadas, rampas, janelas, portas, passagens e áreas de cobertura. Manter cada piso/camada separado.
-6. **Construir grafo tático**: nós para zonas e ligações dirigidas para passagens; registar largura aproximada apenas como observação, entradas/saídas, lado de acesso e relações de adjacência.
-7. **Correlacionar com exportação Source 2**: associar cada zona visual a meshes, colisores, superfícies, props, materiais, nav/ladder links e alturas exportadas. Resolver divergências com inspeção in-game.
-8. **Validar jogabilidade**: testar percursos, colisões, saltos, linhas de visão, tiros/penetração, smokes, granadas e rotações nos dois lados.
-9. **Guardar proveniência e incerteza**: cada elemento deve indicar origem (imagem, exportação, medição in-game), confiança, build e estado de validação. Elementos derivados apenas de imagem ficam como `visual-reference`, nunca como colisão certificada.
-
-## Esquema de anotação recomendado
-
-Para cada elemento visual, manter pelo menos:
-- `mapName`, `sourceBuild`, `referenceId`, `referenceType`
-- `pixelPolygon` ou `pixelPoint` na imagem original
-- `worldGeometryId` apenas quando houver correspondência comprovada na exportação
-- `floorId` para separar níveis
-- `semanticType`: site, corridor, room, doorway, window, stair, ramp, ladder, cover, spawn, callout
-- `confidence` e `validationStatus`: visual-reference, pending ou passed
-- `notes` para divergências e observações
+O realismo vem da coerência das decisões, probabilidades, consequências, economia e comportamento competitivo. Os valores de dano, precisão, duração e efeitos devem ser configurados como regras de jogo baseadas em referências públicas do CS2, sem alegar que o programa reproduz internamente o motor original.
 
 ## Critérios de aceitação
 
-- A imagem e a exportação devem corresponder ao mesmo mapa e build.
-- Os pontos de controlo devem alinhar dentro de uma tolerância documentada; não aceitar alinhamento visual manual sem erro residual.
-- Todas as zonas importantes e ligações de rotação devem estar identificadas.
-- Nuke e qualquer mapa com níveis sobrepostos exigem pisos separados e conexões verticais.
-- Nenhum elemento obtido apenas de radar/imagem pode definir colisão, altura, espessura, penetração ou bloqueio de visão.
-- Divergências entre imagem e jogo ficam registadas e resolvidas contra a build do jogo.
-- A certificação final continua dependente da comparação in-game prevista no pipeline de geometria.
+- O jogador consegue acompanhar a ronda no mapa 2D e compreender o que cada atleta está a fazer.
+- Os movimentos e acontecimentos refletem as decisões e o contexto tático da ronda.
+- Os mapas têm layouts e opções táticas distintos e coerentes com as suas características.
+- As opções CT e T são diferentes e apropriadas ao mapa e à situação.
+- A simulação suporta decisões no início, durante, após o plant e no fim da ronda.
+- As animações, logs e estatísticas descrevem os mesmos acontecimentos e respeitam a mesma ordem temporal.
+- As rondas seguintes refletem economia, equipamento, sobreviventes, informação e tendências observadas.
 
-## Estado
+## Estado atual
 
-Análise visual de referência documentada para Mirage, Dust II, Inferno, Nuke e Ancient. Ainda não foram adicionados dados oficiais de geometria Source 2 nem coordenadas de mundo derivados destas imagens. Nenhum destes mapas fica certificado por este documento.
+A aplicação já contém uma base de carreira, economia, táticas, duelos abstratos, resultados e relatórios de ronda. A representação visual de partida em mapa 2D ainda precisa de ser integrada e ligada ao fluxo de eventos do motor. Os perfis de mapa também precisam de ser completados com referências visuais e rotas específicas verificadas.
 
-
-## Decisão de implementação: simulação em mapas 2D sem callouts
-
-A simulação de partidas será apresentada e executada sobre **plantas 2D vistas de cima**. Por isso, as imagens de radar/planta podem ser usadas mesmo quando não incluem nomes de posições, callouts ou legendas. Os nomes não são requisito para reconstruir o espaço nem para a lógica tática: o motor trabalha com regiões, passagens, obstáculos, linhas de visão, distâncias e ligações entre zonas. Os rótulos, quando existirem, são apenas metadados opcionais para a interface.
-
-Regras para preparar as referências sem nomes:
-- Preferir a imagem limpa, sem callouts, publicidade ou marcas de água; preservar o ficheiro original e a sua origem.
-- Registar orientação, limites jogáveis, paredes, aberturas, corredores, escadas/rampas, caixas e coberturas visíveis como polígonos/segmentos na camada 2D.
-- Usar coordenadas locais normalizadas da própria planta (por exemplo, 0–1 em X/Y) para posicionamento visual e simulação tática 2D. Não as confundir com unidades do mundo Source 2.
-- Identificar zonas internamente por IDs estáveis (ex.: `zone_001`, `cover_014`, `link_006`); a interface pode mostrar nomes de posições mais tarde, mas a simulação não depende deles.
-- Modelar bloqueios de movimento, cobertura, visibilidade e trajetos a partir da geometria desenhada/validada. Uma caixa ou parede não deve ser inferida apenas pela cor/sombra da imagem sem confirmação suficiente.
-- Manter pisos/camadas 2D separados quando houver sobreposição vertical. Em Nuke, por exemplo, cada piso é uma planta 2D própria; escadas, ventilações, rampas e quedas são ligações entre camadas, não linhas que atravessem pisos.
-- Se a simulação precisar de altura (granadas, saltos, queda, penetração ou visão sobre cobertura), guardar esses valores como atributos simplificados da entidade/camada. A planta continua 2D; não se deve fingir que uma imagem superior contém toda a geometria vertical.
-
-### Separação entre mapa tático 2D e física Source 2
-
-A planta 2D é a fonte de layout para o simulador tático e para a animação do minimapa. Pode sustentar movimento em plano, rotas, posicionamento, distâncias, cobertura e visibilidade planar depois de validada. Não certifica por si só alturas exatas, colisão 3D, espessura de paredes, materiais de penetração ou comportamento vertical. Esses dados, quando necessários, permanecem numa camada física complementar obtida da build do CS2. Até essa confirmação, os efeitos verticais devem ser tratados como aproximações explícitas e configuráveis, nunca como reprodução exata.
-
-Os nomes de posições são opcionais em todo o pipeline. A geometria e os IDs internos são obrigatórios; callouts são apenas uma camada de apresentação.
-
-
-## Requisito visual e de simulação: realidade simulada, apresentação 2D
-
-**A planta 2D é a forma como o utilizador vê a partida; não é uma simplificação da lógica da partida.** A simulação deve reproduzir o comportamento espacial do CS2 com o máximo rigor tecnicamente possível, enquanto a interface apresenta uma projeção superior 2D dos acontecimentos.
-
-Arquitetura obrigatória:
-1. **Estado de simulação independente da imagem:** cada jogador, granada, projétil e objeto tem posição, orientação, velocidade e estado próprios. Quando relevante, a posição inclui X/Y/Z, mesmo que o utilizador só veja X/Y no mapa.
-2. **Geometria de jogo:** paredes, aberturas, caixas, portas, coberturas, pisos e ligações verticais são dados do mundo de simulação. A imagem serve para alinhar e apresentar essa geometria, não para substituir a física.
-3. **Regras físicas e de combate:** movimento, aceleração, travagem, saltos, quedas, colisões, linhas de visão, bloqueio e penetração de tiros, dano, explosões, smokes e flashes são calculados no estado de simulação e na geometria correspondente. Não devem ser decididos apenas pela distância em pixels no ecrã.
-4. **Projeção 2D:** a interface converte as posições reais simuladas para coordenadas da planta, desenhando jogadores, direção/ângulo de visão, tiros, trajetórias, granadas, áreas de smoke/flash, explosões, dano e animações no minimapa em tempo coerente com a simulação.
-5. **Pisos e altura:** mapas com vários níveis mantêm altura e piso no estado interno. O utilizador vê a planta do piso relevante; mudanças de piso são mostradas por transições/indicadores, sem projetar jogadores de pisos diferentes como se estivessem lado a lado.
-6. **Sem callouts obrigatórios:** IDs geométricos e coordenadas alimentam a simulação. Os nomes de posições são apenas etiquetas opcionais da interface.
-
-A expressão “igual à realidade” é o objetivo de fidelidade, não uma alegação automática. A precisão depende de dados corretos da build do CS2, parâmetros de armas e física verificados, geometria e testes comparativos. Onde esses dados ainda não existirem, a funcionalidade deve ser marcada como aproximada e melhorada, nunca apresentada como reprodução perfeita.
+Não fazem parte do âmbito: exportar mapas Source 2, reconstruir colisões 3D, simular cápsulas/hulls de jogadores, fazer ray tracing físico, reproduzir trajetórias físicas exatas ou criar um motor de jogo 3D.
