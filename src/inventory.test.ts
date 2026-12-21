@@ -41,4 +41,25 @@ describe("persistent player inventory", () => {
     expect(adjusted.purchases.some(item => item.kind === "weapon" || item.kind === "armor")).toBe(false);
     expect(adjusted.spent).toBeLessThan(buy.players[0].spent);
   });
+
+  it("preserves the real power of a carried AWP instead of assigning a generic rifle value", () => {
+    const team = starterTeam("Echo");
+    const player = team.players[0];
+    const buy = planTeamBuy([player], { [player.id]: 16000 }, "T", "full");
+    const inventory = { [player.id]: { weapon: "awp", armor: null, utility: [] } };
+    const adjusted = applyCarriedEquipment(buy.players, inventory)[0];
+    expect(adjusted.purchases.some(item => item.kind === "weapon")).toBe(false);
+    expect(adjusted.weaponPower).toBe(100 + 14 + 19);
+  });
+
+  it("uses the actual carried armor value when retaining kevlar", () => {
+    const team = starterTeam("Foxtrot");
+    const player = team.players[0];
+    const buy = planTeamBuy([player], { [player.id]: 16000 }, "T", "full");
+    const inventory = { [player.id]: { weapon: "deagle", armor: "kevlar", utility: [] } };
+    const adjusted = applyCarriedEquipment(buy.players, inventory)[0];
+    expect(adjusted.purchases.some(item => item.kind === "weapon" || item.kind === "armor")).toBe(false);
+    expect(adjusted.armor).toBe(8);
+    expect(adjusted.weaponPower).toBe(58 + 8 + 19);
+  });
 });

@@ -1,5 +1,5 @@
 import type { Player } from "./engine";
-import type { PlayerBuy } from "./economy";
+import { BUY_ITEMS, type PlayerBuy } from "./economy";
 
 export type PlayerInventory = {
   weapon: string | null;
@@ -29,14 +29,16 @@ export function applyCarriedEquipment(
     });
     const weapon = purchases.find((item) => item.kind === "weapon");
     const armor = purchases.find((item) => item.kind === "armor");
+    const carriedWeaponPower = BUY_ITEMS.find((item) => item.id === carried.weapon && item.kind === "weapon")?.power ?? 30;
+    const carriedArmorPower = BUY_ITEMS.find((item) => item.id === carried.armor && item.kind === "armor")?.power ?? 0;
     const utilityPower = purchases.filter((item) => item.kind === "utility" || item.kind === "kit")
       .reduce((sum, item) => sum + item.power, 0);
     return {
       ...buy,
       purchases,
       spent: purchases.reduce((sum, item) => sum + item.price, 0),
-      armor: carried.armor ? 14 : (armor?.power ?? 0),
-      weaponPower: (carried.weapon ? 82 : (weapon?.power ?? 30)) + (carried.armor ? 14 : (armor?.power ?? 0)) + utilityPower,
+      armor: carried.armor ? carriedArmorPower : (armor?.power ?? 0),
+      weaponPower: (carried.weapon ? carriedWeaponPower : (weapon?.power ?? 30)) + (carried.armor ? carriedArmorPower : (armor?.power ?? 0)) + utilityPower,
     };
   });
 }
