@@ -3,12 +3,12 @@ import type { Player } from "./engine";
 export type TeamStyle = "aggressive" | "balanced" | "defensive" | "structured";
 export type SideTactic = { style: TeamStyle; aggression: number; pace: number; utilityFocus: number; risk: number };
 export type MatchTactics = { attack: SideTactic; defence: SideTactic };
-export type RoundApproach = "rush-mid" | "rush-a" | "rush-b" | "mid-control" | "fake-a" | "fake-b" | "split-a" | "split-b" | "slow-default" | "contact-a" | "contact-b" | "fast-retake" | "retake" | "stack-a" | "stack-b" | "aggressive-push" | "hold-a" | "hold-b" | "crossfire-a" | "crossfire-b" | "early-info" | "utility-denial" | "late-a" | "late-b" | "lurker-mid" | "default";
+export type RoundApproach = "rush-mid" | "rush-a" | "rush-b" | "mid-control" | "fake-a" | "fake-b" | "split-a" | "split-b" | "slow-default" | "contact-a" | "contact-b" | "fast-retake" | "retake" | "stack-a" | "stack-b" | "aggressive-push" | "hold-a" | "hold-b" | "crossfire-a" | "crossfire-b" | "early-info" | "utility-denial" | "late-a" | "late-b" | "lurker-mid" | "rotate-a" | "rotate-b" | "save" | "default";
 export const ROUND_APPROACH_LABELS: Record<RoundApproach, string> = {
   "rush-mid": "Rush Meio", "rush-a": "Rush A", "rush-b": "Rush B", "mid-control": "Garantir domínio do meio",
   "fake-a": "Fake A", "fake-b": "Fake B", "split-a": "Split A", "split-b": "Split B", "slow-default": "Default lento",
   "contact-a": "Contacto A", "contact-b": "Contacto B", "fast-retake": "Retake rápido", retake: "Retake coordenado",
-  "stack-a": "Stack A", "stack-b": "Stack B", "aggressive-push": "Push agressivo", "hold-a": "Defender A recuado", "hold-b": "Defender B recuado", "crossfire-a": "Crossfire A", "crossfire-b": "Crossfire B", "early-info": "Recolha de informação", "utility-denial": "Negar espaço com utilitários", "late-a": "Execução tardia A", "late-b": "Execução tardia B", "lurker-mid": "Lurker pelo Meio", default: "Setup padrão",
+  "stack-a": "Stack A", "stack-b": "Stack B", "aggressive-push": "Push agressivo", "hold-a": "Defender A recuado", "hold-b": "Defender B recuado", "crossfire-a": "Crossfire A", "crossfire-b": "Crossfire B", "early-info": "Recolha de informação", "utility-denial": "Negar espaço com utilitários", "late-a": "Execução tardia A", "late-b": "Execução tardia B", "lurker-mid": "Lurker pelo Meio", "rotate-a": "Rodar para o site A", "rotate-b": "Rodar para o site B", save: "Dar save — preservar equipamento", default: "Setup padrão",
 };
 export const DEFAULT_TACTICS: MatchTactics = {
   attack: { style: "structured", aggression: 48, pace: 52, utilityFocus: 60, risk: 38 },
@@ -27,14 +27,14 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
 export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0): number {
   if (!approach || approach === "default") return 0;
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a", "late-b", "lurker-mid"].includes(approach);
-  if ((side === "T" && !attack) || (side === "CT" && attack && approach !== "mid-control")) return 0;
-  const mapFit = approachMapFit[map]?.[approach] ?? 0;
+  if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);\n  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
+  const mapFit = approachMapFit[map]?.[approach] ?? (approach === "rotate-a" || approach === "rotate-b" ? .006 : 0);
   const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
   const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
   const skillFit = side === "T"
     ? (approach.startsWith("fake") || approach === "mid-control" || approach.startsWith("split") ? (gamesense - 50) * .00012 : (utility - 50) * .0001)
     : (["stack-a", "stack-b", "crossfire-a", "crossfire-b", "early-info"].includes(approach) ? (gamesense - 50) * .00012 : (utility - 50) * .00008);
-  const risk = approach.startsWith("rush") || approach === "aggressive-push" ? -.004 : 0;
+  const risk = approach.startsWith("rush") || approach === "aggressive-push" ? -.004 : approach.startsWith("rotate") ? -.002 : 0;
   const opponentReadPenalty = Math.min(.018, Math.max(0, repetitionCount) * .004);
   return clamp(mapFit + skillFit + risk - opponentReadPenalty, -.04, .03);
 }
