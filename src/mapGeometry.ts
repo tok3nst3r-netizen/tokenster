@@ -66,6 +66,8 @@ export function hydrateMapGeometry(data: SerializedMapGeometry): MapCollisionGeo
         x >= region.minX && x <= region.maxX && y >= region.minY && y <= region.maxY
       );
       if (!floors.length) return undefined;
+      // Preserve the legacy two-coordinate query for map inspection tools.
+      if (fromZ === undefined || toZ === undefined) return Math.max(...floors.map(region => region.height));
       // Prefer the highest floor crossed during this tick; otherwise keep the
       // highest floor at or below the player's current height.
       const crossed = floors.filter(region => fromZ >= region.height && toZ <= region.height);
