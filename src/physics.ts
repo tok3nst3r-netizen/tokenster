@@ -177,7 +177,7 @@ function segmentsIntersect2D(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
 export function traceVisibility(
   from: Vec3,
   to: Vec3,
-  geometry: Pick<MapCollisionGeometry, "walls">,
+  geometry: Pick<MapCollisionGeometry, "walls"> & Partial<Pick<MapCollisionGeometry, "objects">>,
   smokes: SmokeVolume[] = [],
   currentTick = 0,
 ): VisibilityResult {
