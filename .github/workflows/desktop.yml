@@ -1,0 +1,45 @@
+name: Windows Desktop Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "electron/**"
+      - "package.json"
+      - "index.html"
+      - "vite.config.ts"
+      - ".github/workflows/desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run tests
+        run: npm test
+      - name: Build web application
+        run: npm run build
+      - name: Package Windows installer and portable executable
+        run: npx electron-builder --win nsis portable --x64 --publish never
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS2-Manager-Windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+          if-no-files-found: error
+          retention-days: 30
