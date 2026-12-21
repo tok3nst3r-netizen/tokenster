@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { applyCarriedEquipment, emptyInventory, resolveRoundInventory, resetInventory } from "./inventory";
+import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, resetInventory } from "./inventory";
 import { starterTeam } from "./engine";
 import { planTeamBuy } from "./economy";
 
 describe("persistent player inventory", () => {
+  it("counts only enemy weapons that fit after own surviving teammates recover their drops", () => {
+    const home = starterTeam("Home recovery");
+    const away = starterTeam("Away recovery");
+    const homeState = resetInventory(home.players);
+    const awayState = resetInventory(away.players);
+    homeState[home.players[0].id] = { weapon: "m4", armor: null, utility: [] };
+    homeState[home.players[1].id] = { weapon: "ak47", armor: null, utility: [] };
+    homeState[home.players[2].id] = { weapon: null, armor: null, utility: [] };
+    awayState[away.players[0].id] = { weapon: "awp", armor: null, utility: [] };
+    awayState[away.players[1].id] = { weapon: "ak47", armor: null, utility: [] };
+    const homeAlive = [home.players[0].id, home.players[2].id];
+    const awayAlive = [away.players[2].id];
+    // O drop do colega elimina o único espaço de recolha do sobrevivente sem arma.
+    expect(countRecoverableEnemyWeapons(home.players, homeState, homeAlive, away.players, awayState, awayAlive)).toBe(0);
+    // Com mais um sobrevivente desarmado, uma arma inimiga passa a ser recuperável.
+    const expandedHomeAlive = [...homeAlive, home.players[3].id];
+    expect(countRecoverableEnemyWeapons(home.players, homeState, expandedHomeAlive, away.players, awayState, awayAlive)).toBe(1);
+  });
+
   it("keeps weapon and armor for survivors and clears utility", () => {
     const team = starterTeam("Alpha");
     const state = resetInventory(team.players);

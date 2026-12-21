@@ -238,11 +238,11 @@ export default function App() {
             <label>DECISÃO DE FIM DE RONDA — {roundPrompt.side}
               <select value={currentRoundPlan.endRoundAction ?? "save-equipment"} onChange={event => setCurrentRoundPlan(old => ({ ...old, endRoundAction: event.target.value as import("./engine").RoundEndAction }))}>
                 <option value="save-equipment">Save — preservar as armas dos sobreviventes</option>
-                <option value="hunt-weapons">Caçar armas — recolher armas dos adversários eliminados</option>
+                <option value="hunt-weapons" disabled={roundPrompt.context.recoverableEnemyWeapons === 0}>Caçar armas — recolher armas dos adversários eliminados</option>
                 {roundPrompt.context.canInterceptExit && <option value="intercept-exit">CT — intercetar T em retirada antes da explosão (+ oportunidade de kill)</option>}
               </select>
             </label>
-            <p className="market-generation-note">Adversários sobreviventes: {roundPrompt.side === "CT" ? roundPrompt.context.awaySurvivors : roundPrompt.context.awaySurvivors} · Armas adversárias recuperáveis: {roundPrompt.context.recoverableEnemyWeapons}. A opção de interceptação só existe antes da detonação; nunca há eliminações depois de a bomba explodir.</p>
+            <p className="market-generation-note">Adversários sobreviventes: {roundPrompt.context.awaySurvivors} · Armas que a equipa pode efetivamente recolher: {roundPrompt.context.recoverableEnemyWeapons}. A opção de interceptação só existe antes da detonação; nunca há eliminações depois de a bomba explodir.</p>
           </>}
           {roundPrompt.phase === "afterplant" && <p className="market-generation-note">Bomba plantada no site {roundPrompt.context && "site" in roundPrompt.context ? roundPrompt.context.site : "—"} · 40 segundos · CT vivos: {roundPrompt.context && "ctAliveEstimate" in roundPrompt.context ? roundPrompt.context.ctAliveEstimate : "—"} · T vivos: {roundPrompt.context && "tAliveEstimate" in roundPrompt.context ? roundPrompt.context.tAliveEstimate : "—"} · {roundPrompt.context && "defuseKitAvailable" in roundPrompt.context && roundPrompt.context.defuseKitAvailable ? "Kit de desativação disponível" : "Sem kit confirmado"}.</p>}
           <button className="play-btn" onClick={playNextRound}><Swords size={17}/> {roundPrompt.phase === "start" ? "INICIAR RONDA" : roundPrompt.phase === "afterplant" ? "CONFIRMAR PÓS-PLANT" : roundPrompt.phase === "failed-entry" ? "CONFIRMAR RECUPERAÇÃO" : roundPrompt.phase === "round-end" ? "CONFIRMAR FIM DE RONDA" : "APLICAR DECISÃO E AVANÇAR"} {roundPrompt.round} →</button>

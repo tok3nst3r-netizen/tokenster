@@ -13,6 +13,30 @@ export type InventoryResolution = {
   pickedUp: Record<string, string>;
 };
 
+/** Conta apenas armas inimigas que a equipa pode efetivamente recolher depois de distribuir as armas dos próprios colegas eliminados. */
+export function countRecoverableEnemyWeapons(
+  homePlayers: Player[],
+  homeInventory: Record<string, PlayerInventory>,
+  homeAliveIds: string[],
+  awayPlayers: Player[],
+  awayInventory: Record<string, PlayerInventory>,
+  awayAliveIds: string[],
+): number {
+  const homeAlive = new Set(homeAliveIds);
+  const awayAlive = new Set(awayAliveIds);
+  const homeUnarmedSurvivors = homePlayers.filter(player =>
+    homeAlive.has(player.id) && !(homeInventory[player.id] ?? emptyInventory()).weapon
+  ).length;
+  const homeOwnWeaponDrops = homePlayers.filter(player =>
+    !homeAlive.has(player.id) && !!(homeInventory[player.id] ?? emptyInventory()).weapon
+  ).length;
+  const remainingPickupSlots = Math.max(0, homeUnarmedSurvivors - homeOwnWeaponDrops);
+  const enemyWeaponDrops = awayPlayers.filter(player =>
+    !awayAlive.has(player.id) && !!(awayInventory[player.id] ?? emptyInventory()).weapon
+  ).length;
+  return Math.min(remainingPickupSlots, enemyWeaponDrops);
+}
+
 export const emptyInventory = (): PlayerInventory => ({ weapon: null, armor: null, utility: [] });
 
 /** Remove compras redundantes quando o jogador já transporta arma/armadura. */

@@ -1,6 +1,6 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
-import { applyCarriedEquipment, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
+import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -280,7 +280,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       ...(bombReport ? { bombOutcome: bombReport.outcome } : {}),
       homeSurvivors: home.players.filter(player => !killedIds.has(player.id)).length,
       awaySurvivors: away.players.filter(player => !killedIds.has(player.id)).length,
-      recoverableEnemyWeapons: away.players.filter(player => killedIds.has(player.id) && !!awayInventory[player.id]?.weapon).length,
+      recoverableEnemyWeapons: countRecoverableEnemyWeapons(
+        home.players, homeInventory, home.players.filter(player => !killedIds.has(player.id)).map(player => player.id),
+        away.players, awayInventory, away.players.filter(player => !killedIds.has(player.id)).map(player => player.id),
+      ),
       // Só há interceção de saída se ainda existir pelo menos um CT vivo para a executar.
       canInterceptExit: homeSide === "CT" && bombPlanted && bombReport?.outcome === "exploded"
         && home.players.some(player => !killedIds.has(player.id))
