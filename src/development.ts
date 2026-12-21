@@ -104,3 +104,9 @@ export function applyAnnualDevelopmentBonus(players: Player[], ledger: PlayerDev
     return { ...player, [focus]: clamp(player[focus] + bonus, 0, player.potential ?? 95) };
   });
 }
+
+
+/** Ages the professional roster once at season rollover; monthly advances never age players. */
+export function agePlayersOneYear(players: Player[]): Player[] {
+  return players.map(player => ({ ...player, age: Math.max(16, (player.age ?? 24) + 1) }));
+}
