@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { starterTeam, type MatchResult } from "./engine";
+import { applyAnnualDevelopmentBonus, recordMatchDevelopment } from "./development";
+
+const result = (players: ReturnType<typeof starterTeam>["players"], rating: number, winner: "home" | "away" = "home"): MatchResult => ({
+  home: starterTeam("Home"), away: starterTeam("Away"), score: [13, 8], winner, rounds: [], overtimeCount: 0,
+  map: "Mirage", durationMinutes: 35,
+  playerStats: Object.fromEntries(players.map(player => [player.id, {
+    kills: 20, deaths: 10, assists: 5, rating, shotsFired: 30, shotsHit: 20, damageDealt: 2000,
+    headshots: 10, positionalErrors: 0, backstabKills: 0,
+  }])),
+  finalEconomy: { home: {}, away: {} }, finalInventory: { home: {}, away: {} },
+});
+
+describe("individual development bonuses", () => {
+  it("rewards stronger performance and harder opponents more", () => {
+    const team = starterTeam("Home");
+    const easy = starterTeam("Easy");
+    easy.players = easy.players.map(p => ({ ...p, aim: 45, gamesense: 45, utility: 45, consistency: 45 }));
+    const hard = starterTeam("Hard");
+    hard.players = hard.players.map(p => ({ ...p, aim: 95, gamesense: 95, utility: 95, consistency: 95 }));
+    const low = recordMatchDevelopment(team.players, easy, result(team.players, 1.2), "regional", 1);
+    const high = recordMatchDevelopment(team.players, hard, result(team.players, 1.2), "international", 1);
+    expect(high.bonuses[team.players[0].id]).toBeGreaterThan(low.bonuses[team.players[0].id]);
+    expect(high.enemyDifficulty).toBeGreaterThan(low.enemyDifficulty);
+  });
+
+  it("tracks annual and tournament XP separately and applies annual awards", () => {
+    const team = starterTeam("Home");
+    const opponent = starterTeam("Hard");
+    let ledger = {};
+    let players = team.players;
+    for (let i = 0; i < 10; i++) {
+      const next = recordMatchDevelopment(players, opponent, result(players, 1.8), i % 2 ? "regional" : "international", 1, ledger);
+      players = next.players;
+      ledger = next.ledger;
+    }
+    const record = ledger[team.players[0].id];
+    expect(record.annualXp).toBeGreaterThan(0);
+    expect(record.competitionXp.regional).toBeGreaterThan(0);
+    expect(record.competitionXp.international).toBeGreaterThan(0);
+    expect(applyAnnualDevelopmentBonus(players, ledger, 1)[0].aim).toBeGreaterThanOrEqual(players[0].aim);
+  });
+
+  it("does not grant a seasonal award before five matches", () => {
+    const team = starterTeam("Home");
+    const next = recordMatchDevelopment(team.players, starterTeam("Rival"), result(team.players, 1.4), "regional", 1);
+    expect(applyAnnualDevelopmentBonus(next.players, next.ledger, 1)).toEqual(next.players);
+  });
+});
