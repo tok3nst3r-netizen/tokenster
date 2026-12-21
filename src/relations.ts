@@ -24,9 +24,7 @@ export function generatePlayerContactReply(playerName: string, message: string, 
 }
 
 export function appendPlayerMessageTranscript(previous: string, message: string, reply: string): string {
-  const combined = `${previous ? `${previous}\n` : ""}TU: ${message.trim()}\n${reply}`;
-  if (combined.length <= 12_000) return combined;
-  const trimmed = combined.slice(-12_000);
-  const firstLineBreak = trimmed.indexOf("\n");
-  return firstLineBreak >= 0 ? trimmed.slice(firstLineBreak + 1) : trimmed;
+  const lines = [...(previous ? previous.split("\n") : []), `TU: ${message.trim()}`, reply];
+  while (lines.length > 2 && lines.join("\n").length > 12_000) lines.shift();
+  return lines.join("\n").slice(-12_000);
 }
