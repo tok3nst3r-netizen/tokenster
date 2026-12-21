@@ -59,7 +59,7 @@ export function awardRegionalInfluence(state: TransferState, nationalities: stri
   if (!Number.isInteger(amount) || amount < 1 || amount > 30) throw new Error("A influência regional atribuída tem de ser um valor inteiro entre 1 e 30.");
   if (!nationalities.length) return state;
   const counts = nationalities.reduce<Record<string,number>>((acc,n)=>{ const region=regionForNationality(n); acc[region]=(acc[region]??0)+1; return acc; },{});
-  const region = Object.entries(counts).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]))[0][0];
+  const region = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
   return {...state, regionalInfluence:{...state.regionalInfluence,[region]:Math.min(30,regionalInfluenceLevel(state.regionalInfluence, region)+amount)}};
 }
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
