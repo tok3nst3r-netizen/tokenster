@@ -52,3 +52,19 @@ Do not use a self-authored or guessed map outline as a substitute for Source 2 c
 There are currently no exported official map geometry datasets in this repository. Therefore no map can honestly be certified as geometrically faithful yet. The code now enforces the certification metadata at load time, but the metadata itself still requires a real in-game review by a human with access to the matching CS2 build and exported assets.
 
 Do not commit Valve's original VPK/VMAP packages. Keep generated geometry exports local or distribute only data where the user has the rights to do so.
+
+
+## Modo de simulação 2D (planta superior)
+
+O jogo usa plantas 2D como representação principal das partidas. **Callouts e nomes de posições são opcionais**: o motor não deve depender de rótulos escritos na imagem. Uma planta sem nomes pode ser importada/anotada através de IDs internos estáveis e regiões geométricas.
+
+- A camada tática 2D usa coordenadas locais normalizadas X/Y, independentes das unidades Source 2. Guardar a transformação/calibração da imagem e a orientação para manter consistência entre renderização, movimento e minimapa.
+- Representar limites, paredes, portas/passagens, obstáculos/coberturas e áreas transitáveis com polígonos ou segmentos. Associar IDs internos; nomes legíveis são apenas etiquetas opcionais da interface.
+- Calcular movimento, rotas, distância, proximidade, bloqueio planar e linhas de visão sobre essa mesma geometria 2D, evitando que o desenho visual e o motor usem mapas divergentes.
+- Mapas com pisos sobrepostos usam uma planta/camada 2D por piso e ligações explícitas entre camadas (escadas, rampas, elevadores, vents ou quedas). Não ligar posições de pisos diferentes só porque os seus pixels se sobrepõem.
+- Altura, dano de queda, trajetória vertical de granadas e penetração podem usar atributos adicionais simplificados por objeto/camada. Devem ser identificados como aproximações enquanto não forem confrontados com dados oficiais e testes no CS2.
+- A exportação Source 2 descrita acima continua a ser necessária apenas para afirmar fidelidade física 3D/valores oficiais. Não é pré-requisito para começar a simulação tática 2D, mas a ausência desses dados deve ficar visível no estado de precisão.
+
+### Separação de dados
+
+Manter dois formatos/camadas distintos: (1) **mapa tático 2D**, suficiente para a simulação planar e animação; (2) **geometria física Source 2**, complementar e necessária para certificação 3D. Nunca alimentar coordenadas normalizadas da imagem diretamente em funções que esperam unidades Source 2.
