@@ -86,3 +86,5 @@
 @media(max-width:680px){.contract-renewal-action{width:100%;min-width:0;flex-direction:column;align-items:stretch}.contract-renewal-action label{flex:auto}.contract-renewal-action button{width:100%}}
 
 .conversation-thread{white-space:pre-line;overflow-wrap:anywhere}
+
+.academy-profile-open{margin-top:8px;width:100%;text-align:left}
