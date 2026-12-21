@@ -80,17 +80,23 @@ export function parseCareer(raw: string | null): CareerSave | null {
       (!isRecord(transferState.regionalInfluence) ||
         Object.values(transferState.regionalInfluence).some(level => !isNonNegativeFinite(level) || level > 30))) return null;
     if (transferState.regionalSeason !== undefined && (!Number.isInteger(transferState.regionalSeason) || transferState.regionalSeason < 1)) return null;
-    if (transferState.regionalSeasonResults !== undefined && (!Array.isArray(transferState.regionalSeasonResults) ||
-      transferState.regionalSeasonResults.some(result => !isRecord(result) ||
-        !["Iberia","South America","Nordics","Central Europe","Eastern Europe"].includes(String(result.region)) ||
-        !["rating","wins","draws","losses","points","slots","influenceChange"].every(key => { const field = (result as unknown as Record<string, unknown>)[key]; return typeof field === "number" && Number.isFinite(field); }) ||
-        (result.rating as number) < 0 || (result.rating as number) > 100 ||
-        !Number.isInteger(result.wins) || (result.wins as number) < 0 || (result.wins as number) > 10 ||
-        !Number.isInteger(result.draws) || (result.draws as number) < 0 || (result.draws as number) > 10 ||
-        !Number.isInteger(result.losses) || (result.losses as number) < 0 || (result.losses as number) > 10 ||
-        (result.wins as number) + (result.draws as number) + (result.losses as number) !== 10 ||
-        !Number.isInteger(result.slots) || (result.slots as number) < 1 || (result.slots as number) > 12 ||
-        !Number.isInteger(result.influenceChange) || (result.influenceChange as number) < -30 || (result.influenceChange as number) > 30))) return null;
+    if (transferState.regionalSeasonResults !== undefined) {
+      const results = transferState.regionalSeasonResults;
+      const validRegions = ["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"];
+      if (!Array.isArray(results) || results.length !== validRegions.length ||
+        results.some(result => !isRecord(result) ||
+          !validRegions.includes(String(result.region)) ||
+          !["rating", "wins", "draws", "losses", "points", "slots", "influenceChange"].every(key => { const field = (result as unknown as Record<string, unknown>)[key]; return typeof field === "number" && Number.isFinite(field); }) ||
+          (result.rating as number) < 0 || (result.rating as number) > 100 ||
+          !Number.isInteger(result.wins) || (result.wins as number) < 0 || (result.wins as number) > 10 ||
+          !Number.isInteger(result.draws) || (result.draws as number) < 0 || (result.draws as number) > 10 ||
+          !Number.isInteger(result.losses) || (result.losses as number) < 0 || (result.losses as number) > 10 ||
+          (result.wins as number) + (result.draws as number) + (result.losses as number) !== 10 ||
+          !Number.isInteger(result.slots) || (result.slots as number) < 1 || (result.slots as number) > 12 ||
+          !Number.isInteger(result.influenceChange) || (result.influenceChange as number) < -30 || (result.influenceChange as number) > 30) ||
+        new Set(results.map(result => isRecord(result) ? result.region : null)).size !== validRegions.length ||
+        results.reduce((sum, result) => sum + (isRecord(result) && typeof result.slots === "number" ? result.slots : 0), 0) !== 12) return null;
+    }
     if (!isRecord(transferState.contracts) || Object.entries(transferState.contracts).some(([id, raw]) =>
       !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) || raw.salary < 1 ||
       !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||
