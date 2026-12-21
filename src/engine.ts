@@ -88,7 +88,7 @@ function choose<T>(items: T[], weights: number[]): T {
   return items[items.length - 1];
 }
 
-/** Simula um mapa MR12: 24 rondas regulamentares e blocos de overtime de 6. */
+/** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
 export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
@@ -164,34 +164,43 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombPlanted = method === "Explosão da bomba" || method === "Desativação";
     const homePlanter = homeSide === "T" && bombPlanted ? choose(home.players, [1, 1, 1, 1, 1]) : undefined;
     const awayPlanter = awaySide === "T" && bombPlanted ? choose(away.players, [1, 1, 1, 1, 1]) : undefined;
-    const kills = 3 + Math.floor(Math.random() * 3);
-    const sortedLosers = [...loserPlayers].sort(() => Math.random() - 0.5);
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
-    const killedIds: string[] = [];
-    for (let i = 0; i < kills; i++) {
-      const killer = choose(winnerPlayers, fragWeights);
+    const killedIds = new Set<string>();
+    const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
+      const availableVictims = defendingPlayers.filter(player => !killedIds.has(player.id));
+      if (!availableVictims.length) return;
+      const killer = choose(attackingPlayers, weights);
+      const victim = choose(availableVictims, availableVictims.map(player => Math.max(1, player.gamesense * 0.35 + player.consistency * 0.25 + (player.role === "Entry" ? 4 : 0))));
       stats[killer.id].kills++;
       roundKills[killer.id]++;
-      const victim = sortedLosers[i % sortedLosers.length];
       stats[victim.id].deaths++;
-      killedIds.push(victim.id);
-    }
-    const winningIds = new Set(winnerPlayers.map(player => player.id));
-    const homeAlive = home.players.filter(player => winningIds.has(player.id) || !killedIds.includes(player.id)).map(player => player.id);
-    const awayAlive = away.players.filter(player => winningIds.has(player.id) || !killedIds.includes(player.id)).map(player => player.id);
+      killedIds.add(victim.id);
+      // Nem todas as eliminações têm assistência; utilidade e jogo coletivo aumentam essa probabilidade.
+      if (Math.random() < clamp(0.35 + average(attackingPlayers.map(player => player.utility)) / 250, 0.35, 0.72)) {
+        const possibleAssisters = attackingPlayers.filter(player => player.id !== killer.id);
+        const assister = choose(possibleAssisters, possibleAssisters.map(player => Math.max(1, player.gamesense + player.utility * 0.25)));
+        stats[assister.id].assists++;
+      }
+    };
+    const winnerKills = 3 + Math.floor(Math.random() * 3);
+    const loserKills = Math.floor(Math.random() * 3);
+    for (let i = 0; i < winnerKills; i++) registerElimination(winnerPlayers, loserPlayers, fragWeights);
+    const loserFragWeights = loserPlayers.map(player => player.aim * 0.65 + player.gamesense * 0.2 + player.consistency * 0.15);
+    for (let i = 0; i < loserKills; i++) registerElimination(loserPlayers, winnerPlayers, loserFragWeights);
+    const homeAlive = home.players.filter(player => !killedIds.has(player.id)).map(player => player.id);
+    const awayAlive = away.players.filter(player => !killedIds.has(player.id)).map(player => player.id);
     const homeResolution = resolveRoundInventory(home.players, homeInventory, homeAlive);
     const awayResolution = resolveRoundInventory(away.players, awayInventory, awayAlive);
     homeInventory = homeResolution.inventory;
     awayInventory = awayResolution.inventory;
-    const assister = choose(winnerPlayers.filter(p => p.id !== mvp.id), [1, 1, 1, 1].slice(0, 4));
-    stats[assister.id].assists++;
+    const kills = winnerKills;
     score[winner === "home" ? 0 : 1]++;
     const homeAwards = awardRoundMoney({
       players: home.players, cash: homeCash, winner: winner === "home", side: homeSide,
       lossStreak: homeLossStreak, method, killsAgainst: winner === "home" ? kills : 0,
       planted: bombPlanted && homeSide === "T",
       planterId: homePlanter?.id,
-      defuserId: method === "Desativação" && homeSide === "CT" ? mvp.id : undefined,
+      defuserId: method === "Desativação" && homeSide === "CT" && winner === "home" ? mvp.id : undefined,
       individualBonuses: Object.fromEntries(home.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(homeBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? homeInventory[p.id]?.weapon ?? "")])),
     });
     const awayAwards = awardRoundMoney({
@@ -199,7 +208,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       lossStreak: awayLossStreak, method, killsAgainst: winner === "away" ? kills : 0,
       planted: bombPlanted && awaySide === "T",
       planterId: awayPlanter?.id,
-      defuserId: method === "Desativação" && awaySide === "CT" ? mvp.id : undefined,
+      defuserId: method === "Desativação" && awaySide === "CT" && winner === "away" ? mvp.id : undefined,
       individualBonuses: Object.fromEntries(away.players.map(p => [p.id, roundKills[p.id] * weaponKillReward(awayBuy.players.find(b => b.playerId === p.id)?.purchases.find(item => item.kind === "weapon")?.id ?? awayInventory[p.id]?.weapon ?? "")])),
     });
     homeCash = homeAwards.cash;
@@ -231,14 +240,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     yield* playRound(homeSide);
   }
 
-  while (score[0] === score[1] && overtimeCount < 100) {
+  // MR3: cada equipa joga três rondas de cada lado; vence quem alcançar quatro rondas.
+  // Se terminar 3-3, inicia-se outro bloco de overtime sem aceitar empates artificiais.
+  while (score[0] === score[1]) {
     overtimeCount++;
-    const otStart = score[0];
-    for (let i = 0; i < 6; i++) {
-      const homeSide: Side = i % 6 < 3 ? (overtimeCount % 2 ? "CT" : "T") : (overtimeCount % 2 ? "T" : "CT");
+    const otStart: [number, number] = [...score];
+    for (let i = 0; i < 6 && score[0] - otStart[0] < 4 && score[1] - otStart[1] < 4; i++) {
+      const homeSide: Side = i < 3
+        ? (overtimeCount % 2 ? "CT" : "T")
+        : (overtimeCount % 2 ? "T" : "CT");
       yield* playRound(homeSide);
     }
-    if (score[0] === score[1] && score[0] === otStart) break;
   }
 
   for (const p of allPlayers) {

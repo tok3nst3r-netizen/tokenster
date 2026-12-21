@@ -15,10 +15,10 @@ describe("simulateMatch", () => {
     const result = simulateMatch(home, away, "Mirage");
 
     expect(result.rounds.length).toBeGreaterThanOrEqual(13);
-    expect(result.rounds.length).toBeLessThanOrEqual(84);
+    expect(result.rounds.length).toBeLessThanOrEqual(300);
     expect(result.score[0] + result.score[1]).toBe(result.rounds.length);
     expect(result.map).toBe("Mirage");
-    expect(["home", "away", "draw"]).toContain(result.winner);
+    expect(["home", "away"]).toContain(result.winner);
     expect(Object.keys(result.playerStats)).toHaveLength(10);
     expect(Object.keys(result.finalEconomy.home)).toHaveLength(5);
     expect(Object.keys(result.finalEconomy.away)).toHaveLength(5);
@@ -117,6 +117,29 @@ describe("simulateMatch", () => {
     });
     expect(result.rounds[0].tacticalPlan).not.toContain("Adversário a adaptar-se");
     expect(result.rounds[1].tacticalPlan).toContain("Adversário a adaptar-se");
+  });
+
+  it("models eliminations on both teams and derives survivors from actual deaths", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage");
+    const totalKills = Object.values(result.playerStats).reduce((sum, player) => sum + player.kills, 0);
+    const totalDeaths = Object.values(result.playerStats).reduce((sum, player) => sum + player.deaths, 0);
+    expect(totalKills).toBe(totalDeaths);
+    expect(result.rounds.every(round => {
+      const winnerSurvivors = round.winner === "home" ? round.homeSurvivors : round.awaySurvivors;
+      const loserSurvivors = round.winner === "home" ? round.awaySurvivors : round.homeSurvivors;
+      return winnerSurvivors >= 3 && winnerSurvivors <= 5 && loserSurvivors >= 0 && loserSurvivors <= 2;
+    })).toBe(true);
+  });
+
+  it("never leaves a professional map tied after overtime", () => {
+    for (let index = 0; index < 20; index++) {
+      const result = simulateMatch(starterTeam(`Home ${index}`), starterTeam(`Away ${index}`), "Inferno");
+      expect(result.winner).not.toBe("draw");
+      expect(result.score[0]).not.toBe(result.score[1]);
+      if (result.overtimeCount > 0) {
+        expect(result.score[0] + result.score[1]).toBeGreaterThanOrEqual(25);
+      }
+    }
   });
 
   it("keeps individual statistics non-negative", () => {
