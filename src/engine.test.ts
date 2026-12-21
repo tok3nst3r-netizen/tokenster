@@ -5,7 +5,7 @@ import { roundApproachEdge } from "./tactics";
 describe("simulateMatch", () => {
   it("detects an opponent behind the defender from individual facing angles", () => {
     const attacker = { x: 10, y: 0, facing: 0, lane: "A" as const };
-    const defender = { x: -10, y: 0, facing: 0, lane: "A" as const };
+    const defender = { x: -10, y: 0, facing: 180, lane: "A" as const };
     const result = calculatePositioningAdvantage(attacker, defender);
     expect(result.isBehind).toBe(true);
     expect(result.surprise).toBeGreaterThan(0);
@@ -324,7 +324,8 @@ describe("simulateMatch", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage");
     const totalKills = Object.values(result.playerStats).reduce((sum, player) => sum + player.kills, 0);
     const totalDeaths = Object.values(result.playerStats).reduce((sum, player) => sum + player.deaths, 0);
-    expect(totalKills).toBe(totalDeaths);
+    const bombEliminations = result.rounds.reduce((sum, round) => sum + (round.bomb?.eliminatedPlayers?.length ?? 0), 0);
+    expect(totalKills + bombEliminations).toBe(totalDeaths);
     expect(result.rounds.every(round => {
       const winnerSurvivors = round.winner === "home" ? round.homeSurvivors : round.awaySurvivors;
       const loserSurvivors = round.winner === "home" ? round.awaySurvivors : round.homeSurvivors;
