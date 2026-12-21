@@ -25,14 +25,12 @@ function primaryActionEdge(action: PrimaryRoundAction | undefined, side: Side): 
     fake: side === "T" ? 0.007 : 0,
     hold: side === "CT" ? 0.006 : 0,
     "info-push": side === "CT" ? 0.005 : 0,
-    retake: side === "CT" ? 0.008 : 0,
-    save: 0.002,
   };
   return edge[action];
 }
 export type MidRoundContext = { event: "contact" | "utility" | "information"; location: "A" | "B" | "mid"; timeRemainingSeconds: number; bombStatus: "not-planted"; friendlyAliveEstimate: number; enemiesSpotted: number; utilityChargesRemaining: number };
 export type PostPlantContext = { bombStatus: "planted"; site: "A" | "B"; bombTimerSeconds: 40; ctAliveEstimate: number; tAliveEstimate: number; defuseKitAvailable: boolean };
-export type MatchStep = { type: "choose"; phase: "start" | "mid" | "afterplant"; round: number; side: Side; score: [number, number]; context?: MidRoundContext | PostPlantContext } | { type: "round"; log: RoundLog };
+export type MatchStep = { type: "choose"; phase: "start"; round: number; side: Side; score: [number, number] } | { type: "choose"; phase: "mid"; round: number; side: Side; score: [number, number]; context: MidRoundContext } | { type: "choose"; phase: "afterplant"; round: number; side: "CT"; score: [number, number]; context: PostPlantContext } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -207,7 +205,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       + contextBonus;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
-    const postPlantEdge = homeSide === "CT" && bombPlanted ? (afterPlantPlan.postPlantAction === "retake" ? 0.055 : -0.04) : 0;
+    const postPlantEdge = homeSide === "CT" && bombPlanted ? ((afterPlantPlan.postPlantAction ?? "retake") === "retake" ? 0.055 : -0.04) : 0;
     const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage + postPlantEdge, 0.18, 0.82);
     const winner = homeSide === "CT" && bombPlanted && afterPlantPlan.postPlantAction === "save" ? "away" : Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
