@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { MAPS, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
+  it("selects round MVP from current-round impact, not cumulative career assists", () => {
+    const players = starterTeam("MVP").players;
+    const [igl, entry, awper] = players;
+    const selected = selectRoundMvp(players, { [igl.id]: 0, [entry.id]: 1, [awper.id]: 0 }, { [igl.id]: 0, [entry.id]: 0, [awper.id]: 1 }, [igl.id, entry.id, awper.id]);
+    expect(selected.id).toBe(entry.id);
+  });
+
+
   it("assigns nationality metadata to generated starting-roster players", () => {
     const roster = starterTeam("Regional Test").players;
     expect(roster).toHaveLength(5);

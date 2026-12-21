@@ -111,6 +111,17 @@ function choose<T>(items: T[], weights: number[]): T {
   return items[items.length - 1];
 }
 
+/** Seleciona o MVP apenas com o impacto desta ronda, sem contaminar com estatísticas anteriores. */
+export function selectRoundMvp(players: Player[], roundKills: Record<string, number>, roundAssists: Record<string, number>, aliveIds: string[]): Player {
+  if (!players.length) throw new Error("Não é possível escolher MVP sem jogadores.");
+  const alive = new Set(aliveIds);
+  return players.reduce((best, player) => {
+    const contribution = (roundKills[player.id] ?? 0) * 3 + (roundAssists[player.id] ?? 0) * 1.5 + (alive.has(player.id) ? 1 : 0);
+    const bestContribution = (roundKills[best.id] ?? 0) * 3 + (roundAssists[best.id] ?? 0) * 1.5 + (alive.has(best.id) ? 1 : 0);
+    return contribution > bestContribution ? player : best;
+  }, players[0]);
+}
+
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
 export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
@@ -241,6 +252,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const homePlanter = homeSide === "T" && bombPlanted ? choose(home.players, [1, 1, 1, 1, 1]) : undefined;
     const awayPlanter = awaySide === "T" && bombPlanted ? choose(away.players, [1, 1, 1, 1, 1]) : undefined;
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
+    const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       // Jogadores eliminados deixam de poder conseguir kills ou assists nesta ronda.
@@ -261,6 +273,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       if (possibleAssisters.length && Math.random() < clamp(0.35 + teamUtility / 250, 0.35, 0.72)) {
         const assister = choose(possibleAssisters, possibleAssisters.map(player => Math.max(1, player.gamesense + player.utility * 0.25)));
         stats[assister.id].assists++;
+        roundAssists[assister.id]++;
       }
     };
     const winnerKills = 3 + Math.floor(Math.random() * 3);
@@ -270,15 +283,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (let i = 0; i < loserKills; i++) registerElimination(loserPlayers, winnerPlayers, loserFragWeights);
     // O MVP da ronda é escolhido pelo impacto realmente registado, não por uma
     // seleção aleatória anterior aos duelos.
-    const mvp = winningTeam.players.reduce((best, player) => {
-      const contribution = roundKills[player.id] * 3
-        + stats[player.id].assists * 1.5
-        + (killedIds.has(player.id) ? 0 : 1);
-      const bestContribution = roundKills[best.id] * 3
-        + stats[best.id].assists * 1.5
-        + (killedIds.has(best.id) ? 0 : 1);
-      return contribution > bestContribution ? player : best;
-    }, winningTeam.players[0]);
+    const mvp = selectRoundMvp(winningTeam.players, roundKills, roundAssists, winningTeam.players.filter(player => !killedIds.has(player.id)).map(player => player.id));
     const ctInventory = homeSide === "CT" ? homeInventory : awayInventory;
     const hasDefuseKit = Object.values(ctInventory).some(inventory => inventory.utility.includes("kit"));
     const bombReport: RoundLog["bomb"] = bombPlanted ? {
