@@ -1,8 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, createDuelPositions, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
+
+  it("uses Source 2 world-unit site anchors instead of normalized placeholder coordinates", () => {
+    const [attacker, defender] = starterTeam("Geometry").players;
+    const geometry = {
+      id: "mirage-export",
+      coordinateSystem: "source2-world-units" as const,
+      walls: [],
+      floorHeight: () => 0,
+      tacticalAnchors: {
+        siteA: { x: 5000, y: 1200, z: 0 },
+        siteB: { x: 8000, y: 4200, z: 0 },
+        mid: { x: 6500, y: 2600, z: 0 },
+        attackSpawn: { x: 1000, y: 2500, z: 0 },
+        defendSpawn: { x: 9000, y: 2500, z: 0 },
+      },
+    };
+    const positions = createDuelPositions("Mirage", "T", "A", attacker, defender, 1, 1, geometry);
+    expect(positions.attacker.x).toBeLessThan(5000);
+    expect(positions.defender.x).toBeGreaterThan(5000);
+    expect(positions.attacker.x).toBeGreaterThan(4000);
+    expect(positions.defender.x).toBeLessThan(6000);
+  });
+
   it("detects an opponent behind the defender from individual facing angles", () => {
     const attacker = { x: 10, y: 0, facing: 0, lane: "A" as const };
     const defender = { x: -10, y: 0, facing: 180, lane: "A" as const };

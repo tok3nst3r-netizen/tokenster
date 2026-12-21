@@ -108,7 +108,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, movementGeometry?: MapCollisionGeometry): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, movementGeometry?: MapCollisionGeometry): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
   const anchors = movementGeometry?.coordinateSystem === "source2-world-units" ? movementGeometry.tacticalAnchors : undefined;
   const legacy = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
   const anchor = anchors ? anchors[lane === "A" ? "siteA" : lane === "B" ? "siteB" : "mid"] : undefined;
