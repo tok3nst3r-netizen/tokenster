@@ -89,6 +89,9 @@ describe("simulateMatch", () => {
     if (!firstRound.done && firstRound.value.type === "choose" && firstRound.value.phase === "afterplant") {
       firstRound = flow.next({ postPlantAction: "retake" });
     }
+    if (!firstRound.done && firstRound.value.type === "choose" && firstRound.value.phase === "round-end") {
+      firstRound = flow.next({ endRoundAction: "save-equipment" });
+    }
     expect(firstRound.done).toBe(false);
     expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
     const roundLog = "type" in firstRound.value && firstRound.value.type === "round" ? firstRound.value.log : undefined;
@@ -110,6 +113,9 @@ describe("simulateMatch", () => {
           expect(step.value.side).toBe("CT");
           expect(step.value.context).toMatchObject({ bombStatus: "planted", bombTimerSeconds: 40 });
           step = flow.next({ postPlantAction: "save" });
+          expect(step.done).toBe(false);
+          expect(step.value).toMatchObject({ type: "choose", phase: "round-end" });
+          step = flow.next({ endRoundAction: "save-equipment" });
           expect(step.done).toBe(false);
           expect(step.value).toMatchObject({ type: "round", log: { tacticalPlan: expect.stringContaining("Pós-plant CT: Save") } });
           break;
@@ -134,6 +140,9 @@ describe("simulateMatch", () => {
           expect(step.value.context.bombPossession).toBe(step.value.context.bombLocation === "T-carrier");
           const choice = step.value.context.bombPossession ? "fake-rotation" : "fight-for-bomb";
           step = flow.next({ failedEntryAction: choice });
+          expect(step.done).toBe(false);
+          expect(step.value).toMatchObject({ type: "choose", phase: "round-end" });
+          step = flow.next({ endRoundAction: "save-equipment" });
           expect(step.done).toBe(false);
           expect(step.value).toMatchObject({ type: "round", log: { tacticalPlan: expect.stringContaining("Sem plant:") } });
           break;
