@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
+import { REGIONS } from "./transfers";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, resolveInternationalFixture, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
