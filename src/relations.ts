@@ -31,7 +31,8 @@ function cleanTranscriptEntry(value: string): string {
 }
 
 export function appendPlayerMessageTranscript(previous: string, message: string, reply: string): string {
-  const history = previous.slice(-MAX_TRANSCRIPT_LENGTH);
+  const oversizedExchange = message.length > MAX_ENTRY_LENGTH || reply.length > MAX_ENTRY_LENGTH;
+  const history = oversizedExchange ? "" : previous.slice(-MAX_TRANSCRIPT_LENGTH);
   const lines = [...(history ? history.split("\n") : []), `TU: ${cleanTranscriptEntry(message)}`, cleanTranscriptEntry(reply)];
   while (lines.length > 2 && lines.join("\n").length > MAX_TRANSCRIPT_LENGTH) lines.shift();
   return lines.join("\n").slice(-MAX_TRANSCRIPT_LENGTH);
