@@ -305,23 +305,38 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id);
       return carrier ? { x: carrier.x, y: carrier.y, status: "carried" as const, carrierId: carrier.id } : undefined;
     };
+    const openingRoute = mapProfile.routes[plannedLocation];
+    const pointAlongRoute = (route: [number, number][], progress: number): [number, number] => {
+      const scaled = clamp(progress, 0, 1) * (route.length - 1);
+      const segment = Math.min(route.length - 2, Math.floor(scaled));
+      const local = scaled - segment;
+      return [
+        route[segment][0] + (route[segment + 1][0] - route[segment][0]) * local,
+        route[segment][1] + (route[segment + 1][1] - route[segment][1]) * local,
+      ];
+    };
     for (let tick = 1; tick <= 5; tick++) {
       for (const player of visualPlayers) {
-        const isAttacking = player.side === "T";
         const index = allPlayers.findIndex(member => member.id === player.id);
-        if (isAttacking) {
-          const spread = (index % 5 - 2) * 3.2;
-          const destinationX = targetPoint[0] + (player.side === "T" ? -8 : 8);
-          const destinationY = clamp(targetPoint[1] + spread, 4, 96);
-          player.x += (destinationX - player.x) * (0.18 + tick * 0.075);
-          player.y += (destinationY - player.y) * (0.18 + tick * 0.075);
+        if (player.side === "T") {
+          // A rota segue pontos de referência próprios do mapa, não uma linha recta genérica.
+          const stagger = ((index % 5) - 2) * 0.025;
+          const [routeX, routeY] = pointAlongRoute(openingRoute, clamp(tick / 5 + stagger, 0.05, 1));
+          const laneOffset = (index % 5 - 2) * 0.75;
+          player.x = clamp(routeX, 1, 99);
+          player.y = clamp(routeY + laneOffset, 1, 99);
         } else {
-          const hold = mapProfile.sites[index % 2 === 0 ? "A" : "B"];
-          player.x += (hold[0] - player.x) * 0.055;
-          player.y += (clamp(hold[1] + (index % 5 - 2) * 3, 4, 96) - player.y) * 0.055;
+          const defenders = visualPlayers.filter(member => member.side === "CT");
+          const defenderIndex = defenders.findIndex(member => member.id === player.id);
+          const holdLane: "A" | "B" | "mid" = defenderIndex === 4 ? "mid" : defenderIndex % 2 === 0 ? "A" : "B";
+          const hold = holdLane === "mid" ? mapProfile.mid : mapProfile.sites[holdLane];
+          const spread = (defenderIndex % 2 === 0 ? -1 : 1) * (1.2 + Math.floor(defenderIndex / 2));
+          const progress = 0.08 + tick * 0.075;
+          player.x += (hold[0] - player.x) * progress;
+          player.y += (clamp(hold[1] + spread, 1, 99) - player.y) * progress;
         }
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e ocupação inicial" : "Movimentação e controlo de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e início das rotas táticas" : "Avanço por corredores e ocupação de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
     }
     const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
