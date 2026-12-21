@@ -108,6 +108,13 @@ export function parseCareer(raw: string | null): CareerSave | null {
           (record.points as number) !== (record.wins as number) * 3 + (record.draws as number);
       })) return null;
     }
+    const validClubRecords = (records: unknown) => !isRecord(records) || Object.entries(records).some(([key, raw]) => {
+      if (!key || key.length > 120 || !isRecord(raw) || typeof raw.teamName !== "string" || !raw.teamName.trim() || raw.teamName.length > 120 || !["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"].includes(String(raw.region))) return true;
+      return !["matches", "wins", "draws", "losses", "points"].every(field => Number.isInteger(raw[field]) && (raw[field] as number) >= 0) ||
+        (raw.matches as number) > 100000 || (raw.wins as number) + (raw.draws as number) + (raw.losses as number) !== raw.matches || (raw.points as number) !== (raw.wins as number) * 3 + (raw.draws as number);
+    });
+    if ((transferState.internationalClubRecords !== undefined && validClubRecords(transferState.internationalClubRecords)) ||
+      (transferState.internationalSeasonClubRecords !== undefined && validClubRecords(transferState.internationalSeasonClubRecords))) return null;
     if (transferState.regionalSeasonResults !== undefined) {
       const results = transferState.regionalSeasonResults;
       const validRegions = ["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"];

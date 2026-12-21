@@ -97,9 +97,12 @@ describe("transfer market", () => {
 
   it("records international club wins, losses, draws and regional influence", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
-    const win = recordRegionalClubMatch(state, ["PT", "ES", "PT"], ["BR", "BR", "BR"], "home", "international");
+    const win = recordRegionalClubMatch(state, ["PT", "ES", "PT"], ["BR", "BR", "BR"], "home", "international", "Atlantic Five", "Samba Stars");
     expect(win.regionalClubRecords?.Iberia).toEqual({ matches: 1, wins: 1, draws: 0, losses: 0, points: 3 });
     expect(win.regionalClubRecords?.["South America"]).toEqual({ matches: 1, wins: 0, draws: 0, losses: 1, points: 0 });
+    expect(win.internationalClubRecords?.["atlantic-five"]).toMatchObject({ teamName: "Atlantic Five", region: "Iberia", matches: 1, wins: 1, points: 3 });
+    expect(win.internationalClubRecords?.["samba-stars"]).toMatchObject({ teamName: "Samba Stars", region: "South America", matches: 1, losses: 1, points: 0 });
+    expect(win.internationalSeasonClubRecords?.["atlantic-five"]?.wins).toBe(1);
     expect(win.regionalInfluence.Iberia).toBe(3);
     expect(win.regionalInfluence["South America"]).toBe(0);
     const draw = recordRegionalClubMatch(state, ["PT"], ["BR"], "draw", "international");
@@ -117,8 +120,18 @@ describe("transfer market", () => {
     const domestic = recordRegionalClubMatch(state, ["PT"], ["BR"], "home", "regional");
     expect(domestic.regionalInfluence.Iberia).toBe(1);
     expect(domestic.regionalClubRecords).toBeUndefined();
-    const sameRegion = recordRegionalClubMatch(state, ["PT"], ["ES"], "home", "international");
-    expect(sameRegion).toBe(state);
+    const sameRegion = recordRegionalClubMatch(state, ["PT"], ["ES"], "home", "international", "Atlantic Five", "Lisbon Wolves");
+    expect(sameRegion.internationalClubRecords?.["atlantic-five"]?.wins).toBe(1);
+    expect(sameRegion.internationalClubRecords?.["lisbon-wolves"]?.losses).toBe(1);
+    expect(sameRegion.regionalClubRecords).toBeUndefined();
+  });
+
+  it("resets only the current-season club standings after the season closes", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const played = recordRegionalClubMatch(state, ["PT"], ["BR"], "home", "international", "Atlantic Five", "Samba Stars");
+    const next = advanceCareerMonth(played, { season: 1, month: 12 });
+    expect(next.state.internationalClubRecords?.["atlantic-five"]?.wins).toBe(1);
+    expect(next.state.internationalSeasonClubRecords).toEqual({});
   });
 
   it("rewards tournament winners with persistent regional influence", () => {
