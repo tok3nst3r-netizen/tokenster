@@ -154,6 +154,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
             typeof fixture.homeTeam !== "string" || !fixture.homeTeam || typeof fixture.awayTeam !== "string" || !fixture.awayTeam ||
             fixture.homeTeam === fixture.awayTeam || fixture.status !== "completed" || (fixture.winner !== fixture.homeTeam && fixture.winner !== fixture.awayTeam)))) ||
         (tournament.champion !== undefined && (typeof tournament.champion !== "string" || !tournament.champion.trim() || tournament.openingFixtures.length !== 0)) ||
+        (tournament.prizeAwards !== undefined && (!Array.isArray(tournament.prizeAwards) || tournament.prizeAwards.length !== 2 || tournament.prizeAwards.some(award => !isRecord(award) || typeof award.teamName !== "string" || !award.teamName.trim() || !Number.isInteger(award.amount) || (award.amount as number) < 0 || (award.amount as number) > 1000000000))) ||
         tournament.byes.some(team => typeof team !== "string" || !team.trim())) return null;
     }
     if (!isRecord(transferState.contracts) || Object.entries(transferState.contracts).some(([id, raw]) =>
