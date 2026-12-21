@@ -446,6 +446,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         if (damage > 0) {
           bombReport.damageByPlayer[player.id] = damage;
           stats[player.id].bombDamage = (stats[player.id].bombDamage ?? 0) + damage;
+          simulationTick++;
+          mobilityStates.set(player.id, applyMobilityImpact(mobilityStates.get(player.id)!, "grenade", damage, simulationTick));
         }
         if (damage >= 100) {
           killedIds.add(player.id);

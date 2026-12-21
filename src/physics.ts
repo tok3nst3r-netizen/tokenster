@@ -110,10 +110,15 @@ export function stepMovement(
   if (environment.isBlocked?.(from, next)) { next.x = x; next.y = y; vx = 0; vy = 0; }
 
   const floor = environment.groundHeight?.(next.x, next.y);
+  let nextState: MovementState = { ...next, vx, vy, vz, grounded };
   if (floor !== undefined && next.z <= floor && vz <= 0) {
-    next.z = floor; vz = 0; grounded = true;
+    const fallDamage = calculateFallDamage(-vz);
+    nextState = { ...next, z: floor, vx, vy, vz: 0, grounded: true };
+    if (fallDamage > 0) {
+      nextState = applyMobilityImpact(nextState, "fall", fallDamage, input.currentTick ?? 0);
+    }
   }
-  return { ...next, vx, vy, vz, grounded };
+  return nextState;
 }
 
 
@@ -140,6 +145,12 @@ export function applyMobilityImpact(
       : multiplier,
     mobilityUntilTick: Math.max(state.mobilityUntilTick ?? -1, currentTick + durationTicks),
   };
+}
+
+/** Dano de queda simplificado a partir da velocidade vertical no impacto (unidades/s). */
+export function calculateFallDamage(impactSpeed: number): number {
+  const excessSpeed = Math.max(0, impactSpeed - 580);
+  return Math.round(clamp((excessSpeed * excessSpeed) / 1800, 0, 100));
 }
 
 /** Reduz o controlo aéreo da simulação a um valor explícito, sem inventar colisões. */
