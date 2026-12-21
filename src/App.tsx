@@ -115,7 +115,7 @@ export default function App() {
     try {
       const context = selectedProspect ? "prospect" : selectedFreeAgent ? "free-agent" : selectedAcademyPlayer ? "academy" : "contracted";
       const reply = generatePlayerContactReply(selectedPlayer.name, message, context);
-      setConversationReply(old => `${old ? old + "\\n" : ""}TU: ${message}\\n${reply}`);
+      setConversationReply(old => `${old ? old + "\n" : ""}TU: ${message}\n${reply}`);
       setConversationInput("");
     } catch (error) {
       setConversationReply(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.");
