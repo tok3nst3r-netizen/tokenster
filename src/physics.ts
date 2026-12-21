@@ -33,7 +33,7 @@ export type MovementParams = {
   baseSpeed: number;
 };
 export type MovementEnvironment = {
-  groundHeight?: (x: number, y: number) => number | undefined;
+  groundHeight?: (x: number, y: number, fromZ: number, toZ: number) => number | undefined;
   isBlocked?: (from: Pick<MovementState, "x" | "y" | "z">, to: Pick<MovementState, "x" | "y" | "z">) => boolean;
 };
 export const CS2_COMPETITIVE_MOVEMENT: Readonly<MovementParams> = Object.freeze({
@@ -128,7 +128,7 @@ export function stepMovement(
     }
   }
 
-  const floor = environment.groundHeight?.(next.x, next.y);
+  const floor = environment.groundHeight?.(next.x, next.y, z, next.z);
   let nextState: MovementState = { ...next, vx, vy, vz, grounded };
   if (floor !== undefined && next.z <= floor && vz <= 0) {
     const fallDamage = calculateFallDamage(-vz);
