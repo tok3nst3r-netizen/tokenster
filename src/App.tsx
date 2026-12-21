@@ -204,7 +204,6 @@ export default function App() {
             <select value={roundPrompt.phase === "start" ? currentRoundPlan.approach ?? "default" : currentRoundPlan.midRoundApproach ?? "default"} onChange={e => setCurrentRoundPlan(old => roundPrompt.phase === "start" ? ({...old, approach:e.target.value as import("./tactics").RoundApproach}) : ({...old, midRoundApproach:e.target.value as import("./tactics").RoundApproach}))}>
               {getRoundApproachOptions(map, roundPrompt.side).map(option => <option key={option} value={option}>{ROUND_APPROACH_LABELS[option] ?? option}</option>)}
               {roundPrompt.side === "CT" && roundPrompt.phase === "mid" && <><option value="retake" disabled>Retake coordenado — só após plant</option><option value="fast-retake" disabled>Retake rápido — só após plant</option></>}
-              </>}
             </select>
           </label>
           <button className="play-btn" onClick={playNextRound}><Swords size={17}/> {roundPrompt.phase === "start" ? "INICIAR RONDA" : "APLICAR DECISÃO E RESOLVER"} {roundPrompt.round} →</button>
