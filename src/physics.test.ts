@@ -105,7 +105,7 @@ describe("map geometry and visibility", () => {
   });
 
   it("prevents a player crossing a wall supplied by map geometry", () => {
-    const env = createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 0 });
+    const env = createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 72 });
     const state = { ...still, x: 4, vx: 1000, grounded: false };
     const moved = stepMovement(state, { forward: 1 }, 215, undefined, env);
     expect(moved.x).toBe(4);
@@ -132,7 +132,7 @@ describe("map props, cover and projectile interaction", () => {
 
   it("slides along a crate instead of stopping all horizontal movement", () => {
     const geometry = { id: "slide-test", walls: [], objects: [crate], floorHeight: () => 0 };
-    const env = createMapMovementEnvironment(geometry);
+    const env = createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 72 });
     const moved = stepMovement(
       { ...still, x: 3.9, y: 0, vx: 80, vy: 100, grounded: true },
       { forward: 1, side: 1, yawDegrees: 0 },
