@@ -130,8 +130,9 @@ export function stepMovement(
 
   const floor = environment.groundHeight?.(next.x, next.y, z, next.z);
   let nextState: MovementState = { ...next, vx, vy, vz, grounded };
-  if (floor !== undefined && next.z <= floor && vz <= 0) {
-    const fallDamage = calculateFallDamage(-vz);
+  const canStepOntoSurface = grounded && floor !== undefined && Math.abs(floor - z) <= 18;
+  if (floor !== undefined && (canStepOntoSurface || (next.z <= floor && vz <= 0))) {
+    const fallDamage = canStepOntoSurface ? 0 : calculateFallDamage(-vz);
     nextState = { ...next, z: floor, vx, vy, vz: 0, grounded: true };
     if (fallDamage > 0) {
       nextState = applyMobilityImpact(nextState, "fall", fallDamage, input.currentTick ?? 0);
