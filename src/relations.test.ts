@@ -43,7 +43,7 @@ describe("player conversation history", () => {
     expect(transcript.length).toBeLessThanOrEqual(12_000);
     expect(transcript.startsWith("TU: ")).toBe(true);
     expect(transcript).toContain("Nyx: ");
-    expect(transcript).not.toContain("\n");
+    expect(transcript.split("\n")).toHaveLength(2);
   });
 
   it("normalizes line breaks so one message cannot forge transcript entries", () => {
