@@ -66,7 +66,7 @@ export type MatchResult = {
   overtimeCount: number;
   map: string;
   durationMinutes: number;
-  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number; bombDamage?: number }>;
+  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number; bombDamage?: number; shotsFired: number; shotsHit: number; damageDealt: number; headshots: number }>;
   finalEconomy: { home: Record<string, number>; away: Record<string, number> };
   finalInventory: { home: Record<string, PlayerInventory>; away: Record<string, PlayerInventory> };
 };
@@ -79,6 +79,34 @@ export function calculateBombDamage(distanceMeters: number, hasArmor: boolean): 
   const distance = clamp(distanceMeters, 0, 2500);
   const rawDamage = Math.round(500 * Math.exp(-distance / 500));
   return Math.round(rawDamage * (hasArmor ? 0.5 : 1));
+}
+
+export type HitZone = "head" | "chest" | "stomach" | "legs";
+type WeaponDamageProfile = { head: number; chest: number; stomach: number; legs: number; accuracy: number };
+const WEAPON_DAMAGE: Record<string, WeaponDamageProfile> = {
+  ak47: { head: 111, chest: 27, stomach: 34, legs: 27, accuracy: 0.69 },
+  m4: { head: 92, chest: 23, stomach: 29, legs: 23, accuracy: 0.72 },
+  awp: { head: 448, chest: 115, stomach: 143, legs: 85, accuracy: 0.61 },
+  galil: { head: 92, chest: 23, stomach: 29, legs: 23, accuracy: 0.65 },
+  famas: { head: 84, chest: 21, stomach: 26, legs: 21, accuracy: 0.67 },
+  smg: { head: 104, chest: 26, stomach: 32, legs: 19, accuracy: 0.76 },
+  deagle: { head: 185, chest: 53, stomach: 66, legs: 45, accuracy: 0.58 },
+  glock: { head: 76, chest: 19, stomach: 24, legs: 19, accuracy: 0.66 },
+  usp: { head: 140, chest: 35, stomach: 43, legs: 26, accuracy: 0.68 },
+};
+
+/** Dano por impacto: valores aproximados inspirados nos perfis de dano do CS2. */
+export function calculateShotDamage(weaponId: string, zone: HitZone, armorId: string | null = null): number {
+  const profile = WEAPON_DAMAGE[weaponId] ?? WEAPON_DAMAGE.glock;
+  const raw = profile[zone];
+  const protectedZone = zone !== "head" || armorId === "helmet";
+  return Math.max(1, Math.round(raw * (armorId && protectedZone ? 0.5 : 1)));
+}
+
+/** Probabilidade por disparo, influenciada pela pontaria, consistência e arma. */
+export function calculateShotAccuracy(aim: number, consistency: number, weaponId: string): number {
+  const base = WEAPON_DAMAGE[weaponId]?.accuracy ?? WEAPON_DAMAGE.glock.accuracy;
+  return clamp(base + (aim - 70) * 0.0022 + (consistency - 70) * 0.0012, 0.18, 0.92);
 }
 
 export function calculateKillBonuses(players: Player[], roundKills: Record<string, number>, roundWeapons: Record<string, string | null>): Record<string, number> {
@@ -143,7 +171,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   const rounds: RoundLog[] = [];
   const allPlayers = [...home.players, ...away.players];
   const stats: MatchResult["playerStats"] = Object.fromEntries(
-    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1, bombDamage: 0 }]),
+    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1, bombDamage: 0, shotsFired: 0, shotsHit: 0, damageDealt: 0, headshots: 0 }]),
   );
   const strengths = [teamStrength(home), teamStrength(away)];
   const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
@@ -269,7 +297,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
-      // Jogadores eliminados deixam de poder conseguir kills ou assists nesta ronda.
       const availableAttackers = attackingPlayers
         .map((player, index) => ({ player, weight: weights[index] }))
         .filter(entry => !killedIds.has(entry.player.id));
@@ -277,11 +304,29 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       if (!availableAttackers.length || !availableVictims.length) return;
       const killer = choose(availableAttackers.map(entry => entry.player), availableAttackers.map(entry => entry.weight));
       const victim = choose(availableVictims, availableVictims.map(player => Math.max(1, player.gamesense * 0.35 + player.consistency * 0.25 + (player.role === "Entry" ? 4 : 0))));
+      const attackerInventory = home.players.some(member => member.id === killer.id) ? homeInventory[killer.id] : awayInventory[killer.id];
+      const victimInventory = home.players.some(member => member.id === victim.id) ? homeInventory[victim.id] : awayInventory[victim.id];
+      const weaponId = attackerInventory?.weapon ?? (winnerSide === "T" ? "glock" : "usp");
+      const armorId = victimInventory?.armor ?? null;
+      let health = 100;
+      let lethal = false;
+      // Uma troca pode incluir vários disparos falhados e impactos não letais.
+      for (let shot = 0; shot < 12 && !lethal; shot++) {
+        stats[killer.id].shotsFired++;
+        if (Math.random() > calculateShotAccuracy(killer.aim, killer.consistency, weaponId)) continue;
+        stats[killer.id].shotsHit++;
+        const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
+        if (zone === "head") stats[killer.id].headshots++;
+        const damage = calculateShotDamage(weaponId, zone, armorId);
+        health -= damage;
+        stats[killer.id].damageDealt += damage;
+        lethal = health <= 0;
+      }
+      if (!lethal) return;
       stats[killer.id].kills++;
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
-      // Nem todas as eliminações têm assistência; apenas jogadores ainda vivos podem assistir.
       const possibleAssisters = availableAttackers.map(entry => entry.player).filter(player => player.id !== killer.id);
       const teamUtility = average(availableAttackers.map(entry => entry.player.utility));
       if (possibleAssisters.length && Math.random() < clamp(0.35 + teamUtility / 250, 0.35, 0.72)) {
