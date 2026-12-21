@@ -11,7 +11,7 @@ O QA Supervisor é uma função independente de fiscalização. Não implementa 
 5. Auditoria da existência de módulos e testes versionados.
 6. Revisão humana adicional dos fluxos afectados: carreira e gravações, mercado e contratos, Academy e graduação, economia, tácticas, partidas e interface.
 
-O workflow `QA Supervisor` executa automaticamente os controlos técnicos em cada push/PR. Os testes funcionais específicos devem crescer com cada funcionalidade e cada regressão encontrada.
+O workflow `QA Supervisor` executa automaticamente os controlos técnicos em cada push/PR. Exige cobertura por testes de pelo menos 70% das oito áreas funcionais principais (carreira, economia, motor de partidas, inventário, relações, tácticas, transferências e Academy). Actualmente existem ficheiros de teste para as oito áreas (100% de cobertura por presença de suite; isto não equivale a 100% de cobertura de linhas). Cada funcionalidade nova deve acrescentar testes específicos e cada regressão deve ganhar um teste de reprodução.
 
 ## Avaliação dos agentes de desenvolvimento
 Cada entrega deve ser avaliada por evidência, não por quantidade de mensagens ou linhas de código:
