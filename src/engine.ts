@@ -313,6 +313,25 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     }
     const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
+    const midApproach = roundPlan.midRoundApproach ?? roundPlan.approach;
+    const rotationLane: "A" | "B" | "mid" = /(?:-a$|^rotate-a|^hold-a|^late-a|^fake-a|^split-a)/.test(midApproach ?? "") ? "A"
+      : /(?:-b$|^rotate-b|^hold-b|^late-b|^fake-b|^split-b)/.test(midApproach ?? "") ? "B" : "mid";
+    const rotationPoint = rotationLane === "mid" ? mapProfile.mid : mapProfile.sites[rotationLane];
+    for (let tick = 1; tick <= 3; tick++) {
+      for (const player of visualPlayers) {
+        const playerIndex = allPlayers.findIndex(member => member.id === player.id);
+        const isHome = home.players.some(member => member.id === player.id);
+        const isT = player.side === "T";
+        const isFake = (midApproach ?? "").startsWith("fake");
+        const shouldMove = isT || (player.side === "CT" && (midApproach ?? "").startsWith("rotate") && playerIndex % 2 === 0);
+        if (!shouldMove) continue;
+        const target = isT ? rotationPoint : (isFake && isT ? mapProfile.sites[rotationLane === "A" ? "B" : "A"] : rotationPoint);
+        const offset = (playerIndex % 5 - 2) * 2.8;
+        player.x += (target[0] + (isT ? -7 : 7) - player.x) * (0.22 + tick * 0.1);
+        player.y += (clamp(target[1] + offset, 3, 97) - player.y) * (0.22 + tick * 0.1);
+      }
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 84 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+    }
     const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const homePlan = activeStrategy === "manual"
