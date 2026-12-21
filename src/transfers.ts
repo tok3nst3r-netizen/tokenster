@@ -22,7 +22,7 @@ export type RegionalInternationalResult = { region: Region; rating: number; wins
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
   const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || a.localeCompare(b));
   const slots = Object.fromEntries(REGIONS.map(region => [region,1])) as Record<Region,number>;
-  [3,2,1,1,0].forEach((extra,index) => { if (extra) slots[ranked[index]] += extra; });
+  [1,1,0,0,0].forEach((extra,index) => { if (extra) slots[ranked[index]] += extra; });
   return slots;
 }
 export function simulateRegionalInternationalSeason(influence: Record<string,number> | undefined, season: number): { influence: Record<string,number>; results: RegionalInternationalResult[] } {
