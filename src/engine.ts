@@ -291,7 +291,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     };
     // Reproduz os movimentos de abertura em quadros 2D partilhados pelo motor e pelo mapa.
     const mapProfile = MAP_DATA[map] ?? MAP_DATA.Mirage;
-    const targetPoint = plannedLocation === "mid" ? mapProfile.mid : mapProfile.sites[plannedLocation];
     const visualPlayers: TacticalMapPlayer[] = allPlayers.map((player, index) => {
       const isHome = home.players.some(member => member.id === player.id);
       const playerSide = isHome ? homeSide : awaySide;
