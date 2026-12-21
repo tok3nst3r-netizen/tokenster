@@ -16,7 +16,7 @@ export function contractTimeLabel(monthsRemaining: number): string {
   return `${monthsRemaining} ${monthsRemaining === 1 ? "mês restante" : "meses restantes"}`;
 }
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
-export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region; affiliationTeam?: string | null; discoveryMode?: "Ranked" | "FACEIT" };
+export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; academyGraduate?: boolean; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region; affiliationTeam?: string | null; discoveryMode?: "Ranked" | "FACEIT" };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export type RegionalInternationalResult = { region: Region; rating: number; wins: number; draws: number; losses: number; points: number; slots: number; influenceChange: number };
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
