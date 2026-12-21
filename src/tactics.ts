@@ -20,7 +20,9 @@ const DEFENCE_ROUND_OPTIONS: readonly RoundApproach[] = [
   "mid-control", "early-info", "utility-denial", "aggressive-push", "rotate-a",
   "rotate-b", "retake", "fast-retake", "save",
 ];
-export function isRoundApproachAvailable(approach: RoundApproach, side: "T" | "CT"): boolean {
+export type RoundPhase = "pre-plant" | "post-plant";
+export function isRoundApproachAvailable(approach: RoundApproach, side: "T" | "CT", phase: RoundPhase = "pre-plant"): boolean {
+  if ((approach === "retake" || approach === "fast-retake") && (side !== "CT" || phase !== "post-plant")) return false;
   return (side === "T" ? ATTACK_ROUND_OPTIONS : DEFENCE_ROUND_OPTIONS).includes(approach);
 }
 export const DEFAULT_TACTICS: MatchTactics = {
@@ -37,8 +39,8 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
   Nuke: { "mid-control": .01, "slow-default": .014, "fake-a": .012, "fake-b": .012, "rush-a": -.006, "late-a": .014, "late-b": .014, "lurker-mid": .006, "stack-a": .012, "stack-b": .012, "hold-a": .014, "hold-b": .014, "crossfire-a": .014, "crossfire-b": .014, "early-info": .01, "utility-denial": .014 },
   Cache: { "rush-mid": .012, "split-a": .014, "split-b": .014, "fake-a": .008, "fake-b": .008, "late-a": .012, "late-b": .012, "lurker-mid": .014, "stack-a": .012, "stack-b": .012, "hold-a": .012, "hold-b": .012, "crossfire-a": .014, "crossfire-b": .014, "early-info": .012, "utility-denial": .012 },
 };
-export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0): number {
-  if (!approach || approach === "default" || !isRoundApproachAvailable(approach, side)) return 0;
+export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0, phase: RoundPhase = "pre-plant"): number {
+  if (!approach || approach === "default" || !isRoundApproachAvailable(approach, side, phase)) return 0;
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a", "late-b", "lurker-mid"].includes(approach);
   if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);\n  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
   const mapFit = approachMapFit[map]?.[approach] ?? (approach === "rotate-a" || approach === "rotate-b" ? .006 : approach === "retake" || approach === "fast-retake" ? .008 : 0);
