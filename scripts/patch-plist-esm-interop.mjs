@@ -4,6 +4,7 @@ import path from "node:path";
 const root = process.cwd();
 const targets = [
   "node_modules/@electron/osx-sign/dist/util-provisioning-profiles.js",
+  "node_modules/@electron/osx-sign/dist/util-entitlements.js",
   "node_modules/@electron/universal/dist/index.js",
 ];
 const statement = "import plist from 'plist';";
@@ -16,7 +17,7 @@ for (const relativePath of targets) {
   }
   const source = fs.readFileSync(filePath, "utf8");
   if (source.includes(statement)) {
-    fs.writeFileSync(filePath, source.replace(statement, replacement));
+    fs.writeFileSync(filePath, source.replaceAll(statement, replacement));
   } else if (!source.includes(replacement)) {
     throw new Error(`Unexpected plist import in ${relativePath}; refusing an unverified patch.`);
   }
