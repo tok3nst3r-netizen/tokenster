@@ -1,7 +1,6 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { applyMobilityImpact, createMapMovementEnvironment, getActiveMapObjects, stepMovement, traceProjectile, traceVisibility, type MapCollisionGeometry, type MapObject, type MovementState, type SmokeVolume } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -110,14 +109,12 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, movementGeometry?: MapCollisionGeometry): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
-  const anchors = movementGeometry?.coordinateSystem === "source2-world-units" ? movementGeometry.tacticalAnchors : undefined;
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
   const legacy = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
-  const anchor = anchors ? anchors[lane === "A" ? "siteA" : lane === "B" ? "siteB" : "mid"] : undefined;
-  const baseX = anchor?.x ?? (lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0]);
-  const baseY = anchor?.y ?? (lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1]);
-  // Source 2 geometry uses world units; the old 0..100 layout is retained only as a tactical fallback.
-  const spread = anchor ? 160 : 8;
+  const baseX = lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0];
+  const baseY = lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1];
+  // Coordenadas abstratas da planta 2D (0–100), não unidades físicas do CS2.
+  const spread = 8;
   const attackSign = side === "T" ? -1 : 1;
   const attack: TacticalPosition = { x: baseX + attackSign * spread + (Math.random() - 0.5) * spread * 0.35 * attackerMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * attackerMobility, facing: side === "T" ? 0 : 180, lane };
   const defence: TacticalPosition = { x: baseX - attackSign * spread + (Math.random() - 0.5) * spread * 0.25 * defenderMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * defenderMobility, facing: side === "T" ? 180 : 0, lane };
@@ -221,7 +218,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry, mapSmokes: SmokeVolume[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -235,14 +232,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
   let roundNo = 0;
   let simulationTick = 0;
-  const mobilityStates = new Map<string, MovementState>(allPlayers.map(player => [player.id, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true }]));
+  const mobilityStates = new Map<string, { multiplier: number; untilTick: number }>(allPlayers.map(player => [player.id, { multiplier: 1, untilTick: -1 }]));
   let overtimeCount = 0;
   let homeLossStreak = 1;
   let awayLossStreak = 1;
   const approachHistory: Partial<Record<RoundApproach, number>> = {};
-  // Durabilidade persistente: coberturas danificadas continuam danificadas nas rondas seguintes.
-  const mapObjectCatalog = [...new Map([...mapObjects, ...(movementGeometry?.objects ?? [])].map(object => [object.id, object])).values()];
-  const objectHealth = new Map(mapObjectCatalog.map(object => [object.id, object.health ?? (object.destructible ? 100 : Number.POSITIVE_INFINITY)]));
   let homeCash: Record<string, number> = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
   let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
   let homeInventory: Record<string, PlayerInventory> = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
@@ -263,7 +257,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     roundNo++;
     // Cada ronda começa com jogadores restaurados; efeitos de mobilidade não atravessam o reset de ronda.
     for (const player of allPlayers) {
-      mobilityStates.set(player.id, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true });
+      mobilityStates.set(player.id, { multiplier: 1, untilTick: -1 });
     }
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
     const startPlan = (yield { type: "choose", phase: "start", round: roundNo, side: homeSide, score: [...score] }) ?? {};
@@ -377,74 +371,34 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
-      const mobilityFactor = (state: MovementState) => (state.mobilityUntilTick ?? -1) >= simulationTick ? state.mobilityMultiplier ?? 1 : 1;
+      const mobilityFactor = (state: { multiplier: number; untilTick: number }) => state.untilTick >= simulationTick ? state.multiplier : 1;
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), movementGeometry);
-      // Pequena janela de movimento real a 64 Hz antes do primeiro disparo:
-      // o atacante fecha distância e o defensor pode fazer strafe enquanto mantém o ângulo.
-      let attackerMotion: MovementState = { ...attackerState, x: positions.attacker.x, y: positions.attacker.y, z: 0, grounded: true };
-      let defenderMotion: MovementState = { ...defenderState, x: positions.defender.x, y: positions.defender.y, z: 0, grounded: true };
-      const attackerYaw = Math.atan2(defenderMotion.y - attackerMotion.y, defenderMotion.x - attackerMotion.x) * 180 / Math.PI;
-      const defenderYaw = attackerYaw + 180;
-      const defenderStrafe = Math.random() < 0.5 ? -1 : 1;
-      const movementEnvironment = movementGeometry ? createMapMovementEnvironment(movementGeometry, objectHealth) : undefined;
-      for (let tick = 0; tick < 8; tick++) {
-        simulationTick++;
-        attackerMotion = stepMovement(attackerMotion, { forward: 1, currentTick: simulationTick, yawDegrees: attackerYaw }, 215, undefined, movementEnvironment);
-        defenderMotion = stepMovement(defenderMotion, { side: defenderStrafe, currentTick: simulationTick, yawDegrees: defenderYaw }, 215, undefined, movementEnvironment);
-      }
-      mobilityStates.set(killer.id, attackerMotion);
-      mobilityStates.set(victim.id, defenderMotion);
-      positions.attacker.x = attackerMotion.x;
-      positions.attacker.y = attackerMotion.y;
-      positions.defender.x = defenderMotion.x;
-      positions.defender.y = defenderMotion.y;
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState));
+      // O duelo é resolvido por atributos, posicionamento e contexto tático; o mapa 2D representa o resultado.
+      // Não há reconstrução de colisões, balística ou física 3D do motor original.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
       const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
-
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let lethal = false;
-      // Uma troca pode incluir vários disparos falhados e impactos não letais.
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
-        const rawDamage = calculateShotDamage(weaponId, zone, armorId);
-        if (movementGeometry) {
-          const sight = traceVisibility(
-            { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
-            { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
-            movementGeometry, mapSmokes, simulationTick, objectHealth,
-          );
-          if (!sight.visible) continue;
-        }
-        const liveObjects = getActiveMapObjects(mapObjectCatalog, objectHealth);
-        const projectile = traceProjectile(
-          { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
-          { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
-          liveObjects,
-          rawDamage,
-        );
-        for (const impact of projectile.impacts) {
-          const object = mapObjectCatalog.find(candidate => candidate.id === impact.objectId);
-          if (object?.destructible && Number.isFinite(objectHealth.get(object.id))) {
-            objectHealth.set(object.id, Math.max(0, (objectHealth.get(object.id) ?? 0) - impact.objectDamage));
-          }
-        }
-        // Um objeto que bloqueia a bala impede o dano no jogador; a penetração
-        // transmite apenas o dano restante depois de atravessar cada cobertura.
-        if (projectile.blocked) continue;
-        const damage = Math.max(0, Math.round(projectile.remainingDamage));
+        const damage = calculateShotDamage(weaponId, zone, armorId);
         if (damage <= 0) continue;
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
         health -= damage;
-        simulationTick++;
-        mobilityStates.set(victim.id, applyMobilityImpact(mobilityStates.get(victim.id)!, "bullet", damage, simulationTick));
         stats[killer.id].damageDealt += damage;
+        simulationTick++;
+        const severity = clamp(damage / 100, 0, 1);
+        if (severity >= 0.08) mobilityStates.set(victim.id, {
+          multiplier: Math.min(mobilityFactor(mobilityStates.get(victim.id)!), clamp(1 - severity * 0.28, 0.62, 0.96)),
+          untilTick: Math.max(mobilityStates.get(victim.id)!.untilTick, simulationTick + 36),
+        });
         lethal = health <= 0;
       }
       if (!lethal) return;
@@ -614,8 +568,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   };
 }
 
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry, mapSmokes: SmokeVolume[] = []): MatchResult {
-  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects, movementGeometry, mapSmokes);
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}): MatchResult {
+  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics);
   let step = flow.next();
   while (!step.done) {
     step = step.value.type === "choose" ? flow.next(roundPlans[step.value.round] ?? {}) : flow.next();
