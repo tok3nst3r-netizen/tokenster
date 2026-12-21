@@ -295,7 +295,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       bombStatus: "not-planted",
       friendlyAliveEstimate: choose([4, 5], [0.28, 0.72]),
       enemiesSpotted: choose([0, 1, 2, 3], [0.12, 0.42, 0.32, 0.14]),
-      utilityChargesRemaining: home.players.reduce((total, player) => total + homeInventory[player.id].utility.filter(item => item !== "kit").length, 0),
+      utilityChargesRemaining: Math.min(5, home.players.reduce((total, player) => total + homeInventory[player.id].utility.filter(item => item !== "kit").length, 0)),
     };
     // Reproduz os movimentos de abertura em quadros 2D partilhados pelo motor e pelo mapa.
     const mapProfile = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
