@@ -99,7 +99,14 @@ describe("career progression", () => {
   });
 
   it("round-trips a career save and rejects corrupt data", () => {
-    const transferState = createInitialTransferState(starterTeam("Atlantic Five"));
+    const baseTransferState = createInitialTransferState(starterTeam("Atlantic Five"));
+    const transferState = { ...baseTransferState, regionalSeason: 1, regionalSeasonResults: [
+      { region: "Iberia" as const, rating: 64, wins: 7, draws: 1, losses: 2, points: 22, slots: 3, influenceChange: 3 },
+      { region: "South America" as const, rating: 60, wins: 6, draws: 1, losses: 3, points: 19, slots: 3, influenceChange: 2 },
+      { region: "Nordics" as const, rating: 54, wins: 5, draws: 1, losses: 4, points: 16, slots: 2, influenceChange: 2 },
+      { region: "Central Europe" as const, rating: 50, wins: 4, draws: 1, losses: 5, points: 13, slots: 2, influenceChange: 0 },
+      { region: "Eastern Europe" as const, rating: 45, wins: 3, draws: 1, losses: 6, points: 10, slots: 2, influenceChange: 0 },
+    ] };
     const initialAcademy = createInitialAcademy();
     const linkedProspect = initialAcademy.prospects[0];
     const academy = { ...initialAcademy, prospects: initialAcademy.prospects.slice(1), members: [{ ...linkedProspect, id: "signed-prospect", scoutingAffiliationTeam: "Nexus Academy", affiliationTeam: "Atlantic Five Academy" }] };
@@ -109,6 +116,7 @@ describe("career progression", () => {
       manualLoadout: {}, clock: { season: 1, month: 1 },
     };
     expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");
+    expect(parseCareer(serializeCareer(save))?.transferState.regionalSeasonResults?.reduce((sum, item) => sum + item.slots, 0)).toBe(12);
     expect(parseCareer(serializeCareer(save))?.academy.members[0].scoutingAffiliationTeam).toBe("Nexus Academy");
     const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;
     legacy.schema = 1; delete legacy.academy;
