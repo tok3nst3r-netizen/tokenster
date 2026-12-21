@@ -161,10 +161,12 @@ export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offer
   return { ...academy, alumni: alumni.map(member => member.id === alumniId ? updated : member) };
 }
 
-export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
-  const agedProspects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? player.age + 1 : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
+export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[]; unplacedProspects: YouthPlayer[] } {
+  const agedProspects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? player.age + 1 : player.age, scouting: Math.min(100, player.scouting + 10) }));
   // Deduplicate legacy/corrupt saves without evicting valid unsigned prospects.
-  const prospects = [...new Map(agedProspects.map(player => [player.id, player])).values()];
+  const uniqueProspects = [...new Map(agedProspects.map(player => [player.id, player])).values()];
+  const unplacedProspects = uniqueProspects.filter(player => player.age > 16);
+  const prospects = uniqueProspects.filter(player => player.age <= 16);
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
@@ -180,7 +182,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const graduates = seasonEnd ? agedMembers.filter(player => player.age > 21) : [];
   const nextMembers = seasonEnd ? agedMembers.filter(player => player.age <= 21) : agedMembers;
   const availableIntakeSlots = Math.max(0, 12 - prospects.length);
-  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects.slice(0, availableIntakeSlots)] : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)], league: seasonEnd ? createAcademyLeague() : academy.league }, developed };
+  return { academy: { ...academy, intakeSeason: intake?.intakeSeason ?? academy.intakeSeason, prospects: intake ? [...prospects, ...intake.prospects.slice(0, availableIntakeSlots)] : prospects, members: nextMembers, alumni: [...(academy.alumni ?? []), ...graduates.map(createGraduateOffers)], league: seasonEnd ? createAcademyLeague() : academy.league }, developed, unplacedProspects };
 }
 export function promoteYouthPlayer(academy: AcademyState, state: TransferState, youthId: string, outgoingId: string, salary: number): { academy: AcademyState; state: TransferState } {
   const youth = academy.members.find(player => player.id === youthId);
