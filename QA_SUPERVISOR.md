@@ -21,7 +21,9 @@ Cada entrega deve ser avaliada por evidência, não por quantidade de mensagens 
 - **Integração (20%)** — compilação, compatibilidade com os módulos existentes e persistência dos dados.
 - **Produtividade útil (15%)** — entregas verificáveis por ciclo, tempo até resolução e retrabalho causado.
 
-O supervisor mantém um registo por agente/tarefa com entregas aceites, falhas detectadas, regressões, testes acrescentados e retrabalho. Não atribui mérito por commits vazios, alterações cosméticas ou volume de código.
+**Limite obrigatório:** cada agente tem de manter uma classificação de produtividade útil igual ou superior a **70/100**. A avaliação global do agente também tem de ser igual ou superior a **70/100** para continuar a receber tarefas sem supervisão reforçada. Abaixo de qualquer um destes limites, o supervisor coloca o trabalho em revisão, exige um plano de recuperação e volta a avaliar no ciclo seguinte. Duas avaliações consecutivas abaixo do mínimo implicam suspensão da função/tarefa e redistribuição do trabalho.
+
+A produtividade é medida por entregas aceites face aos compromissos do ciclo, cumprimento de prazos acordados, resolução de problemas e retrabalho/regressões atribuíveis. Não é medida pelo número de commits, linhas de código ou mensagens. O supervisor mantém um registo por agente/tarefa com entregas aceites, falhas detectadas, regressões, testes acrescentados, prazos e retrabalho. Não atribui mérito por commits vazios, alterações cosméticas ou volume de código.
 
 ## Regras de intervenção e substituição
 - Uma falha crítica ou regressão bloqueia a entrega até existir correcção e novo teste.
@@ -30,4 +32,4 @@ O supervisor mantém um registo por agente/tarefa com entregas aceites, falhas d
 - A substituição é da responsabilidade do coordenador do projecto; não é feita com base em métricas isoladas ou numa única falha não confirmada.
 
 ## Limites e transparência
-Este supervisor é uma camada de controlo automatizada mais revisão independente. O GitHub Actions consegue executar testes e bloquear uma validação, mas não consegue observar agentes externos nem medir sozinho a sua produtividade real. A avaliação individual e a decisão de substituição exigem registos de tarefas e revisão do coordenador. Não declarar uma entrega aprovada enquanto os controlos não terminarem com sucesso.
+Este supervisor é uma camada de controlo automatizada mais revisão independente. O GitHub Actions executa testes e bloqueia validações técnicas, mas não consegue observar agentes externos nem medir sozinho a sua produtividade real. Para aplicar o mínimo de 70/100 de forma efectiva, cada agente tem de entregar um registo de tarefa com responsável, objectivo, prazo, resultado verificável, testes e retrabalho; sem esses dados, a classificação individual fica pendente e não pode ser inventada. A avaliação individual e a decisão de substituição exigem registos de tarefas e revisão do coordenador. Não declarar uma entrega aprovada enquanto os controlos não terminarem com sucesso.
