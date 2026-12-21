@@ -379,10 +379,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerYaw = Math.atan2(defenderMotion.y - attackerMotion.y, defenderMotion.x - attackerMotion.x) * 180 / Math.PI;
       const defenderYaw = attackerYaw + 180;
       const defenderStrafe = Math.random() < 0.5 ? -1 : 1;
+      const movementEnvironment = movementGeometry ? createMapMovementEnvironment(movementGeometry, objectHealth) : undefined;
       for (let tick = 0; tick < 8; tick++) {
         simulationTick++;
-        attackerMotion = stepMovement(attackerMotion, { forward: 1, currentTick: simulationTick, yawDegrees: attackerYaw });
-        defenderMotion = stepMovement(defenderMotion, { side: defenderStrafe, currentTick: simulationTick, yawDegrees: defenderYaw });
+        attackerMotion = stepMovement(attackerMotion, { forward: 1, currentTick: simulationTick, yawDegrees: attackerYaw }, 215, undefined, movementEnvironment);
+        defenderMotion = stepMovement(defenderMotion, { side: defenderStrafe, currentTick: simulationTick, yawDegrees: defenderYaw }, 215, undefined, movementEnvironment);
       }
       mobilityStates.set(killer.id, attackerMotion);
       mobilityStates.set(victim.id, defenderMotion);
@@ -401,10 +402,16 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
-        stats[killer.id].shotsHit++;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
-        if (zone === "head") stats[killer.id].headshots++;
         const rawDamage = calculateShotDamage(weaponId, zone, armorId);
+        if (movementGeometry) {
+          const sight = traceVisibility(
+            { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
+            { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
+            movementGeometry, [], simulationTick, objectHealth,
+          );
+          if (!sight.visible) continue;
+        }
         const liveObjects = getActiveMapObjects(mapObjects, objectHealth);
         const projectile = traceProjectile(
           { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
@@ -423,6 +430,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         if (projectile.blocked) continue;
         const damage = Math.max(0, Math.round(projectile.remainingDamage));
         if (damage <= 0) continue;
+        stats[killer.id].shotsHit++;
+        if (zone === "head") stats[killer.id].headshots++;
         health -= damage;
         simulationTick++;
         mobilityStates.set(victim.id, applyMobilityImpact(mobilityStates.get(victim.id)!, "bullet", damage, simulationTick));
@@ -596,8 +605,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   };
 }
 
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = []): MatchResult {
-  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects);
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry): MatchResult {
+  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects, movementGeometry);
   let step = flow.next();
   while (!step.done) {
     step = step.value.type === "choose" ? flow.next(roundPlans[step.value.round] ?? {}) : flow.next();
