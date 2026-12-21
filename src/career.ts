@@ -132,6 +132,23 @@ export function parseCareer(raw: string | null): CareerSave | null {
         new Set(results.map(result => isRecord(result) ? result.region : null)).size !== validRegions.length ||
         results.reduce((sum, result) => sum + (isRecord(result) && typeof result.slots === "number" ? result.slots : 0), 0) !== 12) return null;
     }
+    if (transferState.internationalTournament !== undefined) {
+      const tournament = transferState.internationalTournament;
+      if (!isRecord(tournament) || !Number.isInteger(tournament.season) || (tournament.season as number) < 1 ||
+        !Array.isArray(tournament.qualifiedClubs) || tournament.qualifiedClubs.length > 12 ||
+        !Array.isArray(tournament.openingFixtures) || tournament.openingFixtures.length > 6 ||
+        !Array.isArray(tournament.byes) || tournament.byes.length > 12 ||
+        tournament.qualifiedClubs.some(club => !isRecord(club) || typeof club.teamName !== "string" || !club.teamName.trim() ||
+          !["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"].includes(String(club.region)) ||
+          !["seed", "regionalSlot", "matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger(club[key]) && (club[key] as number) >= 0) ||
+          (club.seed as number) < 1 || (club.seed as number) > 12 || (club.regionalSlot as number) < 1 || (club.regionalSlot as number) > 12 ||
+          (club.wins as number) + (club.draws as number) + (club.losses as number) !== club.matches ||
+          (club.points as number) !== (club.wins as number) * 3 + (club.draws as number)) ||
+        tournament.openingFixtures.some(fixture => !isRecord(fixture) || typeof fixture.id !== "string" ||
+          fixture.round !== "Ronda de 12" || typeof fixture.homeTeam !== "string" || !fixture.homeTeam ||
+          typeof fixture.awayTeam !== "string" || !fixture.awayTeam || fixture.homeTeam === fixture.awayTeam || fixture.status !== "scheduled") ||
+        tournament.byes.some(team => typeof team !== "string" || !team.trim())) return null;
+    }
     if (!isRecord(transferState.contracts) || Object.entries(transferState.contracts).some(([id, raw]) =>
       !isRecord(raw) || raw.playerId !== id || !isNonNegativeFinite(raw.salary) || raw.salary < 1 ||
       !Number.isInteger(raw.years) || (raw.years as number) < 1 || (raw.years as number) > 5 ||

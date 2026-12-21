@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -49,6 +49,21 @@ describe("transfer market", () => {
     expect(nordics).toMatchObject({ wins: 0, draws: 0, losses: 0, points: 0 });
     expect(next.state.regionalSeasonClubRecords).toEqual({});
     expect(next.state.regionalClubRecords?.Iberia?.matches).toBe(1);
+  });
+
+  it("qualifies the best clubs by regional slots and creates seeded opening fixtures", () => {
+    const records = {
+      "iberia-a": { teamName: "Iberia Alpha", region: "Iberia" as const, matches: 4, wins: 4, draws: 0, losses: 0, points: 12 },
+      "iberia-b": { teamName: "Iberia Beta", region: "Iberia" as const, matches: 4, wins: 3, draws: 0, losses: 1, points: 9 },
+      "iberia-c": { teamName: "Iberia Gamma", region: "Iberia" as const, matches: 4, wins: 1, draws: 0, losses: 3, points: 3 },
+      "brazil-a": { teamName: "Brazil Alpha", region: "South America" as const, matches: 4, wins: 3, draws: 1, losses: 0, points: 10 },
+    };
+    const results = REGIONS.map(region => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: region === "Iberia" ? 2 : region === "South America" ? 1 : 0, influenceChange: 0 }));
+    const tournament = buildInternationalTournament(2, records, results);
+    expect(tournament.qualifiedClubs.map(club => club.teamName)).toEqual(["Iberia Alpha", "Brazil Alpha", "Iberia Beta"]);
+    expect(tournament.openingFixtures).toHaveLength(1);
+    expect(tournament.openingFixtures[0]).toMatchObject({ homeTeam: "Iberia Alpha", awayTeam: "Brazil Alpha", status: "scheduled" });
+    expect(tournament.byes).toEqual(["Iberia Beta"]);
   });
 
   it("refreshes the transfer market with a new generation each season", () => {

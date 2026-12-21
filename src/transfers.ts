@@ -21,6 +21,34 @@ export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Eu
 export type RegionalInternationalResult = { region: Region; rating: number; wins: number; draws: number; losses: number; points: number; slots: number; influenceChange: number };
 export type RegionalClubRecord = { matches: number; wins: number; draws: number; losses: number; points: number };
 export type InternationalClubRecord = RegionalClubRecord & { teamName: string; region: Region };
+export type InternationalQualifiedClub = InternationalClubRecord & { seed: number; regionalSlot: number };
+export type InternationalTournamentFixture = { id: string; round: "Ronda de 12"; homeTeam: string; awayTeam: string; status: "scheduled" };
+export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[] };
+export function buildInternationalTournament(season: number, clubRecords: Record<string, InternationalClubRecord> | undefined, regionalResults: RegionalInternationalResult[] | undefined): InternationalTournament {
+  if (!Number.isInteger(season) || season < 1) throw new Error("Época do torneio inválida.");
+  const slots = Object.fromEntries((regionalResults ?? []).map(result => [result.region, result.slots])) as Partial<Record<Region, number>>;
+  const qualifiedClubs: InternationalQualifiedClub[] = [];
+  for (const region of REGIONS) {
+    const regionalClubs = Object.values(clubRecords ?? {}).filter(club => club.region === region && club.matches > 0)
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || (b.wins / b.matches) - (a.wins / a.matches) || a.teamName.localeCompare(b.teamName))
+      .slice(0, Math.max(0, Math.min(12, slots[region] ?? 0)));
+    regionalClubs.forEach((club, index) => qualifiedClubs.push({ ...club, seed: 0, regionalSlot: index + 1 }));
+  }
+  qualifiedClubs.sort((a, b) => b.points - a.points || b.wins - a.wins || (b.wins / b.matches) - (a.wins / a.matches) || a.teamName.localeCompare(b.teamName));
+  qualifiedClubs.forEach((club, index) => { club.seed = index + 1; });
+  const openingFixtures: InternationalTournamentFixture[] = [];
+  const byes: string[] = [];
+  if (qualifiedClubs.length > 8) {
+    byes.push(...qualifiedClubs.slice(0, qualifiedClubs.length - 8).map(club => club.teamName));
+    const contenders = qualifiedClubs.slice(-8);
+    for (let i = 0; i < contenders.length / 2; i++) openingFixtures.push({ id: `s${season}-r12-${i + 1}`, round: "Ronda de 12", homeTeam: contenders[i].teamName, awayTeam: contenders[contenders.length - 1 - i].teamName, status: "scheduled" });
+  } else {
+    for (let i = 0; i + 1 < qualifiedClubs.length; i += 2) openingFixtures.push({ id: `s${season}-r12-${i / 2 + 1}`, round: "Ronda de 12", homeTeam: qualifiedClubs[i].teamName, awayTeam: qualifiedClubs[i + 1].teamName, status: "scheduled" });
+    if (qualifiedClubs.length % 2) byes.push(qualifiedClubs[qualifiedClubs.length - 1].teamName);
+  }
+  return { season, qualifiedClubs, openingFixtures, byes };
+}
+
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
   const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || REGIONS.indexOf(a) - REGIONS.indexOf(b));
   const slots = Object.fromEntries(REGIONS.map(region => [region,2])) as Record<Region,number>;
@@ -94,7 +122,7 @@ export function awardRegionalInfluence(state: TransferState, nationalities: stri
   return {...state, regionalInfluence:{...state.regionalInfluence,[region]:Math.min(30,regionalInfluenceLevel(state.regionalInfluence, region)+amount)}};
 }
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
-export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonResults?: RegionalInternationalResult[]; internationalClubRecords?: Record<string, InternationalClubRecord>; internationalSeasonClubRecords?: Record<string, InternationalClubRecord>; regionalSeason?: number };
+export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonResults?: RegionalInternationalResult[]; internationalClubRecords?: Record<string, InternationalClubRecord>; internationalSeasonClubRecords?: Record<string, InternationalClubRecord>; internationalTournament?: InternationalTournament; regionalSeason?: number };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 export function recordRegionalClubMatch(
   state: TransferState,
@@ -324,6 +352,7 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock, add
   const team = { ...state.team, players };
   const regionalSeason = clock.month === 12 ? simulateRegionalInternationalSeason(state.regionalInfluence ?? {}, nextClock.season, state.regionalSeasonClubRecords) : null;
   const updatedInfluence = regionalSeason?.influence ?? state.regionalInfluence ?? Object.fromEntries(REGIONS.map(region => [region, 0]));
+  const internationalTournament = clock.month === 12 ? buildInternationalTournament(nextClock.season, state.internationalSeasonClubRecords, regionalSeason?.results) : state.internationalTournament;
   const market = clock.month === 12 ? (() => {
     const aged = state.market.map(player => ({ ...player, age: (player.age ?? 22) + 1 }));
     const alumni = aged.filter(player => player.alumniId);
@@ -341,7 +370,7 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock, add
       finance: { ...state.finance, operatingCash: state.finance.operatingCash - totalMonthlyCosts },
       contracts,
       regionalInfluence: updatedInfluence,
-      ...(regionalSeason ? { regionalSeasonResults: regionalSeason.results, regionalSeason: nextClock.season, regionalSeasonClubRecords: {}, internationalSeasonClubRecords: {} } : {}),
+      ...(regionalSeason ? { regionalSeasonResults: regionalSeason.results, regionalSeason: nextClock.season, regionalSeasonClubRecords: {}, internationalSeasonClubRecords: {}, internationalTournament } : {}),
     },
     clock: nextClock,
     wagesPaid,
