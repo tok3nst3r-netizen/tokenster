@@ -231,11 +231,13 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock, add
     });
   }
   const team = { ...state.team, players };
+  const regionalSeason = clock.month === 12 ? simulateRegionalInternationalSeason(state.regionalInfluence ?? {}, nextClock.season) : null;
+  const updatedInfluence = regionalSeason?.influence ?? state.regionalInfluence ?? Object.fromEntries(REGIONS.map(region => [region, 0]));
   const market = clock.month === 12 ? (() => {
     const aged = state.market.map(player => ({ ...player, age: (player.age ?? 22) + 1 }));
     const alumni = aged.filter(player => player.alumniId);
     const regular = aged.filter(player => !player.alumniId && (player.age ?? 23) <= 30);
-    const refreshed = [...regular, ...generateYouthClass(nextClock.season, 8, state.regionalInfluence ?? {})];
+    const refreshed = [...regular, ...generateYouthClass(nextClock.season, 8, updatedInfluence)];
     const regularSlots = Math.max(0, 30 - alumni.length);
     const retainedRegular = regularSlots === 0 ? [] : refreshed.slice(-regularSlots);
     return [...retainedRegular, ...alumni];
@@ -247,6 +249,8 @@ export function advanceCareerMonth(state: TransferState, clock: CareerClock, add
       market,
       finance: { ...state.finance, operatingCash: state.finance.operatingCash - totalMonthlyCosts },
       contracts,
+      regionalInfluence: updatedInfluence,
+      ...(regionalSeason ? { regionalSeasonResults: regionalSeason.results, regionalSeason: nextClock.season } : {}),
     },
     clock: nextClock,
     wagesPaid,
