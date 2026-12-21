@@ -120,6 +120,30 @@ describe("simulateMatch", () => {
     expect(observed).toBe(true);
   });
 
+  it("offers T-side failed-entry recovery only without a plant and matches choices to bomb possession", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 30 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam("Failed entry Home " + attempt), starterTeam("Failed entry Away " + attempt), "Mirage", "full-eco");
+      let step = flow.next();
+      while (!step.done) {
+        if (step.value.type === "choose" && step.value.phase === "failed-entry") {
+          observed = true;
+          expect(step.value.side).toBe("T");
+          expect(step.value.context.bombStatus).toBe("not-planted");
+          expect(["T-carrier", "contested", "CT-controlled"]).toContain(step.value.context.bombLocation);
+          expect(step.value.context.bombPossession).toBe(step.value.context.bombLocation === "T-carrier");
+          const choice = step.value.context.bombPossession ? "fake-rotation" : "fight-for-bomb";
+          step = flow.next({ failedEntryAction: choice });
+          expect(step.done).toBe(false);
+          expect(step.value).toMatchObject({ type: "round", log: { tacticalPlan: expect.stringContaining("Sem plant:") } });
+          break;
+        }
+        step = flow.next({});
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
   it("records bomb site, C4 timer, defuse timing and explosion damage", () => {
     const results = Array.from({ length: 8 }, (_, index) =>
       simulateMatch(starterTeam(`Home bomb ${index}`), starterTeam(`Away bomb ${index}`), "Mirage")
