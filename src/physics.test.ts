@@ -96,14 +96,14 @@ describe("map props, cover and projectile interaction", () => {
     const geometry = { id: "slide-test", walls: [], objects: [crate], floorHeight: () => 0 };
     const env = createMapMovementEnvironment(geometry);
     const moved = stepMovement(
-      { ...still, x: 3.9, y: -2, vx: 80, vy: 100, grounded: true },
+      { ...still, x: 3.9, y: 0, vx: 80, vy: 100, grounded: true },
       { forward: 1, side: 1, yawDegrees: 0 },
       215,
       undefined,
       { ...env, groundHeight: () => 0 },
     );
     expect(moved.x).toBe(3.9);
-    expect(moved.y).toBeGreaterThan(-2);
+    expect(moved.y).toBeGreaterThan(0);
     expect(moved.vx).toBe(0);
     expect(moved.vy).toBeGreaterThan(0);
   });
