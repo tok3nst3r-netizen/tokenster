@@ -146,7 +146,7 @@ describe("transfer market", () => {
     const records = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`club-${index}`, {
       teamName: `Club ${index + 1}`, region: REGIONS[index % REGIONS.length], matches: 3, wins: 3 - Math.floor(index / 4), draws: 0, losses: Math.floor(index / 4), points: (3 - Math.floor(index / 4)) * 3,
     }]));
-    const results = REGIONS.map(region => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: 2, influenceChange: 0 }));
+    const results = REGIONS.map((region, index) => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: index < 2 ? 3 : 2, influenceChange: 0 }));
     let tournament = buildInternationalTournament(3, records, results);
     expect(tournament.openingFixtures).toHaveLength(4);
     expect(tournament.byes).toHaveLength(4);
