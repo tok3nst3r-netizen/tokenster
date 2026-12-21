@@ -116,10 +116,10 @@ export function parseCareer(raw: string | null): CareerSave | null {
           !validRegions.includes(String(result.region)) ||
           !["rating", "wins", "draws", "losses", "points", "slots", "influenceChange"].every(key => { const field = (result as unknown as Record<string, unknown>)[key]; return typeof field === "number" && Number.isFinite(field); }) ||
           (result.rating as number) < 0 || (result.rating as number) > 100 ||
-          !Number.isInteger(result.wins) || (result.wins as number) < 0 || (result.wins as number) > 10 ||
-          !Number.isInteger(result.draws) || (result.draws as number) < 0 || (result.draws as number) > 10 ||
-          !Number.isInteger(result.losses) || (result.losses as number) < 0 || (result.losses as number) > 10 ||
-          (result.wins as number) + (result.draws as number) + (result.losses as number) !== 10 ||
+          !Number.isInteger(result.wins) || (result.wins as number) < 0 || (result.wins as number) > 100000 ||
+          !Number.isInteger(result.draws) || (result.draws as number) < 0 || (result.draws as number) > 100000 ||
+          !Number.isInteger(result.losses) || (result.losses as number) < 0 || (result.losses as number) > 100000 ||
+          (result.wins as number) + (result.draws as number) + (result.losses as number) > 100000 ||
           !Number.isInteger(result.slots) || (result.slots as number) < 1 || (result.slots as number) > 12 ||
           !Number.isInteger(result.influenceChange) || (result.influenceChange as number) < -30 || (result.influenceChange as number) > 30) ||
         new Set(results.map(result => isRecord(result) ? result.region : null)).size !== validRegions.length ||
