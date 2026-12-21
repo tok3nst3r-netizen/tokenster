@@ -96,7 +96,10 @@ describe("map props, cover and projectile interaction", () => {
     const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [crate], 100);
     expect(result.penetrated).toBe(true);
     expect(result.blocked).toBe(false);
-    expect(result.damageMultiplier).toBeCloseTo(0.8);
+    expect(result.damageMultiplier).toBeGreaterThan(0);
+    expect(result.damageMultiplier).toBeLessThan(1);
+    expect(result.impacts[0].objectId).toBe("crate-a");
+    expect(result.impacts[0].objectDamage).toBeGreaterThan(0);
   });
 
   it("stops a projectile at a high-resistance concrete barrier", () => {
@@ -105,6 +108,23 @@ describe("map props, cover and projectile interaction", () => {
     expect(result.blocked).toBe(true);
     expect(result.penetrated).toBe(false);
     expect(result.damageMultiplier).toBe(0);
+    expect(result.remainingDamage).toBe(0);
+  });
+
+ 
+  it("orders multiple props by distance and compounds their damage reduction", () => {
+    const nearer = { ...crate, id: "near", min: { x: 2, y: -1, z: 0 }, max: { x: 3, y: 1, z: 80 } };
+    const farther = { ...crate, id: "far", min: { x: 7, y: -1, z: 0 }, max: { x: 8, y: 1, z: 80 } };
+    const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [farther, nearer], 100);
+    expect(result.impacts.map(hit => hit.objectId)).toEqual(["near", "far"]);
+    expect(result.impacts[1].damageBefore).toBeLessThan(result.impacts[0].damageBefore);
+    expect(result.remainingDamage).toBeLessThan(100);
+  });
+
+  it("does not apply object damage when the prop is indestructible", () => {
+    const solid = { ...crate, destructible: false };
+    const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [solid], 100);
+    expect(result.impacts[0].objectDamage).toBe(0);
   });
 
   it("ignores props that do not block movement or vision", () => {

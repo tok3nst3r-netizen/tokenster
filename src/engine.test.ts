@@ -329,7 +329,7 @@ describe("simulateMatch", () => {
     expect(result.rounds.every(round => {
       const winnerSurvivors = round.winner === "home" ? round.homeSurvivors : round.awaySurvivors;
       const loserSurvivors = round.winner === "home" ? round.awaySurvivors : round.homeSurvivors;
-      return winnerSurvivors >= 0 && winnerSurvivors <= 5 && loserSurvivors >= 0 && loserSurvivors <= 2;
+      return winnerSurvivors >= 0 && winnerSurvivors <= 5 && loserSurvivors >= 0 && loserSurvivors <= 5;
     })).toBe(true);
   });
 

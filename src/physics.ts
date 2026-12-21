@@ -202,45 +202,91 @@ export type MapObject = {
   destructible: boolean;
   health?: number;
 };
+export type ProjectileImpact = {
+  objectId: string;
+  material: MapMaterial;
+  entryDistance: number;
+  thickness: number;
+  damageBefore: number;
+  damageAfter: number;
+  penetrated: boolean;
+  objectDamage: number;
+};
 export type ProjectileTrace = {
   blocked: boolean;
   objectId: string | null;
   material: MapMaterial | null;
   damageMultiplier: number;
   penetrated: boolean;
+  remainingDamage: number;
+  impacts: ProjectileImpact[];
 };
-function segmentIntersectsAabb(from: Vec3, to: Vec3, min: Vec3, max: Vec3): boolean {
-  let tMin = 0, tMax = 1;
+function segmentAabbInterval(from: Vec3, to: Vec3, min: Vec3, max: Vec3): [number, number] | null {
+  let entry = 0, exit = 1;
   for (const axis of ["x", "y", "z"] as const) {
     const delta = to[axis] - from[axis];
     if (Math.abs(delta) < 1e-9) {
-      if (from[axis] < min[axis] || from[axis] > max[axis]) return false;
+      if (from[axis] < min[axis] || from[axis] > max[axis]) return null;
       continue;
     }
     let a = (min[axis] - from[axis]) / delta;
     let b = (max[axis] - from[axis]) / delta;
     if (a > b) [a, b] = [b, a];
-    tMin = Math.max(tMin, a);
-    tMax = Math.min(tMax, b);
-    if (tMin > tMax) return false;
+    entry = Math.max(entry, a);
+    exit = Math.min(exit, b);
+    if (entry > exit) return null;
   }
-  return true;
+  return exit >= 0 && entry <= 1 ? [Math.max(0, entry), Math.min(1, exit)] : null;
+}
+function segmentIntersectsAabb(from: Vec3, to: Vec3, min: Vec3, max: Vec3): boolean {
+  return segmentAabbInterval(from, to, min, max) !== null;
 }
 
 /** Calcula o primeiro objeto atingido por um raio e a perda de dano por material.
  * É uma fundação para penetração; não substitui os modificadores oficiais de cada arma.
  */
 export function traceProjectile(from: Vec3, to: Vec3, objects: MapObject[], initialDamage = 100): ProjectileTrace {
-  const hit = objects.find(object => segmentIntersectsAabb(from, to, object.min, object.max));
-  if (!hit) return { blocked: false, objectId: null, material: null, damageMultiplier: 1, penetrated: false };
-  const resistance = clamp(hit.bulletResistance, 0, 1);
-  const penetrated = resistance < 0.35;
-  const damageMultiplier = penetrated ? Math.max(0, 1 - resistance) : 0;
+  const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  const hits = objects.flatMap(object => {
+    const interval = segmentAabbInterval(from, to, object.min, object.max);
+    return interval ? [{ object, entry: interval[0], exit: interval[1] }] : [];
+  }).sort((a, b) => a.entry - b.entry);
+  let remainingDamage = Math.max(0, initialDamage);
+  const impacts: ProjectileImpact[] = [];
+  for (const hit of hits) {
+    const thickness = Math.max(0, (hit.exit - hit.entry) * distance);
+    const resistance = clamp(hit.object.bulletResistance, 0, 1);
+    // Material resistance accumulates with the distance travelled inside the object.
+    const effectiveResistance = 1 - Math.pow(1 - resistance, Math.max(0.25, thickness / 4));
+    const damageBefore = remainingDamage;
+    const penetrated = effectiveResistance < 0.35 && remainingDamage > 1;
+    remainingDamage = penetrated ? remainingDamage * (1 - effectiveResistance) : 0;
+    impacts.push({
+      objectId: hit.object.id,
+      material: hit.object.material,
+      entryDistance: hit.entry * distance,
+      thickness,
+      damageBefore,
+      damageAfter: remainingDamage,
+      penetrated,
+      objectDamage: hit.object.destructible ? Math.min(hit.object.health ?? 0, damageBefore * 0.35) : 0,
+    });
+    if (!penetrated || remainingDamage < 1) {
+      return {
+        blocked: true, objectId: hit.object.id, material: hit.object.material,
+        damageMultiplier: initialDamage > 0 ? remainingDamage / initialDamage : 0,
+        penetrated: false, remainingDamage: 0, impacts,
+      };
+    }
+  }
+  const first = impacts[0];
   return {
-    blocked: !penetrated || initialDamage * damageMultiplier < 1,
-    objectId: hit.id,
-    material: hit.material,
-    damageMultiplier,
-    penetrated,
+    blocked: false,
+    objectId: first?.objectId ?? null,
+    material: first?.material ?? null,
+    damageMultiplier: initialDamage > 0 ? remainingDamage / initialDamage : 0,
+    penetrated: impacts.length > 0,
+    remainingDamage,
+    impacts,
   };
 }
