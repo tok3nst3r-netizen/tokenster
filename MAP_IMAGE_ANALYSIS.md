@@ -106,3 +106,18 @@ Regras para preparar as referências sem nomes:
 A planta 2D é a fonte de layout para o simulador tático e para a animação do minimapa. Pode sustentar movimento em plano, rotas, posicionamento, distâncias, cobertura e visibilidade planar depois de validada. Não certifica por si só alturas exatas, colisão 3D, espessura de paredes, materiais de penetração ou comportamento vertical. Esses dados, quando necessários, permanecem numa camada física complementar obtida da build do CS2. Até essa confirmação, os efeitos verticais devem ser tratados como aproximações explícitas e configuráveis, nunca como reprodução exata.
 
 Os nomes de posições são opcionais em todo o pipeline. A geometria e os IDs internos são obrigatórios; callouts são apenas uma camada de apresentação.
+
+
+## Requisito visual e de simulação: realidade simulada, apresentação 2D
+
+**A planta 2D é a forma como o utilizador vê a partida; não é uma simplificação da lógica da partida.** A simulação deve reproduzir o comportamento espacial do CS2 com o máximo rigor tecnicamente possível, enquanto a interface apresenta uma projeção superior 2D dos acontecimentos.
+
+Arquitetura obrigatória:
+1. **Estado de simulação independente da imagem:** cada jogador, granada, projétil e objeto tem posição, orientação, velocidade e estado próprios. Quando relevante, a posição inclui X/Y/Z, mesmo que o utilizador só veja X/Y no mapa.
+2. **Geometria de jogo:** paredes, aberturas, caixas, portas, coberturas, pisos e ligações verticais são dados do mundo de simulação. A imagem serve para alinhar e apresentar essa geometria, não para substituir a física.
+3. **Regras físicas e de combate:** movimento, aceleração, travagem, saltos, quedas, colisões, linhas de visão, bloqueio e penetração de tiros, dano, explosões, smokes e flashes são calculados no estado de simulação e na geometria correspondente. Não devem ser decididos apenas pela distância em pixels no ecrã.
+4. **Projeção 2D:** a interface converte as posições reais simuladas para coordenadas da planta, desenhando jogadores, direção/ângulo de visão, tiros, trajetórias, granadas, áreas de smoke/flash, explosões, dano e animações no minimapa em tempo coerente com a simulação.
+5. **Pisos e altura:** mapas com vários níveis mantêm altura e piso no estado interno. O utilizador vê a planta do piso relevante; mudanças de piso são mostradas por transições/indicadores, sem projetar jogadores de pisos diferentes como se estivessem lado a lado.
+6. **Sem callouts obrigatórios:** IDs geométricos e coordenadas alimentam a simulação. Os nomes de posições são apenas etiquetas opcionais da interface.
+
+A expressão “igual à realidade” é o objetivo de fidelidade, não uma alegação automática. A precisão depende de dados corretos da build do CS2, parâmetros de armas e física verificados, geometria e testes comparativos. Onde esses dados ainda não existirem, a funcionalidade deve ser marcada como aproximada e melhorada, nunca apresentada como reprodução perfeita.
