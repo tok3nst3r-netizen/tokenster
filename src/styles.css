@@ -78,3 +78,9 @@
 @media(min-width:1200px){.player-lists-panel .academy-columns{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:680px){.player-lists-panel .academy-columns,.player-profile-grid{grid-template-columns:1fr}.profile-actions{flex-direction:column}.profile-actions button{width:100%}}
 @media(max-width:420px){.conversation-compose{grid-template-columns:1fr}.conversation-compose button{width:100%}}
+
+.contract-renewal-action{display:flex;align-items:end;gap:8px;flex:1;min-width:260px;padding:10px;background:#111c25;border:1px solid #394b3a;border-radius:4px}
+.contract-renewal-action label{display:grid;gap:5px;flex:0 0 90px;color:#9eacb8;font:8px 'DM Mono';letter-spacing:.7px}
+.contract-renewal-action select{width:100%;padding:9px 7px;background:#182431;color:#eef3f8;border:1px solid #354555;border-radius:4px;font:10px 'DM Mono'}
+.contract-renewal-action button{flex:1;min-width:145px}
+@media(max-width:680px){.contract-renewal-action{width:100%;min-width:0;flex-direction:column;align-items:stretch}.contract-renewal-action label{flex:auto}.contract-renewal-action button{width:100%}}
