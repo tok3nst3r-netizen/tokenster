@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { applyMobilityImpact, getActiveMapObjects, stepMovement, traceProjectile, type MapObject, type MovementState } from "./physics";
+import { applyMobilityImpact, createMapMovementEnvironment, getActiveMapObjects, stepMovement, traceProjectile, traceVisibility, type MapCollisionGeometry, type MapObject, type MovementState } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -213,7 +213,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = [], movementGeometry?: MapCollisionGeometry): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
