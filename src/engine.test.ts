@@ -176,7 +176,8 @@ describe("ordens táticas adicionais", () => {
 
   it("mantém retake disponível apenas para o lado CT", () => {
     const team = starterTeam("Retake");
-    expect(roundApproachEdge("retake", "Mirage", "CT", team.players)).toBeGreaterThan(0);
-    expect(roundApproachEdge("retake", "Mirage", "T", team.players)).toBe(0);
+    expect(roundApproachEdge("retake", "Mirage", "CT", team.players)).toBe(0);
+    expect(roundApproachEdge("retake", "Mirage", "T", team.players, 0, "post-plant")).toBe(0);
+    expect(roundApproachEdge("retake", "Mirage", "CT", team.players, 0, "post-plant")).toBeGreaterThan(0);
   });
 });
