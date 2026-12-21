@@ -150,7 +150,7 @@ export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: Y
   const freeAgents: MarketPlayer[] = uniqueGraduates.map(player => {
     const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
     const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
-    const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
+    const askingSalary = Math.round((overall * 115 + 1_500 + Math.max(0, player.potential - overall) * 65) / 100) * 100;
     return { id: player.id, alumniId: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], affiliationTeam: player.affiliationTeam ?? null, discoveryMode: player.discoveryMode, generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
   });
   const combined = [...state.market, ...freeAgents];

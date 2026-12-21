@@ -72,6 +72,16 @@ describe("youth academy", () => {
     const next = addUnplacedProspectsToFreeAgentMarket(state, [prospect, prospect]);
     expect(next.market.filter(player => player.id === prospect.id || player.alumniId === prospect.id)).toHaveLength(1);
   });
+  it("prices free-agent salary expectations higher for greater development potential", () => {
+    const base = createInitialAcademy();
+    const low = { ...base.prospects[0], id: "low-potential", potential: 78 };
+    const high = { ...base.prospects[0], id: "high-potential", potential: 96 };
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const market = addGraduatesToFreeAgentMarket(initial, [low, high]);
+    const lowOffer = market.market.find(player => player.id === low.id)!.askingSalary;
+    const highOffer = market.market.find(player => player.id === high.id)!.askingSalary;
+    expect(highOffer).toBeGreaterThan(lowOffer);
+  });
   it("preserves scouting source and former club when an unsigned prospect becomes a free agent", () => {
     const base = createInitialAcademy();
     const prospect = { ...base.prospects[0], id: "linked-free-agent", age: 17, discoveryMode: "FACEIT" as const, affiliationTeam: "Nexus Academy" };
