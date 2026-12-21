@@ -9,6 +9,7 @@ export type YouthPlayer = Player & {
   scouting: number;
   focus: TrainingFocus;
   developmentRate: number;
+  developmentProgress?: number;
   discoveryMode: "Ranked" | "FACEIT";
   affiliationTeam: string | null;
   scoutingAffiliationTeam?: string | null;
