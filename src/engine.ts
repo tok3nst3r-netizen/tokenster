@@ -288,7 +288,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), alive: true };
     });
     const bombCarrier = (homeSide === "T" ? home.players : away.players)[2] ?? (homeSide === "T" ? home.players : away.players)[0];
-    const bombCarrierSide = homeSide === "T" ? homeSide : awaySide;
     const visualBomb = () => {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id);
       return carrier ? { x: carrier.x, y: carrier.y, status: "carried" as const, carrierId: carrier.id } : undefined;
