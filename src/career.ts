@@ -140,7 +140,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
         !Array.isArray(tournament.byes) || tournament.byes.length > 12 ||
         tournament.qualifiedClubs.some(club => !isRecord(club) || typeof club.teamName !== "string" || !club.teamName.trim() ||
           !["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"].includes(String(club.region)) ||
-          !["seed", "regionalSlot", "matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger(club[key]) && (club[key] as number) >= 0) ||
+          !["seed", "regionalSlot", "matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger((club as Record<string, unknown>)[key]) && ((club as Record<string, unknown>)[key] as number) >= 0) ||
           (club.seed as number) < 1 || (club.seed as number) > 12 || (club.regionalSlot as number) < 1 || (club.regionalSlot as number) > 12 ||
           (club.wins as number) + (club.draws as number) + (club.losses as number) !== club.matches ||
           (club.points as number) !== (club.wins as number) * 3 + (club.draws as number)) ||
