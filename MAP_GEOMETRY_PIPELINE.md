@@ -68,3 +68,18 @@ O jogo usa plantas 2D como representação principal das partidas. **Callouts e 
 ### Separação de dados
 
 Manter dois formatos/camadas distintos: (1) **mapa tático 2D**, suficiente para a simulação planar e animação; (2) **geometria física Source 2**, complementar e necessária para certificação 3D. Nunca alimentar coordenadas normalizadas da imagem diretamente em funções que esperam unidades Source 2.
+
+
+## Arquitetura: simulação espacial fiel com apresentação 2D
+
+O requisito do produto é inequívoco: **o utilizador acompanha toda a partida numa planta 2D, mas os acontecimentos são simulados no motor com regras espaciais e físicas inspiradas no CS2, e não calculados como um simples jogo de ícones em duas dimensões.**
+
+- Manter o estado do mundo separado do renderizador. Entidades móveis guardam posição e orientação; o estado físico inclui Z/altura, velocidade e piso sempre que necessário.
+- Executar movimento, colisão, saltos, quedas, trajetórias de granadas, explosões, tiros, penetração, visibilidade e efeitos de smoke/flash sobre dados do mundo e geometria, não sobre pixels do mapa.
+- Projetar o resultado para a planta 2D usando uma transformação calibrada entre coordenadas do mundo e coordenadas da imagem. O renderizador só representa o resultado; não altera o resultado da simulação.
+- Usar o mesmo relógio/tick para simulação e animação, para que movimentos, disparos, utilitários e efeitos apareçam no momento correto.
+- Preservar pisos/alturas internamente e mostrar a planta/camada correta. Passagens verticais são transições explícitas entre camadas.
+- Callouts e nomes de posições são opcionais; IDs geométricos são suficientes para lógica, navegação e eventos.
+- Dados de radar sem nomes podem definir o alinhamento visual/topológico, mas não fornecem por si só física exata. A precisão “igual ao CS2” exige geometria, materiais, parâmetros e validação contra a build correspondente. Até lá, indicar honestamente o que é aproximado.
+
+A camada de planta 2D e a camada de física do mundo são, portanto, complementares: **2D para o que o jogador vê; mundo espacial para o que o simulador calcula.**
