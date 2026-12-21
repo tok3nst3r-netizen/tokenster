@@ -15,7 +15,8 @@ export type Player = {
 };
 export type Team = { name: string; players: Player[]; rating: number };
 export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; approach?: RoundApproach; midRoundApproach?: RoundApproach };
-export type MatchStep = { type: "choose"; phase: "start" | "mid"; round: number; side: Side; score: [number, number] } | { type: "round"; log: RoundLog };
+export type MidRoundContext = { event: "contact" | "utility" | "information"; location: "A" | "B" | "mid"; timeRemainingSeconds: number; bombStatus: "not-planted" };
+export type MatchStep = { type: "choose"; phase: "start" | "mid"; round: number; side: Side; score: [number, number]; context?: MidRoundContext } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -31,6 +32,7 @@ export type RoundLog = {
   awaySurvivors: number;
   weaponDrops: string[];
   tacticalPlan: string;
+  midRoundContext?: MidRoundContext;
   bomb?: { site: "A" | "B"; timerSeconds: 40; plantSeconds: 3.2; outcome: "exploded" | "defused"; defuseSeconds?: 5 | 10; damageByPlayer: Record<string, number> };
 };
 export type MatchCompetition = "regional" | "international";
@@ -127,7 +129,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     roundNo++;
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
     const startPlan = (yield { type: "choose", phase: "start", round: roundNo, side: homeSide, score: [...score] }) ?? {};
-    const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score] }) ?? {};
+    const plannedLocation = startPlan.approach === "rush-a" || startPlan.approach === "contact-a" || startPlan.approach === "late-a" ? "A"
+      : startPlan.approach === "rush-b" || startPlan.approach === "contact-b" || startPlan.approach === "late-b" ? "B"
+      : startPlan.approach === "mid-control" || startPlan.approach === "rush-mid" || startPlan.approach === "lurker-mid" ? "mid"
+      : choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
+    const midRoundContext: MidRoundContext = {
+      event: choose(["contact", "utility", "information"] as const, [0.48, 0.3, 0.22]),
+      location: plannedLocation,
+      timeRemainingSeconds: choose([48, 54, 61, 68, 74, 82], [1, 1, 2, 2, 2, 1]),
+      bombStatus: "not-planted",
+    };
+    const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
     const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
@@ -150,9 +162,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
     const repetitionCount = roundPlan.approach && roundPlan.approach !== "default" ? approachHistory[roundPlan.approach] ?? 0 : 0;
     const midRepetitionCount = roundPlan.midRoundApproach && roundPlan.midRoundApproach !== "default" ? approachHistory[roundPlan.midRoundApproach] ?? 0 : 0;
+    const contextApproach = roundPlan.midRoundApproach;
+    const contextSiteFit = midRoundContext.location === "A"
+      ? ["late-a", "split-a", "rotate-a", "hold-a", "crossfire-a"].includes(contextApproach ?? "")
+      : midRoundContext.location === "B"
+        ? ["late-b", "split-b", "rotate-b", "hold-b", "crossfire-b"].includes(contextApproach ?? "")
+        : contextApproach === "mid-control" || contextApproach === "lurker-mid";
+    const contextBonus = contextSiteFit ? (midRoundContext.event === "information" ? 0.012 : 0.008) : 0;
     const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players)
       + roundApproachEdge(roundPlan.approach, map, homeSide, home.players, repetitionCount)
-      + roundApproachEdge(roundPlan.midRoundApproach, map, homeSide, home.players, midRepetitionCount) * 0.72;
+      + roundApproachEdge(roundPlan.midRoundApproach, map, homeSide, home.players, midRepetitionCount) * 0.72
+      + contextBonus;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
     const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage, 0.18, 0.82);
@@ -257,6 +277,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
+      midRoundContext,
       ...(bombReport ? { bomb: bombReport } : {}),
       tacticalPlan: [roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });

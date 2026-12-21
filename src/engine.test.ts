@@ -73,12 +73,18 @@ describe("simulateMatch", () => {
     expect(prompt.value).toMatchObject({ type: "choose", phase: "start", round: 1 });
     const midRound = flow.next({ buyStrategy: "full-eco", approach: "rush-a" });
     expect(midRound.done).toBe(false);
-    expect(midRound.value).toMatchObject({ type: "choose", phase: "mid", round: 1 });
+    expect(midRound.value).toMatchObject({ type: "choose", phase: "mid", round: 1, context: { bombStatus: "not-planted" } });
+    if (!midRound.done && midRound.value.type === "choose" && midRound.value.phase === "mid") {
+      expect(["contact", "utility", "information"]).toContain(midRound.value.context?.event);
+      expect(["A", "B", "mid"]).toContain(midRound.value.context?.location);
+      expect(midRound.value.context?.timeRemainingSeconds).toBeGreaterThan(0);
+    }
     const firstRound = flow.next({ midRoundApproach: "rotate-b" });
     expect(firstRound.done).toBe(false);
     expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
     const roundLog = "type" in firstRound.value && firstRound.value.type === "round" ? firstRound.value.log : undefined;
     expect(roundLog?.tacticalPlan).toContain("Meio: Rodar para o site B");
+    expect(roundLog?.midRoundContext?.bombStatus).toBe("not-planted");
     const nextPrompt = flow.next();
     expect(nextPrompt.done).toBe(false);
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
