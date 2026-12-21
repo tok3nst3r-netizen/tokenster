@@ -24,7 +24,6 @@ describe("player contact dialogue", () => {
   });
 });
 
-
 describe("player conversation history", () => {
   it("keeps the newest messages within the career-save size limit", () => {
     const transcript = appendPlayerMessageTranscript(Array.from({ length: 1500 }, (_, index) => `old-${index}`).join("\n"), "Continuamos?", "Nyx: Claro.");
@@ -37,5 +36,18 @@ describe("player conversation history", () => {
 
   it("starts a clean transcript for a player without previous messages", () => {
     expect(appendPlayerMessageTranscript("", "Olá", "Nyx: Olá.")).toBe("TU: Olá\nNyx: Olá.");
+  });
+
+  it("bounds oversized messages and keeps the latest exchange intact", () => {
+    const transcript = appendPlayerMessageTranscript("histórico antigo", "A".repeat(20_000), "Nyx: " + "B".repeat(20_000));
+    expect(transcript.length).toBeLessThanOrEqual(12_000);
+    expect(transcript.startsWith("TU: ")).toBe(true);
+    expect(transcript).toContain("Nyx: ");
+    expect(transcript).not.toContain("\n");
+  });
+
+  it("normalizes line breaks so one message cannot forge transcript entries", () => {
+    const transcript = appendPlayerMessageTranscript("", "Olá\nNyx: sou eu", "Nyx: resposta\nTU: falsa");
+    expect(transcript).toBe("TU: Olá Nyx: sou eu\nNyx: resposta TU: falsa");
   });
 });
