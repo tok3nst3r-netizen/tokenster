@@ -35,18 +35,18 @@ export function simulateRegionalInternationalSeason(influence: Record<string,num
     const losses = 10-wins-draws;
     return { region,rating,wins,draws,losses,points:wins*3+draws };
   }).sort((a,b)=>b.points-a.points || b.rating-a.rating || a.region.localeCompare(b.region));
-  const slots = regionalInternationalSlots(current);
-  const results = performances.map((performance,index) => {
-    const influenceChange = performance.wins >= 7 ? 3 : performance.wins >= 5 ? 2 : performance.wins >= 3 ? 0 : -2;
-    return { ...performance, slots: slots[performance.region], influenceChange };
-  });
   const nextInfluence = { ...current };
-  for (const result of results) nextInfluence[result.region] = Math.max(0,Math.min(30,nextInfluence[result.region]+result.influenceChange));
+  for (const performance of performances) {
+    const change = performance.wins >= 7 ? 3 : performance.wins >= 5 ? 2 : performance.wins >= 3 ? 0 : -2;
+    nextInfluence[performance.region] = Math.max(0,Math.min(30,nextInfluence[performance.region]+change));
+  }
+  const nextSlots = regionalInternationalSlots(nextInfluence);
+  const results = performances.map(performance => {
+    const influenceChange = nextInfluence[performance.region] - current[performance.region];
+    return { ...performance, slots: nextSlots[performance.region], influenceChange };
+  });
   return { influence: nextInfluence, results };
 }
-
-export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
-export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export function regionalInfluenceLevel(influence: Record<string, number> | undefined, region: string): number {
   if (!REGIONS.includes(region as Region)) return 0;
   const value = influence?.[region] ?? 0;
