@@ -122,6 +122,7 @@ export type SmokeVolume = { center: Vec3; radius: number; bottom: number; top: n
 export type MapCollisionGeometry = {
   id: string;
   walls: MapWall[];
+  objects?: MapObject[];
   floorHeight: (x: number, y: number) => number | undefined;
 };
 export type VisibilityResult = { visible: boolean; blockedBy: "wall" | "smoke" | null; distance: number };
@@ -159,6 +160,11 @@ export function traceVisibility(
       if (rayZ >= wall.bottom && rayZ <= wall.top) return { visible: false, blockedBy: "wall", distance };
     }
   }
+  for (const object of geometry.objects ?? []) {
+    if (object.blocksVision && segmentIntersectsAabb(from, to, object.min, object.max)) {
+      return { visible: false, blockedBy: "wall", distance };
+    }
+  }
   for (const smoke of smokes) {
     if (smoke.expiresAtTick <= currentTick) continue;
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
@@ -179,6 +185,62 @@ export function createMapMovementEnvironment(geometry: MapCollisionGeometry): Mo
       segmentsIntersect2D(from, to, wall.start, wall.end) &&
       Math.max(from.z, to.z) >= wall.bottom &&
       Math.min(from.z, to.z) <= wall.top
-    ),
+    ) || (geometry.objects ?? []).some(object => object.blocksMovement && segmentIntersectsAabb(from, to, object.min, object.max)),
+  };
+}
+
+export type MapMaterial = "concrete" | "metal" | "wood" | "glass" | "plastic" | "stone";
+export type MapObject = {
+  id: string;
+  kind: "crate" | "container" | "barrel" | "door" | "furniture" | "cover" | "other";
+  min: Vec3;
+  max: Vec3;
+  material: MapMaterial;
+  blocksMovement: boolean;
+  blocksVision: boolean;
+  bulletResistance: number;
+  destructible: boolean;
+  health?: number;
+};
+export type ProjectileTrace = {
+  blocked: boolean;
+  objectId: string | null;
+  material: MapMaterial | null;
+  damageMultiplier: number;
+  penetrated: boolean;
+};
+function segmentIntersectsAabb(from: Vec3, to: Vec3, min: Vec3, max: Vec3): boolean {
+  let tMin = 0, tMax = 1;
+  for (const axis of ["x", "y", "z"] as const) {
+    const delta = to[axis] - from[axis];
+    if (Math.abs(delta) < 1e-9) {
+      if (from[axis] < min[axis] || from[axis] > max[axis]) return false;
+      continue;
+    }
+    let a = (min[axis] - from[axis]) / delta;
+    let b = (max[axis] - from[axis]) / delta;
+    if (a > b) [a, b] = [b, a];
+    tMin = Math.max(tMin, a);
+    tMax = Math.min(tMax, b);
+    if (tMin > tMax) return false;
+  }
+  return true;
+}
+
+/** Calcula o primeiro objeto atingido por um raio e a perda de dano por material.
+ * É uma fundação para penetração; não substitui os modificadores oficiais de cada arma.
+ */
+export function traceProjectile(from: Vec3, to: Vec3, objects: MapObject[], initialDamage = 100): ProjectileTrace {
+  const hit = objects.find(object => segmentIntersectsAabb(from, to, object.min, object.max));
+  if (!hit) return { blocked: false, objectId: null, material: null, damageMultiplier: 1, penetrated: false };
+  const resistance = clamp(hit.bulletResistance, 0, 1);
+  const penetrated = resistance < 0.35;
+  const damageMultiplier = penetrated ? Math.max(0, 1 - resistance) : 0;
+  return {
+    blocked: !penetrated || initialDamage * damageMultiplier < 1,
+    objectId: hit.id,
+    material: hit.material,
+    damageMultiplier,
+    penetrated,
   };
 }

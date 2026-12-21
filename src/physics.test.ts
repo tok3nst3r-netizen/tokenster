@@ -74,3 +74,43 @@ describe("map geometry and visibility", () => {
     expect(moved.vx).toBe(0);
   });
 });
+
+
+describe("map props, cover and projectile interaction", () => {
+  const crate = {
+    id: "crate-a", kind: "crate" as const,
+    min: { x: 4, y: -1, z: 0 }, max: { x: 6, y: 1, z: 80 },
+    material: "wood" as const, blocksMovement: true, blocksVision: true,
+    bulletResistance: 0.2, destructible: true, health: 100,
+  };
+
+  it("blocks movement and line of sight behind a solid crate", () => {
+    const geometry = { id: "cover-test", walls: [], objects: [crate], floorHeight: () => 0 };
+    const env = createMapMovementEnvironment(geometry);
+    const moved = stepMovement({ ...still, x: 3, vx: 200 }, { forward: 1 }, 215, undefined, env);
+    expect(moved.x).toBe(3);
+    expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(false);
+  });
+
+  it("allows a projectile to penetrate a low-resistance wooden object with reduced damage", () => {
+    const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [crate], 100);
+    expect(result.penetrated).toBe(true);
+    expect(result.blocked).toBe(false);
+    expect(result.damageMultiplier).toBeCloseTo(0.8);
+  });
+
+  it("stops a projectile at a high-resistance concrete barrier", () => {
+    const barrier = { ...crate, id: "concrete", material: "concrete" as const, bulletResistance: 0.9 };
+    const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [barrier], 100);
+    expect(result.blocked).toBe(true);
+    expect(result.penetrated).toBe(false);
+    expect(result.damageMultiplier).toBe(0);
+  });
+
+  it("ignores props that do not block movement or vision", () => {
+    const decor = { ...crate, blocksMovement: false, blocksVision: false };
+    const geometry = { id: "decor-test", walls: [], objects: [decor], floorHeight: () => 0 };
+    expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(true);
+    expect(createMapMovementEnvironment(geometry).isBlocked?.({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 })).toBe(false);
+  });
+});
