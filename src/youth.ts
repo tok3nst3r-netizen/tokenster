@@ -121,8 +121,13 @@ function createGraduateOffers(player: YouthPlayer): YouthPlayer {
   return { ...player, careerStatus: "free-agent", professionalTeam: null, professionalSalary: 0, professionalContractYears: 0, careerHistory: ["Graduado da academia"], professionalOffers: [] };
 }
 export function addUnplacedProspectsToFreeAgentMarket(state: TransferState, prospects: YouthPlayer[]): TransferState {
-  const existingIds = new Set(state.market.map(player => player.id));
-  const freeAgents: MarketPlayer[] = prospects.filter(player => !existingIds.has(player.id)).map(player => {
+  const seenIds = new Set(state.market.flatMap(player => [player.id, player.alumniId].filter((id): id is string => Boolean(id))));
+  const uniqueProspects = prospects.filter(player => {
+    if (seenIds.has(player.id)) return false;
+    seenIds.add(player.id);
+    return true;
+  });
+  const freeAgents: MarketPlayer[] = uniqueProspects.map(player => {
     const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
     const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
     const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
