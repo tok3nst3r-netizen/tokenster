@@ -73,7 +73,9 @@ export function parseCareer(raw: string | null): CareerSave | null {
       ["aim", "gamesense", "utility", "consistency", "potential"].some(key => ((player as unknown as Record<string, unknown>)[key] as number) > 100) ||
       !Number.isInteger(player.contractYears) || (player.contractYears as number) < 1 || (player.contractYears as number) > 5 ||
       (player.age !== undefined && (!Number.isInteger(player.age) || (player.age as number) < 9 || (player.age as number) > 99)) ||
-      (player.alumniId !== undefined && (typeof player.alumniId !== "string" || !player.alumniId)))) return null;
+      (player.alumniId !== undefined && (typeof player.alumniId !== "string" || !player.alumniId)) ||
+      (player.affiliationTeam !== undefined && player.affiliationTeam !== null && (typeof player.affiliationTeam !== "string" || player.affiliationTeam.length > 120)) ||
+      (player.discoveryMode !== undefined && !["Ranked", "FACEIT"].includes(String(player.discoveryMode))))) return null;
     if (transferState.market.some((player, index) =>
       transferState.market.slice(index + 1).some(other => other.id === player.id))) return null;
     if (transferState.regionalInfluence !== undefined &&
