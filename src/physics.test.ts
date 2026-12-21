@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMobilityImpact, calculateFallDamage, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, getActiveMapObjects, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
+import { applyMobilityImpact, calculateFallDamage, CS2_COMPETITIVE_MOVEMENT, CS2_PLAYER_HULL, createMapMovementEnvironment, getActiveMapObjects, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -80,6 +80,28 @@ describe("map geometry and visibility", () => {
     const from = { x: 0, y: 0, z: 64 }, to = { x: 10, y: 0, z: 64 };
     expect(traceVisibility(from, to, { walls: [] }, [smoke], 10).blockedBy).toBe("smoke");
     expect(traceVisibility(from, to, { walls: [] }, [smoke], 100).visible).toBe(true);
+  });
+
+  it("blocks movement when the player's hull would overlap a wall before the center reaches it", () => {
+    const thinWall = {
+      id: "hull-wall",
+      walls: [{ start: { x: 5, y: -100, z: 0 }, end: { x: 5, y: 100, z: 0 }, bottom: 0, top: 100 }],
+      floorHeight: () => 0,
+    };
+    const env = createMapMovementEnvironment(thinWall);
+    expect(CS2_PLAYER_HULL.radius).toBeGreaterThan(0);
+    expect(env.isBlocked?.(
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+    )).toBe(false);
+    expect(env.isBlocked?.(
+      { x: 0, y: 0, z: 0 },
+      { x: 4, y: 0, z: 0 },
+    )).toBe(true);
+    expect(env.isBlocked?.(
+      { x: 0, y: 0, z: 110 },
+      { x: 4, y: 0, z: 110 },
+    )).toBe(false);
   });
 
   it("prevents a player crossing a wall supplied by map geometry", () => {
