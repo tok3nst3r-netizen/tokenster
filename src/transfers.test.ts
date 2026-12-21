@@ -183,7 +183,8 @@ describe("transfer market", () => {
     expect(awarded.internationalTournament?.prizeAwards).toEqual([{ teamName: winner, amount: 750000 }, { teamName: loser, amount: 250000 }]);
     expect(awarded.finance.transferBudget).toBe(initial.finance.transferBudget + 750000);
     expect(awarded.finance.operatingCash).toBe(initial.finance.operatingCash + 250000);
-    expect(awarded.regionalInfluence.Iberia).toBe((initial.regionalInfluence.Iberia ?? 0) + (records.a.teamName === winner ? 3 : 0));
+    const championRegion = records.a.teamName === winner ? "Iberia" : "South America";
+    expect(awarded.regionalInfluence[championRegion]).toBe((initial.regionalInfluence[championRegion] ?? 0) + 3);
     expect(() => resolveInternationalTournamentMatch(awarded, fixture.id, winner)).toThrow();
   });
 
