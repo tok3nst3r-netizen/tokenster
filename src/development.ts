@@ -94,13 +94,13 @@ export function applyAnnualDevelopmentBonus(players: Player[], ledger: PlayerDev
   return players.map(player => {
     const record = ledger[player.id];
     if (!record || record.season !== season || record.matches < 5) return player;
-    const competitionCount = Object.values(record.competitionXp).filter(xp => xp > 0).length;
-    const bonus = Math.min(2, Math.floor(record.annualXp / 500) + (competitionCount >= 2 ? 1 : 0), growthCapacity(player, focus));
-    if (!bonus) return player;
     const focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency"> =
       player.role === "AWPer" || player.role === "Entry" ? "aim" :
       player.role === "IGL" || player.role === "Lurker" ? "gamesense" :
       "utility";
+    const competitionCount = Object.values(record.competitionXp).filter(xp => xp > 0).length;
+    const bonus = Math.min(2, Math.floor(record.annualXp / 500) + (competitionCount >= 2 ? 1 : 0), growthCapacity(player, focus));
+    if (!bonus) return player;
     return { ...player, [focus]: clamp(player[focus] + bonus, 0, player.potential ?? 95) };
   });
 }
