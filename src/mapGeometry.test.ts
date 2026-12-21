@@ -8,6 +8,10 @@ const sample: SerializedMapGeometry = {
   sourceBuild: "CS2 build test",
   sourceHash: "sha256:test-map-export",
   coordinateSystem: "source2-world-units",
+  validation: {
+    collision: "passed", visibility: "passed", movement: "passed", landmarks: "passed",
+    comparedToGameBuild: "CS2 build test", reviewer: "QA test fixture",
+  },
   walls: [{ start: { x: 10, y: 0, z: 0 }, end: { x: 10, y: 20, z: 0 }, bottom: 0, top: 128 }],
   objects: [{
     id: "crate", kind: "crate", min: { x: 20, y: 20, z: 0 }, max: { x: 40, y: 40, z: 80 },
@@ -21,6 +25,27 @@ const sample: SerializedMapGeometry = {
 };
 
 describe("Source 2 map geometry import", () => {
+  it("rejects map geometry until every in-game fidelity check passes", () => {
+    const pending = {
+      ...sample,
+      validation: { ...sample.validation, movement: "pending" as const },
+    };
+    expect(validateSerializedMapGeometry(pending)).toContain(
+      "Mapa não certificado: colisões, visibilidade, movimento e pontos táticos têm de passar validação no jogo."
+    );
+    expect(() => hydrateMapGeometry(pending)).toThrow("Mapa não certificado");
+  });
+
+  it("rejects certification performed against a different CS2 build", () => {
+    const mismatched = {
+      ...sample,
+      validation: { ...sample.validation, comparedToGameBuild: "older build" },
+    };
+    expect(validateSerializedMapGeometry(mismatched)).toContain(
+      "A validação tem de corresponder à mesma build do CS2 da exportação."
+    );
+  });
+
   it("accepts a tagged Source 2 world-unit export", () => {
     expect(validateSerializedMapGeometry(sample)).toEqual([]);
   });
