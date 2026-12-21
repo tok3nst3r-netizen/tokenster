@@ -177,6 +177,15 @@ describe("career progression", () => {
     const invalidRegionalInfluence = JSON.parse(serializeCareer(save));
     invalidRegionalInfluence.transferState.regionalInfluence.Iberia = 31;
     expect(parseCareer(JSON.stringify(invalidRegionalInfluence))).toBeNull();
+    const duplicateRegionalResult = JSON.parse(serializeCareer(save));
+    duplicateRegionalResult.transferState.regionalSeasonResults[4].region = "Iberia";
+    expect(parseCareer(JSON.stringify(duplicateRegionalResult))).toBeNull();
+    const invalidRegionalSlots = JSON.parse(serializeCareer(save));
+    invalidRegionalSlots.transferState.regionalSeasonResults[0].slots = 4;
+    expect(parseCareer(JSON.stringify(invalidRegionalSlots))).toBeNull();
+    const missingRegionalResult = JSON.parse(serializeCareer(save));
+    missingRegionalResult.transferState.regionalSeasonResults.pop();
+    expect(parseCareer(JSON.stringify(missingRegionalResult))).toBeNull();
     expect(parseCareer("{broken")).toBeNull();
     expect(parseCareer(null)).toBeNull();
   });
