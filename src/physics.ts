@@ -269,7 +269,7 @@ export function traceProjectile(from: Vec3, to: Vec3, objects: MapObject[], init
       damageBefore,
       damageAfter: remainingDamage,
       penetrated,
-      objectDamage: hit.object.destructible ? Math.min(hit.object.health ?? 0, damageBefore * 0.35) : 0,
+      objectDamage: hit.object.destructible ? Math.min(hit.object.health ?? 100, damageBefore * 0.35) : 0,
     });
     if (!penetrated || remainingDamage < 1) {
       return {

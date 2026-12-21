@@ -230,6 +230,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   let homeLossStreak = 1;
   let awayLossStreak = 1;
   const approachHistory: Partial<Record<RoundApproach, number>> = {};
+  // Durabilidade persistente: coberturas danificadas continuam danificadas nas rondas seguintes.
+  const objectHealth = new Map(mapObjects.map(object => [object.id, object.health ?? (object.destructible ? 100 : Number.POSITIVE_INFINITY)]));
   let homeCash: Record<string, number> = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
   let awayCash: Record<string, number> = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
   let homeInventory: Record<string, PlayerInventory> = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
@@ -346,8 +348,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
-    // A durabilidade dos objetos persiste entre disparos e rondas da mesma partida.
-    const objectHealth = new Map(mapObjects.map(object => [object.id, object.health ?? Number.POSITIVE_INFINITY]));
+    // A durabilidade é partilhada pela partida e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
         .map((player, index) => ({ player, weight: weights[index] }))
