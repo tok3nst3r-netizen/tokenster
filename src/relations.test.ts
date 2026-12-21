@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { generatePlayerContactReply } from "./relations";
+
+describe("player contact dialogue", () => {
+  it("responds to salary and contract proposals from free agents", () => {
+    expect(generatePlayerContactReply("Nyx", "Qual é o teu salário pretendido?", "free-agent")).toContain("salário");
+  });
+
+  it("keeps youth conversations focused on development", () => {
+    expect(generatePlayerContactReply("Kestrel", "Vamos falar de salário e dinheiro", "prospect")).toContain("plano de desenvolvimento");
+    expect(generatePlayerContactReply("Kestrel", "Como funciona o treino?", "academy")).toContain("plano de treino");
+  });
+
+  it("answers questions about the competitive project", () => {
+    expect(generatePlayerContactReply("Vanta", "Quero explicar o projeto da equipa", "contracted")).toContain("objetivos competitivos");
+  });
+
+  it("does not imply an already contracted player is available", () => {
+    expect(generatePlayerContactReply("Sable", "Estás disponível para assinar?", "contracted")).toContain("Já estou comprometido");
+  });
+
+  it("rejects empty messages", () => {
+    expect(() => generatePlayerContactReply("Nyx", " ", "free-agent")).toThrow("obrigatórios");
+  });
+});
