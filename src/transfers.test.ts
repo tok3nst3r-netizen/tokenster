@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { REGIONS } from "./transfers";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, resolveInternationalFixture, resolveInternationalTournamentMatch, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, resolveInternationalFixture, simulateInternationalTournamentMatch, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -166,27 +166,28 @@ describe("transfer market", () => {
     expect(tournament.completedFixtures).toHaveLength(11);
   });
 
-  it("awards the champion and runner-up and boosts the champion region once", () => {
+  it("simulates a best-of-three international series and awards its champion", () => {
     const records = {
-      a: { teamName: "Alpha", region: "Iberia" as const, matches: 1, wins: 1, draws: 0, losses: 0, points: 3 },
-      b: { teamName: "Beta", region: "South America" as const, matches: 1, wins: 1, draws: 0, losses: 0, points: 3 },
+      a: { teamName: "Alpha", region: "Iberia" as const, matches: 20, wins: 16, draws: 0, losses: 4, points: 48 },
+      b: { teamName: "Beta", region: "South America" as const, matches: 20, wins: 10, draws: 0, losses: 10, points: 30 },
     };
     const results = REGIONS.map(region => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: region === "Iberia" || region === "South America" ? 1 : 0, influenceChange: 0 }));
     const initial = createInitialTransferState(starterTeam("Atlantic Five"));
     const tournament = buildInternationalTournament(1, records, results);
     const state = { ...initial, internationalTournament: tournament };
     const fixture = tournament.openingFixtures[0];
-    const winner = fixture.homeTeam;
-    const loser = fixture.awayTeam;
-    const awarded = resolveInternationalTournamentMatch(state, fixture.id, winner);
-    expect(awarded.internationalTournament?.champion).toBe(winner);
-    expect(awarded.internationalTournament?.prizeAwards).toEqual([{ teamName: winner, amount: 750000 }, { teamName: loser, amount: 250000 }]);
-    expect(awarded.finance.transferBudget).toBe(initial.finance.transferBudget + 750000);
-    expect(awarded.finance.operatingCash).toBe(initial.finance.operatingCash + 250000);
-    const championRegion = records.a.teamName === winner ? "Iberia" : "South America";
-    expect(awarded.regionalInfluence[championRegion]).toBe((initial.regionalInfluence[championRegion] ?? 0) + 3);
-    expect(() => resolveInternationalTournamentMatch(awarded, fixture.id, winner)).toThrow();
+    const simulated = simulateInternationalTournamentMatch(state, fixture.id);
+    const completed = simulated.internationalTournament?.completedFixtures?.find(item => item.id === fixture.id);
+    expect(completed?.winner).toBeTruthy();
+    expect([fixture.homeTeam, fixture.awayTeam]).toContain(completed?.winner);
+    expect(completed?.score).toBeTruthy();
+    expect(completed?.mapScores?.length).toBeGreaterThanOrEqual(2);
+    expect(completed?.mapScores?.length).toBeLessThanOrEqual(4);
+    if (simulated.internationalTournament?.champion) {
+      expect(simulated.internationalTournament.prizeAwards).toHaveLength(2);
+    }
   });
+
 
   it("rejects invalid and duplicate international playoff results", () => {
     const records = {

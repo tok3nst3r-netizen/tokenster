@@ -1,4 +1,4 @@
-import type { Player, Team } from "./engine";
+import { MAPS, simulateMatch, starterTeam, type Player, type Team } from "./engine";
 
 export type Contract = { playerId: string; salary: number; years: number; signingBonus: number; monthsRemaining: number; potential: number };
 export type ContractStatus = "expired" | "expiring" | "active";
@@ -23,7 +23,7 @@ export type RegionalClubRecord = { matches: number; wins: number; draws: number;
 export type InternationalClubRecord = RegionalClubRecord & { teamName: string; region: Region };
 export type InternationalQualifiedClub = InternationalClubRecord & { seed: number; regionalSlot: number };
 export type InternationalTournamentRound = "Ronda de 12" | "Quartos de final" | "Semifinais" | "Final";
-export type InternationalTournamentFixture = { id: string; round: InternationalTournamentRound; homeTeam: string; awayTeam: string; status: "scheduled" | "completed"; winner?: string };
+export type InternationalTournamentFixture = { id: string; round: InternationalTournamentRound; homeTeam: string; awayTeam: string; status: "scheduled" | "completed"; winner?: string; score?: [number, number]; mapScores?: { map: string; score: [number, number] }[] };
 export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[]; completedFixtures?: InternationalTournamentFixture[]; champion?: string; prizeAwards?: { teamName: string; amount: number }[] };
 export function buildInternationalTournament(season: number, clubRecords: Record<string, InternationalClubRecord> | undefined, regionalResults: RegionalInternationalResult[] | undefined): InternationalTournament {
   if (!Number.isInteger(season) || season < 1) throw new Error("Época do torneio inválida.");
@@ -149,10 +149,71 @@ export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyW
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonResults?: RegionalInternationalResult[]; internationalClubRecords?: Record<string, InternationalClubRecord>; internationalSeasonClubRecords?: Record<string, InternationalClubRecord>; internationalTournament?: InternationalTournament; regionalSeason?: number };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 
-export function resolveInternationalTournamentMatch(state: TransferState, fixtureId: string, winnerTeam: string): TransferState {
-  if (!state.internationalTournament) throw new Error("Não existe um torneio internacional ativo.");
-  const tournament = resolveInternationalFixture(state.internationalTournament, fixtureId, winnerTeam);
-  if (!tournament.champion || state.internationalTournament.champion) return { ...state, internationalTournament: tournament };
+function internationalSimulationTeam(club: InternationalQualifiedClub): Team {
+  const team = starterTeam(club.teamName);
+  const winRate = club.matches > 0 ? club.wins / club.matches : 0.5;
+  const form = Math.max(-8, Math.min(8, (winRate - 0.5) * 16));
+  const experience = Math.min(5, Math.log2(club.matches + 1));
+  const players = team.players.map((player, index) => {
+    const roleAdjustment = index === 0 ? 1 : index === 2 ? 2 : 0;
+    const adjustment = form + experience * 0.35 + roleAdjustment;
+    return {
+      ...player,
+      aim: Math.max(45, Math.min(99, player.aim + adjustment)),
+      gamesense: Math.max(45, Math.min(99, player.gamesense + form * 0.65 + experience)),
+      utility: Math.max(45, Math.min(99, player.utility + form * 0.4 + experience * 0.7)),
+      consistency: Math.max(45, Math.min(99, player.consistency + form * 0.55 + experience * 0.5)),
+    };
+  });
+  return { ...team, rating: Math.max(40, Math.min(99, 65 + form + experience)), players };
+}
+
+export function simulateInternationalTournamentMatch(state: TransferState, fixtureId: string): TransferState {
+  const tournament = state.internationalTournament;
+  if (!tournament) throw new Error("Não existe um torneio internacional ativo.");
+  const fixture = tournament.openingFixtures.find(item => item.id === fixtureId);
+  if (!fixture || fixture.status !== "scheduled") throw new Error("Confronto inexistente ou já concluído.");
+  const homeClub = tournament.qualifiedClubs.find(club => club.teamName === fixture.homeTeam);
+  const awayClub = tournament.qualifiedClubs.find(club => club.teamName === fixture.awayTeam);
+  if (!homeClub || !awayClub) throw new Error("Não foi possível encontrar os dados desportivos das equipas.");
+  const home = internationalSimulationTeam(homeClub);
+  const away = internationalSimulationTeam(awayClub);
+  const mapOffset = (tournament.completedFixtures?.length ?? 0) % MAPS.length;
+  const mapScores: { map: string; score: [number, number] }[] = [];
+  let homeMaps = 0;
+  let awayMaps = 0;
+  for (let mapIndex = 0; mapIndex < 3 && homeMaps < 2 && awayMaps < 2; mapIndex++) {
+    const map = MAPS[(mapOffset + mapIndex + fixture.id.length) % MAPS.length];
+    const result = simulateMatch(home, away, map);
+    if (result.winner === "home") homeMaps++;
+    else if (result.winner === "away") awayMaps++;
+    mapScores.push({ map, score: result.score });
+  }
+  // O motor pode terminar um mapa empatado após o limite de overtime; a série continua para decidir o vencedor.
+  if (homeMaps === awayMaps) {
+    const deciding = simulateMatch(home, away, MAPS[(mapOffset + 3 + fixture.id.length) % MAPS.length]);
+    if (deciding.winner === "home") homeMaps++;
+    else if (deciding.winner === "away") awayMaps++;
+    mapScores.push({ map: deciding.map, score: deciding.score });
+  }
+  const winnerTeam = homeMaps > awayMaps ? fixture.homeTeam : fixture.awayTeam;
+  const resolved = resolveInternationalFixture(tournament, fixtureId, winnerTeam);
+  const completedFixtures = (resolved.completedFixtures ?? []).map(item => item.id === fixtureId
+    ? { ...item, score: [homeMaps, awayMaps] as [number, number], mapScores }
+    : item);
+  const updated = { ...state, internationalTournament: { ...resolved, completedFixtures } };
+  return awardInternationalTournamentChampion(updated, fixtureId);
+}
+
+function awardInternationalTournamentChampion(state: TransferState, fixtureId: string): TransferState {
+  const tournament = state.internationalTournament!;
+  if (!tournament.champion || state.internationalTournament?.prizeAwards?.length) return state;
+  const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
+  if (!finalFixture) return state;function awardInternationalTournamentChampion(state: TransferState, fixtureId: string): TransferState {
+  const tournament = state.internationalTournament!;
+  if (!tournament.champion || tournament.prizeAwards?.length) return state;
+  const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
+  if (!finalFixture) return state;
   const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
   if (!finalFixture) return { ...state, internationalTournament: tournament };
   const runnerUp = finalFixture.homeTeam === tournament.champion ? finalFixture.awayTeam : finalFixture.homeTeam;
