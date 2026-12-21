@@ -26,6 +26,25 @@ describe("youth academy", () => {
     expect(result.alumni.some(player => player.id === "historic-alumni-0")).toBe(true);
     expect(result.alumni.some(player => player.id === "new-graduate" && player.age === 22)).toBe(true);
   });
+  it("makes elite potential prospects rare and keeps potential individualized", () => {
+    const academy = createInitialAcademy();
+    const potentials = academy.prospects.map(player => player.potential);
+    expect(new Set(potentials).size).toBeGreaterThan(1);
+    expect(potentials.filter(value => value >= 95).length).toBeLessThanOrEqual(1);
+    const discovered = Array.from({ length: 10 }, (_, index) => {
+      const state = { ...academy, eventsPlayed: index };
+      return discoverYouthProspect(state, "FACEIT").prospect.potential;
+    });
+    expect(discovered.every(value => value >= 70 && value <= 99)).toBe(true);
+  });
+  it("trains younger academy players faster than older players with the same development rate", () => {
+    const base = createInitialAcademy();
+    const young = { ...base.prospects[0], id: "young-training", age: 12, developmentRate: 1, focus: "aim" as const, aim: 60, potential: 99 };
+    const older = { ...young, id: "older-training", age: 20 };
+    const youngNext = advanceAcademyMonth({ ...base, prospects: [], members: [young] }).academy.members[0];
+    const olderNext = advanceAcademyMonth({ ...base, prospects: [], members: [older] }).academy.members[0];
+    expect((youngNext.aim - young.aim) + (youngNext.developmentProgress ?? 0)).toBeGreaterThanOrEqual((olderNext.aim - older.aim) + (olderNext.developmentProgress ?? 0));
+  });
   it("creates a deterministic intake with five prospects", () => {
     expect(createInitialAcademy().prospects).toHaveLength(5);
     expect(createInitialAcademy().prospects.every(player => player.age >= 9 && player.age <= 16)).toBe(true);

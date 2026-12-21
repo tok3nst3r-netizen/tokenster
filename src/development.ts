@@ -16,13 +16,26 @@ const overall = (player: Player) => player.aim * .34 + player.gamesense * .28 + 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 export function ageDevelopmentMultiplier(age = 24): number {
-  if (age <= 15) return 1.65;
-  if (age <= 17) return 1.5;
-  if (age <= 20) return 1.3;
-  if (age <= 23) return 1.1;
-  if (age <= 26) return 0.85;
-  if (age <= 29) return 0.6;
-  return 0.35;
+  if (age <= 12) return 1.65;
+  if (age <= 15) return 1.55;
+  if (age <= 17) return 1.4;
+  if (age <= 20) return 1.2;
+  if (age <= 23) return 1;
+  if (age <= 26) return 0.8;
+  if (age <= 29) return 0.55;
+  return 0.3;
+}
+
+export function potentialDevelopmentMultiplier(potential = 85): number {
+  if (potential >= 96) return 1.2;
+  if (potential >= 90) return 1.1;
+  if (potential >= 80) return 1;
+  return 0.85;
+}
+
+function growthCapacity(player: Player, focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency">): number {
+  const weight = { aim: .34, gamesense: .28, utility: .16, consistency: .22 }[focus];
+  return Math.max(0, Math.floor(((player.potential ?? 95) - overall(player)) / weight));
 }
 
 /** Awards individual development XP after each tournament match, weighted by opponent strength. */
@@ -48,7 +61,7 @@ export function recordMatchDevelopment(
     const performance = clamp((stats.rating - 0.75) * 24, 0, 18);
     const winBonus = teamWon ? 2 : 0;
     const ageMultiplier = ageDevelopmentMultiplier(player.age ?? 24);
-    const xp = Math.round((performance + winBonus) * difficultyMultiplier * eventMultiplier * ageMultiplier * 10) / 10;
+    const potentialMultiplier = potentialDevelopmentMultiplier(player.potential ?? 85);\n    const xp = Math.round((performance + winBonus) * difficultyMultiplier * eventMultiplier * ageMultiplier * potentialMultiplier * 10) / 10;
     const old = previous[player.id];
     const record: PlayerDevelopmentRecord = old?.season === season
       ? { ...old, competitionXp: { ...old.competitionXp } }
@@ -61,15 +74,15 @@ export function recordMatchDevelopment(
     record.lastBonus = xp;
     ledger[player.id] = record;
     bonuses[player.id] = xp;
-    // Every 100 XP grants one attribute point; the player's role determines the growth focus.
-    const availablePoints = Math.floor(record.annualXp / 100);
-    const alreadyApplied = Math.floor((record.annualXp - xp) / 100);
-    const growth = Math.min(Math.max(0, availablePoints - alreadyApplied), growthCapacity(player, focus));
-    if (!growth) return player;
     const focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency"> =
       player.role === "AWPer" || player.role === "Entry" ? "aim" :
       player.role === "IGL" || player.role === "Lurker" ? "gamesense" :
       player.role === "Support" ? "utility" : "consistency";
+    // Every 100 XP grants one attribute point, subject to the player's weighted overall ceiling.
+    const availablePoints = Math.floor(record.annualXp / 100);
+    const alreadyApplied = Math.floor((record.annualXp - xp) / 100);
+    const growth = Math.min(Math.max(0, availablePoints - alreadyApplied), growthCapacity(player, focus));
+    if (!growth) return player;
     return { ...player, [focus]: clamp(player[focus] + growth, 0, player.potential ?? 95) };
   });
   return { players: updatedPlayers, ledger, bonuses, enemyDifficulty: Math.round(enemyDifficulty * 10) / 10 };

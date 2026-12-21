@@ -1,5 +1,5 @@
 import type { Player, Team } from "./engine";
-import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from "./transfers";
+import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from "./transfers";\nimport { ageDevelopmentMultiplier } from "./development";
 
 export type TrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
 export type YouthPlayer = Player & {
@@ -52,7 +52,7 @@ export function createInitialAcademy(season = 1): AcademyState {
         id: `youth-${season}-${i + 1}`, name, role: roles[(i + season - 1) % roles.length],
         age: 9 + ((i * 3 + season * 2) % 8), aim: base + (i % 2) * 3, gamesense: base - 2 + (i % 3),
         utility: base - 4 + ((i + 1) % 4), consistency: base - 1 + (i % 4),
-        potential: Math.min(98, 76 + ((i * 5 + season * 2) % 19)), scouting: 15,
+        potential: [78, 82, 85, 89, 96][(i + season - 1) % 5], scouting: 15,
         focus: "aim", developmentRate: 1 + (i % 3) * 0.25,
         discoveryMode: (i + season) % 3 === 0 ? "FACEIT" : "Ranked",
         affiliationTeam: (i + season) % 4 === 0 ? scoutingClubs[(i + season) % scoutingClubs.length] : null,
@@ -88,7 +88,7 @@ export function discoverYouthProspect(academy: AcademyState, mode: YouthDiscover
     role: roles[Math.floor(roll(7) * roles.length)], age,
     aim: clamp(48 + performance * .35 + roll(8) * 8), gamesense: clamp(45 + performance * .34 + roll(9) * 9),
     utility: clamp(43 + performance * .32 + roll(10) * 10), consistency: clamp(46 + performance * .3 + roll(11) * 8),
-    potential: Math.min(99, 68 + Math.floor(performance * .27)), scouting: 10,
+    potential: Math.min(99, 70 + Math.floor(Math.pow(roll(15), 1.85) * 29) + Math.floor(performance / 45)), scouting: 10,
     focus: "aim", developmentRate: 1 + roll(12) * .5, discoveryMode: mode,
     affiliationTeam: linked ? scoutingClubs[Math.floor(roll(13) * scoutingClubs.length)] : null,
     region,
@@ -130,7 +130,7 @@ export function addUnplacedProspectsToFreeAgentMarket(state: TransferState, pros
   const freeAgents: MarketPlayer[] = uniqueProspects.map(player => {
     const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
     const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
-    const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
+    const askingSalary = Math.round((overall * 115 + 1_500 + Math.max(0, player.potential - overall) * 65) / 100) * 100;
     return { id: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], affiliationTeam: player.affiliationTeam ?? null, discoveryMode: player.discoveryMode, academyGraduate: true, generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
   });
   const combined = [...state.market, ...freeAgents];
@@ -181,12 +181,14 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
-    const chance = player.developmentRate;
-    const gain = (chance >= 1.5 || academy.coach) && player.age >= 14 ? 2 : 1;
-    const shouldGrow = player[focus] < player.potential;
-    if (!shouldGrow) return player;
+    const ageFactor = ageDevelopmentMultiplier(player.age);
+    const coachFactor = academy.coach ? 1 + Math.max(0, academy.coach.trainingBonus) / 100 : 1;
+    const progress = (player.developmentProgress ?? 0) + player.developmentRate * ageFactor * coachFactor * .72;
+    const gain = Math.floor(progress);
+    const shouldGrow = player[focus] < player.potential && gain > 0;
+    if (!shouldGrow) return { ...player, developmentProgress: player[focus] < player.potential ? progress : 0 };
     developed.push(player.id);
-    return { ...player, [focus]: Math.min(player.potential, clamp(player[focus] + gain)) };
+    return { ...player, [focus]: Math.min(player.potential, clamp(player[focus] + gain)), developmentProgress: progress - gain };
   });
   const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;
