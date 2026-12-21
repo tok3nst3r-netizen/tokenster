@@ -37,7 +37,7 @@ export type PostPlantContext = { bombStatus: "planted"; site: "A" | "B"; bombTim
 export type FailedEntryContext = { bombStatus: "not-planted"; bombPossession: boolean; bombLocation: "T-carrier" | "contested" | "CT-controlled"; timeRemainingSeconds: number; siteAttempted: "A" | "B"; tAliveEstimate: number; ctAliveEstimate: number };
 export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boolean; bombOutcome?: "exploded" | "defused"; homeSurvivors: number; awaySurvivors: number; recoverableEnemyWeapons: number; canInterceptExit: boolean };
 
-export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; alive: boolean; carryingBomb?: boolean };
+export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
 export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
@@ -285,7 +285,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const isHome = home.players.some(member => member.id === player.id);
       const playerSide = isHome ? homeSide : awaySide;
       const spawn = playerSide === "T" ? mapProfile.attackSpawns.T : mapProfile.attackSpawns.CT;
-      return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), alive: true };
+      const inventory = isHome ? homeInventory[player.id] : awayInventory[player.id];
+      return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), alive: true, weapon: inventory?.weapon ?? null, armor: inventory?.armor ?? null, utility: [...(inventory?.utility ?? [])] };
     });
     const bombCarrier = (homeSide === "T" ? home.players : away.players)[2] ?? (homeSide === "T" ? home.players : away.players)[0];
     const visualBomb = () => {
@@ -338,8 +339,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombSitePoint = mapProfile.sites[bombSite];
     const availableUtilities = [...home.players.map(player => ({ player, inventory: homeInventory[player.id], side: homeSide })), ...away.players.map(player => ({ player, inventory: awayInventory[player.id], side: awaySide }))]
       .flatMap(entry => entry.inventory.utility.map((utility, index) => ({ ...entry, utility, index })))
-      .filter(entry => /smoke|flash|he|molotov|incendiary/i.test(entry.utility));
-    const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary/i.test(id) ? "incendiary" : "he";
+      .filter(entry => /smoke|flash|he|molotov|incendiary|fire/i.test(entry.utility));
+    const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : "he";
     const activeEffects: TacticalEffect[] = [];
     for (const [utilityIndex, entry] of availableUtilities.slice(0, 4).entries()) {
       const owner = visualPlayers.find(player => player.id === entry.player.id);
@@ -347,6 +348,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const kind = classifyUtility(entry.utility);
       const target = [clamp(bombSitePoint[0] + (utilityIndex % 2 ? -7 : 7), 3, 97), clamp(bombSitePoint[1] + (utilityIndex - 1.5) * 5, 3, 97)] as [number, number];
       entry.inventory.utility.splice(entry.index, 1);
+      owner.utility = [...entry.inventory.utility];
       for (const progress of [0.25, 0.5, 0.75, 1]) {
         yield { type: "visual", frame: {
           round: roundNo, elapsedSeconds: 48 + utilityIndex * 2 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
