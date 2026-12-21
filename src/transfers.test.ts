@@ -74,6 +74,13 @@ describe("transfer market", () => {
     expect(next.state.market.some(player => player.id.startsWith("regular-"))).toBe(false);
   });
 
+  it("uses the first represented region as a deterministic tie-break for mixed rosters", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const winner = awardRegionalInfluence(state, ["PT", "FR"], 1);
+    expect(winner.regionalInfluence.Iberia).toBe(1);
+    expect(winner.regionalInfluence["Central Europe"]).toBe(0);
+  });
+
   it("rewards tournament winners with persistent regional influence", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const winner = awardRegionalInfluence(state, ["PT", "ES", "PT"], 3);
