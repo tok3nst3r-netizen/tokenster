@@ -231,7 +231,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     yield* playRound(homeSide);
   }
 
-  while (score[0] === score[1] && overtimeCount < 10) {
+  while (score[0] === score[1] && overtimeCount < 100) {
     overtimeCount++;
     const otStart = score[0];
     for (let i = 0; i < 6; i++) {

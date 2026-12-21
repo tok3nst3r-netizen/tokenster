@@ -207,18 +207,14 @@ export function simulateInternationalTournamentMatch(state: TransferState, fixtu
 
 function awardInternationalTournamentChampion(state: TransferState, fixtureId: string): TransferState {
   const tournament = state.internationalTournament!;
-  if (!tournament.champion || state.internationalTournament?.prizeAwards?.length) return state;
-  const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
-  if (!finalFixture) return state;function awardInternationalTournamentChampion(state: TransferState, fixtureId: string): TransferState {
-  const tournament = state.internationalTournament!;
   if (!tournament.champion || tournament.prizeAwards?.length) return state;
   const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
   if (!finalFixture) return state;
-  const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
-  if (!finalFixture) return { ...state, internationalTournament: tournament };
   const runnerUp = finalFixture.homeTeam === tournament.champion ? finalFixture.awayTeam : finalFixture.homeTeam;
   const championRegion = tournament.qualifiedClubs.find(club => club.teamName === tournament.champion)?.region;
-  const regionalInfluence = championRegion ? { ...state.regionalInfluence, [championRegion]: Math.min(30, regionalInfluenceLevel(state.regionalInfluence, championRegion) + 3) } : state.regionalInfluence;
+  const regionalInfluence = championRegion
+    ? { ...state.regionalInfluence, [championRegion]: Math.min(30, regionalInfluenceLevel(state.regionalInfluence, championRegion) + 3) }
+    : state.regionalInfluence;
   return {
     ...state,
     regionalInfluence,
