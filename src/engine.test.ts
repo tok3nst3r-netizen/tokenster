@@ -85,7 +85,10 @@ describe("simulateMatch", () => {
       expect(midRound.value.context?.utilityChargesRemaining).toBeGreaterThanOrEqual(0);
       expect(midRound.value.context?.utilityChargesRemaining).toBeLessThanOrEqual(5);
     }
-    const firstRound = flow.next({ midRoundApproach: "rotate-b" });
+    let firstRound = flow.next({ midRoundApproach: "rotate-b" });
+    if (!firstRound.done && firstRound.value.type === "choose" && firstRound.value.phase === "afterplant") {
+      firstRound = flow.next({ postPlantAction: "retake" });
+    }
     expect(firstRound.done).toBe(false);
     expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
     const roundLog = "type" in firstRound.value && firstRound.value.type === "round" ? firstRound.value.log : undefined;
