@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMobilityImpact, calculateFallDamage, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
+import { applyMobilityImpact, calculateFallDamage, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, getActiveMapObjects, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -135,6 +135,14 @@ describe("map props, cover and projectile interaction", () => {
     expect(result.impacts.map(hit => hit.objectId)).toEqual(["near", "far"]);
     expect(result.impacts[1].damageBefore).toBeLessThan(result.impacts[0].damageBefore);
     expect(result.remainingDamage).toBeLessThan(100);
+  });
+
+  it("removes destroyed cover from subsequent map interactions", () => {
+    const objects = [crate, { ...crate, id: "solid", destructible: false }];
+    const health = new Map([["crate-a", 0], ["solid", Number.POSITIVE_INFINITY]]);
+    const active = getActiveMapObjects(objects, health);
+    expect(active.map(object => object.id)).toEqual(["solid"]);
+    expect(getActiveMapObjects([crate]).map(object => object.id)).toEqual(["crate-a"]);
   });
 
   it("does not apply object damage when the prop is indestructible", () => {
