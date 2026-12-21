@@ -76,6 +76,22 @@ check("dual independent reviewers and map/pause contract", () => {
   return "Dois pareceres independentes e contrato de ronda documentados";
 });
 
+check("full-round tactical map replay is integrated", () => {
+  const engine = readFileSync("src/engine.ts", "utf8");
+  const app = readFileSync("src/App.tsx", "utf8");
+  const tests = readFileSync("src/engine.test.ts", "utf8");
+  if (!engine.includes('type: "visual"') || !engine.includes("TacticalProjectile") || !engine.includes("TacticalEffect")) {
+    throw new Error("O motor não emite quadros de movimento e utilitários para o mapa.");
+  }
+  if (!app.includes("tactical-replay") || !app.includes("visualPlayback") || !app.includes("SIMULAÇÃO PAUSADA")) {
+    throw new Error("A interface não reproduz o mapa animado nem pausa antes da decisão.");
+  }
+  if (!tests.includes("emits live 2D movement, grenade flight and utility-effect frames")) {
+    throw new Error("Teste da reprodução de movimentos e granadas em falta.");
+  }
+  return "Motor, mapa 2D animado e teste de eventos ligados";
+});
+
 check("coach decision pause is visible and flow remains test-covered", () => {
   const app = readFileSync("src/App.tsx", "utf8");
   const engineTests = readFileSync("src/engine.test.ts", "utf8");
