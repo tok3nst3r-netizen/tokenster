@@ -15,6 +15,15 @@ export type SerializedMapGeometry = {
   floorRegions: Array<{ minX: number; maxX: number; minY: number; maxY: number; height: number }>;
   /** Optional triangular walkable surfaces for ramps and sloped connectors. */
   floorPlanes?: SerializedFloorPlane[];
+  /** Explicit human QA gate: geometry is not certified merely because JSON parses. */
+  validation: {
+    collision: "passed" | "pending";
+    visibility: "passed" | "pending";
+    movement: "passed" | "pending";
+    landmarks: "passed" | "pending";
+    comparedToGameBuild: string;
+    reviewer: string;
+  };
 };
 
 const finite = (value: number) => Number.isFinite(value);
@@ -33,6 +42,13 @@ export function validateSerializedMapGeometry(data: SerializedMapGeometry): stri
   if (!data.sourceBuild.trim()) errors.push("Build do CS2 não identificada.");
   if (!data.sourceHash.trim()) errors.push("Hash da exportação em falta.");
   if (data.coordinateSystem !== "source2-world-units") errors.push("As coordenadas têm de estar em unidades do mundo Source 2.");
+  if (!data.validation || !["collision", "visibility", "movement", "landmarks"].every(
+    key => data.validation[key as keyof typeof data.validation] === "passed"
+  )) errors.push("Mapa não certificado: colisões, visibilidade, movimento e pontos táticos têm de passar validação no jogo.");
+  if (!data.validation?.comparedToGameBuild?.trim() || data.validation.comparedToGameBuild !== data.sourceBuild) {
+    errors.push("A validação tem de corresponder à mesma build do CS2 da exportação.");
+  }
+  if (!data.validation?.reviewer?.trim()) errors.push("Identificação do responsável pela validação em falta.");
   if (!Array.isArray(data.walls) || !Array.isArray(data.objects) || !Array.isArray(data.floorRegions)) errors.push("Geometria de paredes, objetos ou pisos inválida.");
   if (!data.tacticalAnchors || !["siteA", "siteB", "mid", "attackSpawn", "defendSpawn"].every(key => isVec3(data.tacticalAnchors[key as keyof MapTacticalAnchors]))) {
     errors.push("Faltam pontos de referência táticos extraídos do mapa.");
