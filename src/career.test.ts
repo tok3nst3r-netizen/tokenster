@@ -113,11 +113,14 @@ describe("career progression", () => {
     const save: CareerSave = {
       schema: 2, academy, savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
       history: [], result: null, map: "Mirage", buyStrategy: "balanced",
-      manualLoadout: {}, clock: { season: 1, month: 1 },
+      manualLoadout: {}, clock: { season: 1, month: 1 }, conversationHistory: { "prospect-1": "TU: Olá\\nNyx: Vamos conversar." },
     };
     expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");
     expect(parseCareer(serializeCareer(save))?.transferState.regionalSeasonResults?.reduce((sum, item) => sum + item.slots, 0)).toBe(12);
     expect(parseCareer(serializeCareer(save))?.academy.members[0].scoutingAffiliationTeam).toBe("Nexus Academy");
+    expect(parseCareer(serializeCareer(save))?.conversationHistory?.["prospect-1"]).toContain("Vamos conversar");
+    const invalidConversation = { ...JSON.parse(serializeCareer(save)), conversationHistory: { "prospect-1": "x".repeat(12001) } };
+    expect(parseCareer(JSON.stringify(invalidConversation))).toBeNull();
     const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;
     legacy.schema = 1; delete legacy.academy;
     const migrated = parseCareer(JSON.stringify(legacy));
