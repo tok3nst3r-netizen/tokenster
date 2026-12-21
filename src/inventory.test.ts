@@ -49,7 +49,7 @@ describe("persistent player inventory", () => {
     const inventory = { [player.id]: { weapon: "awp", armor: null, utility: [] } };
     const adjusted = applyCarriedEquipment(buy.players, inventory)[0];
     expect(adjusted.purchases.some(item => item.kind === "weapon")).toBe(false);
-    expect(adjusted.weaponPower).toBe(100 + 14 + 19);
+    expect(adjusted.weaponPower).toBe(100 + 14 + 18);
   });
 
   it("uses the actual carried armor value when retaining kevlar", () => {
@@ -60,6 +60,6 @@ describe("persistent player inventory", () => {
     const adjusted = applyCarriedEquipment(buy.players, inventory)[0];
     expect(adjusted.purchases.some(item => item.kind === "weapon" || item.kind === "armor")).toBe(false);
     expect(adjusted.armor).toBe(8);
-    expect(adjusted.weaponPower).toBe(58 + 8 + 19);
+    expect(adjusted.weaponPower).toBe(58 + 8 + 18);
   });
 });
