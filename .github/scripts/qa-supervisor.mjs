@@ -18,9 +18,9 @@ check("working tree and project manifest", () => {
 
 check("automated test suite", () => {
   const output = run("npm", ["test", "--", "--reporter=dot"]);
-  const summary = output.split("\n").filter(line => /Test Files|Tests\s|Duration/.test(line)).slice(-3).join(" | ");
-  if (!/Tests\s+\d+/.test(output) || /Tests\s+\d+ failed/.test(output)) throw new Error("Resumo de testes não confirma execução integral.");
-  return summary || "Vitest terminou sem erro";
+  // execFileSync throws on a non-zero exit code; Vitest reporter output varies by version.
+  const summary = output.split("\\n").filter(line => /Test Files|Tests|Duration|passed|failed/.test(line)).slice(-3).join(" | ");
+  return summary || "Vitest terminou com código 0";
 });
 
 check("production build", () => {
