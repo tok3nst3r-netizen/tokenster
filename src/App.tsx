@@ -5,7 +5,7 @@ import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, regionalInternationalSlots, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics } from "./tactics";
-import { generatePlayerContactReply } from "./relations";
+import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
@@ -120,7 +120,7 @@ export default function App() {
     try {
       const context = selectedProspect ? "prospect" : selectedFreeAgent ? "free-agent" : selectedAcademyPlayer ? "academy" : "contracted";
       const reply = generatePlayerContactReply(selectedPlayer.name, message, context);
-      const transcript = `${conversationHistory[selectedPlayer.id] ? `${conversationHistory[selectedPlayer.id]}\n` : ""}TU: ${message}\n${reply}`.slice(-12000);
+      const transcript = appendPlayerMessageTranscript(conversationHistory[selectedPlayer.id] ?? "", message, reply);
       setConversationHistory(old => ({ ...old, [selectedPlayer.id]: transcript }));
       setConversationReply(transcript);
       setConversationInput("");
