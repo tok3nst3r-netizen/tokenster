@@ -182,10 +182,22 @@ export function movementSpeed(state: MovementState): number {
 export type Vec3 = { x: number; y: number; z: number };
 export type MapWall = { start: Vec3; end: Vec3; bottom: number; top: number; material?: "concrete" | "metal" | "wood" | "glass" };
 export type SmokeVolume = { center: Vec3; radius: number; bottom: number; top: number; expiresAtTick: number };
+export type MapTacticalAnchors = {
+  siteA: Vec3;
+  siteB: Vec3;
+  mid: Vec3;
+  /** Approximate attack/defence spawn anchors exported in Source 2 world units. */
+  attackSpawn: Vec3;
+  defendSpawn: Vec3;
+};
 export type MapCollisionGeometry = {
   id: string;
+  /** Geometry coordinates must be Source 2 world units; do not normalize to 0..100. */
+  coordinateSystem: "source2-world-units";
   walls: MapWall[];
   objects?: MapObject[];
+  /** Tactical landmarks extracted from the same map build as the collision mesh. */
+  tacticalAnchors?: MapTacticalAnchors;
   floorHeight: (x: number, y: number) => number | undefined;
 };
 export type VisibilityResult = { visible: boolean; blockedBy: "wall" | "smoke" | null; distance: number };

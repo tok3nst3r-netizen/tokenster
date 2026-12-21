@@ -108,13 +108,18 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
-  const geometry = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
-  const site = geometry.sites[lane === "mid" ? "A" : lane];
-  const base = lane === "mid" ? geometry.mid : site;
-  const attack: TacticalPosition = { x: base[0] + (-8 + Math.random() * 12) * attackerMobility, y: base[1] + (-10 + Math.random() * 20) * attackerMobility, facing: 0, lane };
-  const defence: TacticalPosition = { x: base[0] + (8 + Math.random() * 10) * defenderMobility, y: base[1] + (-10 + Math.random() * 20) * defenderMobility, facing: 180, lane };
-  if (side === "CT") { attack.facing = 180; defence.facing = 0; }
+function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, movementGeometry?: MapCollisionGeometry): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+  const anchors = movementGeometry?.coordinateSystem === "source2-world-units" ? movementGeometry.tacticalAnchors : undefined;
+  const legacy = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
+  const anchor = anchors ? anchors[lane === "A" ? "siteA" : lane === "B" ? "siteB" : "mid"] : undefined;
+  const baseX = anchor?.x ?? (lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0]);
+  const baseY = anchor?.y ?? (lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1]);
+  // Source 2 geometry uses world units; the old 0..100 layout is retained only as a tactical fallback.
+  const scale = anchor ? 1 : 0.01;
+  const spread = anchor ? 160 : 8;
+  const attackSign = side === "T" ? -1 : 1;
+  const attack: TacticalPosition = { x: baseX + attackSign * spread + (Math.random() - 0.5) * spread * 0.35 * attackerMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * attackerMobility, facing: side === "T" ? 0 : 180, lane };
+  const defence: TacticalPosition = { x: baseX - attackSign * spread + (Math.random() - 0.5) * spread * 0.25 * defenderMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * defenderMobility, facing: side === "T" ? 180 : 0, lane };
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
@@ -372,7 +377,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const mobilityFactor = (state: MovementState) => (state.mobilityUntilTick ?? -1) >= simulationTick ? state.mobilityMultiplier ?? 1 : 1;
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState));
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), movementGeometry);
       // Pequena janela de movimento real a 64 Hz antes do primeiro disparo:
       // o atacante fecha distância e o defensor pode fazer strafe enquanto mantém o ângulo.
       let attackerMotion: MovementState = { ...attackerState, x: positions.attacker.x, y: positions.attacker.y, z: 0, grounded: true };
