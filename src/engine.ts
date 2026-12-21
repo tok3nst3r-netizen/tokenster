@@ -66,7 +66,7 @@ export type MatchResult = {
   overtimeCount: number;
   map: string;
   durationMinutes: number;
-  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number; bombDamage?: number; shotsFired: number; shotsHit: number; damageDealt: number; headshots: number }>;
+  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number; bombDamage?: number; shotsFired: number; shotsHit: number; damageDealt: number; headshots: number; positionalErrors: number; backstabKills: number }>;
   finalEconomy: { home: Record<string, number>; away: Record<string, number> };
   finalInventory: { home: Record<string, PlayerInventory>; away: Record<string, PlayerInventory> };
 };
@@ -79,6 +79,55 @@ export function calculateBombDamage(distanceMeters: number, hasArmor: boolean): 
   const distance = clamp(distanceMeters, 0, 2500);
   const rawDamage = Math.round(500 * Math.exp(-distance / 500));
   return Math.round(rawDamage * (hasArmor ? 0.5 : 1));
+}
+
+export type TacticalPosition = { x: number; y: number; facing: number; lane: "A" | "B" | "mid" | "rotate" };
+type MapGeometry = { sites: { A: [number, number]; B: [number, number] }; mid: [number, number]; attackSpawns: Record<Side, [number, number]>; defendSpawns: Record<Side, [number, number]> };
+const MAP_GEOMETRY: Record<string, MapGeometry> = {
+  Ancient: { sites: { A: [82, 24], B: [82, 76] }, mid: [50, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [68, 50] } },
+  Anubis: { sites: { A: [78, 20], B: [78, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+  Cache: { sites: { A: [80, 22], B: [80, 78] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+  "Dust II": { sites: { A: [84, 18], B: [84, 82] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+  Inferno: { sites: { A: [82, 20], B: [82, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+  Mirage: { sites: { A: [82, 20], B: [82, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+  Nuke: { sites: { A: [80, 22], B: [80, 78] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
+};
+const distance2D = (a: TacticalPosition, b: TacticalPosition) => Math.hypot(a.x - b.x, a.y - b.y);
+const bearingDegrees = (from: TacticalPosition, to: TacticalPosition) => (Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI + 360) % 360;
+const angleDifference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+/** Mede surpresa de flanco e exposição com base na geometria e orientação dos jogadores. */
+export function calculatePositioningAdvantage(attacker: TacticalPosition, defender: TacticalPosition): { distance: number; behindAngle: number; isBehind: boolean; surprise: number } {
+  const distance = distance2D(attacker, defender);
+  const approachAngle = bearingDegrees(defender, attacker);
+  const behindAngle = angleDifference(approachAngle, defender.facing);
+  const isBehind = behindAngle >= 125;
+  const surprise = isBehind ? clamp((behindAngle - 125) / 55, 0, 1) : 0;
+  return { distance, behindAngle, isBehind, surprise };
+}
+
+/** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
+function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+  const geometry = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
+  const site = geometry.sites[lane === "mid" ? "A" : lane];
+  const base = lane === "mid" ? geometry.mid : site;
+  const attack: TacticalPosition = { x: base[0] - 8 + Math.random() * 12, y: base[1] - 10 + Math.random() * 20, facing: 0, lane };
+  const defence: TacticalPosition = { x: base[0] + 8 + Math.random() * 10, y: base[1] - 10 + Math.random() * 20, facing: 180, lane };
+  if (side === "CT") { attack.facing = 180; defence.facing = 0; }
+  // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
+  const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
+  const positioningError = Math.random() < positioningErrorChance;
+  if (positioningError) {
+    defence.facing = (defence.facing + (Math.random() < 0.5 ? 90 : -90) + 360) % 360;
+    defence.x += (Math.random() - 0.5) * 18;
+    defence.y += (Math.random() - 0.5) * 18;
+  }
+  // Lurkers podem chegar por um corredor lateral, procurando o ângulo cego.
+  if (attacker.role === "Lurker" && Math.random() < 0.42) {
+    attack.x += side === "T" ? 12 : -12;
+    attack.y += Math.random() < 0.5 ? -18 : 18;
+  }
+  return { attacker: attack, defender: defence, positioningError };
 }
 
 export type HitZone = "head" | "chest" | "stomach" | "legs";
@@ -171,7 +220,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   const rounds: RoundLog[] = [];
   const allPlayers = [...home.players, ...away.players];
   const stats: MatchResult["playerStats"] = Object.fromEntries(
-    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1, bombDamage: 0, shotsFired: 0, shotsHit: 0, damageDealt: 0, headshots: 0 }]),
+    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1, bombDamage: 0, shotsFired: 0, shotsHit: 0, damageDealt: 0, headshots: 0, positionalErrors: 0, backstabKills: 0 }]),
   );
   const strengths = [teamStrength(home), teamStrength(away)];
   const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
@@ -308,13 +357,19 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const victimInventory = home.players.some(member => member.id === victim.id) ? homeInventory[victim.id] : awayInventory[victim.id];
       const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
+      const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim);
+      const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
+      if (positions.positioningError) stats[victim.id].positionalErrors++;
+      const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
+
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let lethal = false;
       // Uma troca pode incluir vários disparos falhados e impactos não letais.
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
-        if (Math.random() > calculateShotAccuracy(killer.aim, killer.consistency, weaponId)) continue;
+        if (Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
         stats[killer.id].shotsHit++;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         if (zone === "head") stats[killer.id].headshots++;
