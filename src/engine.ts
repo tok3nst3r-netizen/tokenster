@@ -244,17 +244,22 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
+      // Jogadores eliminados deixam de poder conseguir kills ou assists nesta ronda.
+      const availableAttackers = attackingPlayers
+        .map((player, index) => ({ player, weight: weights[index] }))
+        .filter(entry => !killedIds.has(entry.player.id));
       const availableVictims = defendingPlayers.filter(player => !killedIds.has(player.id));
-      if (!availableVictims.length) return;
-      const killer = choose(attackingPlayers, weights);
+      if (!availableAttackers.length || !availableVictims.length) return;
+      const killer = choose(availableAttackers.map(entry => entry.player), availableAttackers.map(entry => entry.weight));
       const victim = choose(availableVictims, availableVictims.map(player => Math.max(1, player.gamesense * 0.35 + player.consistency * 0.25 + (player.role === "Entry" ? 4 : 0))));
       stats[killer.id].kills++;
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
-      // Nem todas as eliminações têm assistência; utilidade e jogo coletivo aumentam essa probabilidade.
-      if (Math.random() < clamp(0.35 + average(attackingPlayers.map(player => player.utility)) / 250, 0.35, 0.72)) {
-        const possibleAssisters = attackingPlayers.filter(player => player.id !== killer.id);
+      // Nem todas as eliminações têm assistência; apenas jogadores ainda vivos podem assistir.
+      const possibleAssisters = availableAttackers.map(entry => entry.player).filter(player => player.id !== killer.id);
+      const teamUtility = average(availableAttackers.map(entry => entry.player.utility));
+      if (possibleAssisters.length && Math.random() < clamp(0.35 + teamUtility / 250, 0.35, 0.72)) {
         const assister = choose(possibleAssisters, possibleAssisters.map(player => Math.max(1, player.gamesense + player.utility * 0.25)));
         stats[assister.id].assists++;
       }
