@@ -14,8 +14,9 @@ export type Player = {
   nationality?: string;
 };
 export type Team = { name: string; players: Player[]; rating: number };
-export type PrimaryRoundAction = "rush" | "contact" | "fake" | "hold" | "info-push" | "retake" | "save";
-export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; primaryAction?: PrimaryRoundAction; midRoundPrimaryAction?: PrimaryRoundAction; approach?: RoundApproach; midRoundApproach?: RoundApproach };
+export type PrimaryRoundAction = "rush" | "contact" | "fake" | "hold" | "info-push";
+export type PostPlantAction = "retake" | "save";
+export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; primaryAction?: PrimaryRoundAction; midRoundPrimaryAction?: PrimaryRoundAction; postPlantAction?: PostPlantAction; approach?: RoundApproach; midRoundApproach?: RoundApproach };
 function primaryActionEdge(action: PrimaryRoundAction | undefined, side: Side): number {
   if (!action) return 0;
   const edge: Record<PrimaryRoundAction, number> = {
@@ -30,7 +31,8 @@ function primaryActionEdge(action: PrimaryRoundAction | undefined, side: Side): 
   return edge[action];
 }
 export type MidRoundContext = { event: "contact" | "utility" | "information"; location: "A" | "B" | "mid"; timeRemainingSeconds: number; bombStatus: "not-planted"; friendlyAliveEstimate: number; enemiesSpotted: number; utilityChargesRemaining: number };
-export type MatchStep = { type: "choose"; phase: "start" | "mid"; round: number; side: Side; score: [number, number]; context?: MidRoundContext } | { type: "round"; log: RoundLog };
+export type PostPlantContext = { bombStatus: "planted"; site: "A" | "B"; bombTimerSeconds: 40; ctAliveEstimate: number; tAliveEstimate: number; defuseKitAvailable: boolean };
+export type MatchStep = { type: "choose"; phase: "start" | "mid" | "afterplant"; round: number; side: Side; score: [number, number]; context?: MidRoundContext | PostPlantContext } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -174,6 +176,13 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     applyBuysToInventory(awayBuy.players, awayInventory);
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
+    const bombPlanted = Math.random() < 0.32;
+    const bombSite = choose(["A", "B"] as const, [1, 1]);
+    const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
+    const defuseKitAvailable = Object.values(ctInventoryBeforePlant).some(inventory => inventory.utility.includes("kit"));
+    const afterPlantPlan: RoundPlan = homeSide === "CT" && bombPlanted
+      ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]), tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), defuseKitAvailable } }) ?? {}
+      : {};
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
@@ -198,8 +207,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       + contextBonus;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
-    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage, 0.18, 0.82);
-    const winner = Math.random() < homeChance ? "home" : "away";
+    const postPlantEdge = homeSide === "CT" && bombPlanted ? (afterPlantPlan.postPlantAction === "retake" ? 0.055 : -0.04) : 0;
+    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage + postPlantEdge, 0.18, 0.82);
+    const winner = homeSide === "CT" && bombPlanted && afterPlantPlan.postPlantAction === "save" ? "away" : Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
     const losingTeam = winner === "home" ? away : home;
     const winnerPlayers = winningTeam.players;
@@ -207,10 +217,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const fragWeights = winnerPlayers.map(p => p.aim * 0.65 + p.gamesense * 0.2 + p.consistency * 0.15);
     const mvp = choose(winnerPlayers, fragWeights);
     const winnerSide: Side = winner === "home" ? homeSide : awaySide;
-    const method = winnerSide === "T"
-      ? choose(["Eliminação", "Explosão da bomba"], [0.68, 0.32])
-      : choose(["Eliminação", "Desativação", "Tempo esgotado"], [0.58, 0.27, 0.15]);
-    const bombPlanted = method === "Explosão da bomba" || method === "Desativação";
+    const method = bombPlanted ? (winnerSide === "T" ? "Explosão da bomba" : "Desativação") : winnerSide === "T" ? "Eliminação" : choose(["Eliminação", "Tempo esgotado"], [0.82, 0.18]);
     const homePlanter = homeSide === "T" && bombPlanted ? choose(home.players, [1, 1, 1, 1, 1]) : undefined;
     const awayPlanter = awaySide === "T" && bombPlanted ? choose(away.players, [1, 1, 1, 1, 1]) : undefined;
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
@@ -239,7 +246,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const ctInventory = homeSide === "CT" ? homeInventory : awayInventory;
     const hasDefuseKit = Object.values(ctInventory).some(inventory => inventory.utility.includes("kit"));
     const bombReport: RoundLog["bomb"] = bombPlanted ? {
-      site: choose(["A", "B"] as const, [1, 1]),
+      site: bombSite,
       timerSeconds: 40,
       plantSeconds: 3.2,
       outcome: method === "Explosão da bomba" ? "exploded" : "defused",
@@ -302,7 +309,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
       midRoundContext,
       ...(bombReport ? { bomb: bombReport } : {}),
-      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", afterPlantPlan.postPlantAction ? `Pós-plant CT: ${afterPlantPlan.postPlantAction === "retake" ? "Retake" : "Save"}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };
   }
