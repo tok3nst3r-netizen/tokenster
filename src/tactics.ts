@@ -10,7 +10,11 @@ export type MapPositionApproach =
   | "ancient-cave" | "ancient-donut" | "ancient-mid" | "ancient-temple"
   | "anubis-canal" | "anubis-water" | "anubis-mid" | "anubis-connector"
   | "dust2-long" | "dust2-short" | "dust2-tunnels" | "dust2-catwalk"
-  | "cache-highway" | "cache-vents" | "cache-garage" | "cache-squeaky";
+  | "cache-highway" | "cache-vents" | "cache-garage" | "cache-squeaky"
+  | "mirage-ticket" | "mirage-b-anchor" | "inferno-arch-anchor" | "inferno-library-crossfire"
+  | "nuke-ramp-anchor" | "nuke-heaven-rotate" | "ancient-b-anchor" | "ancient-temple-crossfire"
+  | "anubis-b-anchor" | "anubis-connector-crossfire" | "dust2-a-crossfire" | "dust2-b-anchor"
+  | "cache-a-crossfire" | "cache-b-anchor";
 export type RoundApproach = "rush-mid" | "rush-a" | "rush-b" | "mid-control" | "fake-a" | "fake-b" | "split-a" | "split-b" | "slow-default" | "contact-a" | "contact-b" | "fast-retake" | "retake" | "stack-a" | "stack-b" | "aggressive-push" | "hold-a" | "hold-b" | "crossfire-a" | "crossfire-b" | "early-info" | "utility-denial" | "late-a" | "late-b" | "lurker-mid" | "rotate-a" | "rotate-b" | "save" | "default" | MapPositionApproach;
 export const ROUND_APPROACH_LABELS: Record<string, string> = {
   "mirage-connector": "Mirage · conquistar Connector", "mirage-window": "Mirage · controlar Window", "mirage-palace": "Mirage · pressão Palace", "mirage-apartments": "Mirage · controlar Apartments",
@@ -20,6 +24,10 @@ export const ROUND_APPROACH_LABELS: Record<string, string> = {
   "anubis-canal": "Anubis · controlar Canal", "anubis-water": "Anubis · disputar Water", "anubis-mid": "Anubis · controlar Mid", "anubis-connector": "Anubis · ganhar Connector",
   "dust2-long": "Dust II · controlo Long", "dust2-short": "Dust II · conquistar Short", "dust2-tunnels": "Dust II · controlar Tunnels", "dust2-catwalk": "Dust II · defender Catwalk",
   "cache-highway": "Cache · controlar Highway", "cache-vents": "Cache · usar / defender Vents", "cache-garage": "Cache · disputar Garage", "cache-squeaky": "Cache · controlar Squeaky",
+  "mirage-ticket": "Mirage · CT: âncora Ticket / A", "mirage-b-anchor": "Mirage · CT: âncora B / Bench", "inferno-arch-anchor": "Inferno · CT: âncora Arch", "inferno-library-crossfire": "Inferno · CT: crossfire Library / Mid",
+  "nuke-ramp-anchor": "Nuke · CT: âncora Ramp", "nuke-heaven-rotate": "Nuke · CT: rotação Heaven / Rafters", "ancient-b-anchor": "Ancient · CT: âncora B / Donut", "ancient-temple-crossfire": "Ancient · CT: crossfire Temple",
+  "anubis-b-anchor": "Anubis · CT: âncora B / Backsite", "anubis-connector-crossfire": "Anubis · CT: crossfire Connector", "dust2-a-crossfire": "Dust II · CT: crossfire A / Long", "dust2-b-anchor": "Dust II · CT: âncora B / Tunnels",
+  "cache-a-crossfire": "Cache · CT: crossfire A / Highway", "cache-b-anchor": "Cache · CT: âncora B / Checkers",
   "rush-mid": "Rush Meio", "rush-a": "Rush A", "rush-b": "Rush B", "mid-control": "Garantir domínio do meio",
   "fake-a": "Fake A", "fake-b": "Fake B", "split-a": "Split A", "split-b": "Split B", "slow-default": "Default lento",
   "contact-a": "Contacto A", "contact-b": "Contacto B", "fast-retake": "Retake rápido", retake: "Retake coordenado",
@@ -36,13 +44,13 @@ const DEFENCE_ROUND_OPTIONS: readonly RoundApproach[] = [
   "rotate-b", "retake", "fast-retake", "save",
 ];
 const MAP_POSITION_OPTIONS: Record<string, { attack: MapPositionApproach[]; defence: MapPositionApproach[] }> = {
-  Mirage: { attack: ["mirage-connector", "mirage-window", "mirage-palace", "mirage-apartments"], defence: ["mirage-connector", "mirage-window", "mirage-palace", "mirage-apartments"] },
-  Inferno: { attack: ["inferno-banana", "inferno-apps", "inferno-mid", "inferno-arch"], defence: ["inferno-banana", "inferno-apps", "inferno-mid", "inferno-arch"] },
-  Nuke: { attack: ["nuke-outside", "nuke-secret", "nuke-ramp", "nuke-heaven"], defence: ["nuke-outside", "nuke-secret", "nuke-ramp", "nuke-heaven"] },
-  Ancient: { attack: ["ancient-cave", "ancient-donut", "ancient-mid", "ancient-temple"], defence: ["ancient-cave", "ancient-donut", "ancient-mid", "ancient-temple"] },
-  Anubis: { attack: ["anubis-canal", "anubis-water", "anubis-mid", "anubis-connector"], defence: ["anubis-canal", "anubis-water", "anubis-mid", "anubis-connector"] },
-  "Dust II": { attack: ["dust2-long", "dust2-short", "dust2-tunnels", "dust2-catwalk"], defence: ["dust2-long", "dust2-short", "dust2-tunnels", "dust2-catwalk"] },
-  Cache: { attack: ["cache-highway", "cache-vents", "cache-garage", "cache-squeaky"], defence: ["cache-highway", "cache-vents", "cache-garage", "cache-squeaky"] },
+  Mirage: { attack: ["mirage-connector", "mirage-window", "mirage-palace", "mirage-apartments"], defence: ["mirage-window", "mirage-ticket", "mirage-b-anchor"] },
+  Inferno: { attack: ["inferno-banana", "inferno-apps", "inferno-mid", "inferno-arch"], defence: ["inferno-banana", "inferno-mid", "inferno-arch-anchor", "inferno-library-crossfire"] },
+  Nuke: { attack: ["nuke-outside", "nuke-secret", "nuke-ramp", "nuke-heaven"], defence: ["nuke-outside", "nuke-secret", "nuke-ramp-anchor", "nuke-heaven-rotate"] },
+  Ancient: { attack: ["ancient-cave", "ancient-donut", "ancient-mid", "ancient-temple"], defence: ["ancient-cave", "ancient-mid", "ancient-b-anchor", "ancient-temple-crossfire"] },
+  Anubis: { attack: ["anubis-canal", "anubis-water", "anubis-mid", "anubis-connector"], defence: ["anubis-water", "anubis-mid", "anubis-b-anchor", "anubis-connector-crossfire"] },
+  "Dust II": { attack: ["dust2-long", "dust2-short", "dust2-tunnels", "dust2-catwalk"], defence: ["dust2-long", "dust2-catwalk", "dust2-a-crossfire", "dust2-b-anchor"] },
+  Cache: { attack: ["cache-highway", "cache-vents", "cache-garage", "cache-squeaky"], defence: ["cache-vents", "cache-garage", "cache-a-crossfire", "cache-b-anchor"] },
 };
 const MAP_POSITION_ATTACKS: MapPositionApproach[] = ["mirage-connector", "mirage-window", "mirage-palace", "mirage-apartments", "inferno-banana", "inferno-apps", "inferno-mid", "inferno-arch", "nuke-outside", "nuke-secret", "nuke-ramp", "nuke-heaven", "ancient-cave", "ancient-donut", "ancient-mid", "ancient-temple", "anubis-canal", "anubis-water", "anubis-mid", "anubis-connector", "dust2-long", "dust2-short", "dust2-tunnels", "dust2-catwalk", "cache-highway", "cache-vents", "cache-garage", "cache-squeaky"];
 export type RoundPhase = "pre-plant" | "post-plant";

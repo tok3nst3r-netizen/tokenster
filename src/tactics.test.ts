@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TACTICS, ACTIVE_DUTY_MAPS, isRoundApproachAvailable, runBestOfThreeVeto, tacticalEdge } from "./tactics";
+import { DEFAULT_TACTICS, ACTIVE_DUTY_MAPS, isRoundApproachAvailable, getRoundApproachOptions, runBestOfThreeVeto, tacticalEdge } from "./tactics";
 import { starterTeam } from "./engine";
 describe("tactical system", () => {
   it("rewards map-aware tactical preparation", () => {
@@ -27,6 +27,21 @@ describe("tactical system", () => {
     expect(isRoundApproachAvailable("retake", "CT", "post-plant")).toBe(true);
     expect(isRoundApproachAvailable("rush-a", "CT")).toBe(false);
     expect(isRoundApproachAvailable("stack-b", "T")).toBe(false);
+  });
+  it("offers map-specific positions with distinct T and CT calls", () => {
+    const mirageT = getRoundApproachOptions("Mirage", "T");
+    const mirageCT = getRoundApproachOptions("Mirage", "CT");
+    const infernoT = getRoundApproachOptions("Inferno", "T");
+    const nukeCT = getRoundApproachOptions("Nuke", "CT");
+    expect(mirageT).toContain("mirage-palace");
+    expect(mirageT).toContain("mirage-connector");
+    expect(mirageCT).toContain("mirage-ticket");
+    expect(mirageCT).toContain("mirage-b-anchor");
+    expect(mirageCT).not.toContain("mirage-palace");
+    expect(infernoT).toContain("inferno-banana");
+    expect(infernoT).not.toContain("mirage-palace");
+    expect(nukeCT).toContain("nuke-ramp-anchor");
+    expect(getRoundApproachOptions("Dust II", "T")).toContain("dust2-long");
   });
   it("produces a BO3 with unique maps and a recorded veto", () => {
     const result = runBestOfThreeVeto(["Mirage", "Nuke"], ["Inferno", "Ancient"]);
