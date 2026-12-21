@@ -187,6 +187,22 @@ describe("simulateMatch", () => {
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
   });
 
+  it("emits live 2D movement, grenade flight and utility-effect frames between coach decisions", () => {
+    const flow = simulateMatchFlow(starterTeam("Replay Home"), starterTeam("Replay Away"), "Mirage", "full");
+    const start = flow.next();
+    expect(start.done).toBe(false);
+    expect(start.value).toMatchObject({ type: "choose", phase: "start" });
+    const opening = nextVisibleDecisionOrRound(flow, { approach: "rush-a", buyStrategy: "full" });
+    expect(opening.step.done).toBe(false);
+    expect(opening.step.value).toMatchObject({ type: "choose", phase: "mid" });
+    expect(opening.frames.length).toBeGreaterThanOrEqual(5);
+    expect(opening.frames.every(frame => frame.players.length === 10)).toBe(true);
+    const continuation = nextVisibleDecisionOrRound(flow, { midRoundApproach: "rotate-b" });
+    expect(continuation.frames.some(frame => (frame.projectiles?.length ?? 0) > 0)).toBe(true);
+    expect(continuation.frames.some(frame => (frame.effects?.length ?? 0) > 0)).toBe(true);
+    expect(continuation.frames.some(frame => frame.message.toLowerCase().includes("decisão do treinador"))).toBe(true);
+  });
+
   it("offers Retake or Save only after a CT-side plant and records the post-plant choice", () => {
     let observed = false;
     for (let attempt = 0; attempt < 20 && !observed; attempt++) {
