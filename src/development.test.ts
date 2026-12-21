@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam, type MatchResult } from "./engine";
-import { applyAnnualDevelopmentBonus, recordMatchDevelopment } from "./development";
+import { applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 
 const result = (players: ReturnType<typeof starterTeam>["players"], rating: number, winner: "home" | "away" = "home"): MatchResult => ({
   home: starterTeam("Home"), away: starterTeam("Away"), score: [13, 8], winner, rounds: [], overtimeCount: 0,
@@ -28,7 +28,7 @@ describe("individual development bonuses", () => {
   it("tracks annual and tournament XP separately and applies annual awards", () => {
     const team = starterTeam("Home");
     const opponent = starterTeam("Hard");
-    let ledger = {};
+    let ledger: PlayerDevelopmentLedger = {};
     let players = team.players;
     for (let i = 0; i < 10; i++) {
       const next = recordMatchDevelopment(players, opponent, result(players, 1.8), i % 2 ? "regional" : "international", 1, ledger);
@@ -39,7 +39,9 @@ describe("individual development bonuses", () => {
     expect(record.annualXp).toBeGreaterThan(0);
     expect(record.competitionXp.regional).toBeGreaterThan(0);
     expect(record.competitionXp.international).toBeGreaterThan(0);
-    expect(applyAnnualDevelopmentBonus(players, ledger, 1)[0].aim).toBeGreaterThanOrEqual(players[0].aim);
+    const awarded = applyAnnualDevelopmentBonus(players, ledger, 1);
+    const overall = (player: typeof players[number]) => player.aim + player.gamesense + player.utility + player.consistency;
+    expect(overall(awarded[0])).toBeGreaterThanOrEqual(overall(players[0]));
   });
 
   it("does not grant a seasonal award before five matches", () => {
