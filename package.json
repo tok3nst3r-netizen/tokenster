@@ -24,8 +24,8 @@
     "typescript": "~5.7.2",
     "vite": "^6.4.6",
     "vitest": "^5.1.2",
-    "electron": "^37.2.0",
-    "electron-builder": "^26.0.12"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
   },
   "main": "electron/main.cjs",
   "build": {
