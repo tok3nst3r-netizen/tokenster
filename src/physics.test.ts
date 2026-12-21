@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceVisibility, type MovementState } from "./physics";
+import { CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -87,8 +87,8 @@ describe("map props, cover and projectile interaction", () => {
   it("blocks movement and line of sight behind a solid crate", () => {
     const geometry = { id: "cover-test", walls: [], objects: [crate], floorHeight: () => 0 };
     const env = createMapMovementEnvironment(geometry);
-    const moved = stepMovement({ ...still, x: 3, vx: 200 }, { forward: 1 }, 215, undefined, env);
-    expect(moved.x).toBe(3);
+    const moved = stepMovement({ ...still, x: 3.9, vx: 1000, grounded: false }, { forward: 1 }, 215, undefined, env);
+    expect(moved.x).toBe(3.9);
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(false);
   });
 
