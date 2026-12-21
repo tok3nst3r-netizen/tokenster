@@ -15,6 +15,7 @@ export type CareerSave = {
   history: MatchResult[];
   result: MatchResult | null;
   map: string;
+  matchCompetition?: "regional" | "international";
   buyStrategy: BuyStrategy;
   manualLoadout: Record<string, string>;
   clock: CareerClock;
@@ -53,7 +54,9 @@ export function parseCareer(raw: string | null): CareerSave | null {
       !value.transferState || !Array.isArray(value.transferState.team?.players) ||
       !Array.isArray(value.transferState.market) || !value.transferState.contracts || !Array.isArray(value.history) ||
       !value.clock || !Number.isInteger(value.clock.season) || value.clock.season < 1 || !Number.isInteger(value.clock.month) || value.clock.month < 1 || value.clock.month > 12 ||
-      typeof value.map !== "string" || !value.manualLoadout) return null;
+      typeof value.map !== "string" ||
+      (value.matchCompetition !== undefined && !["regional", "international"].includes(String(value.matchCompetition))) ||
+      !value.manualLoadout) return null;
     if (value.home.players.length !== 5 || value.transferState.team.players.length !== 5) return null;
     const transferState = value.transferState as TransferState;
     const homeIds = value.home.players.map(player => player?.id);
@@ -125,7 +128,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       academy.alumni.some(player => !isValidAcademyPlayer(player, 19, 99))) return null;
     const academyIds = [...academy.prospects, ...academy.members, ...academy.alumni].map(player => player.id);
     if (new Set(academyIds).size !== academyIds.length) return null;
-    return { ...value, schema: 2, academy, tactics: value.tactics ?? DEFAULT_TACTICS, conversationHistory: conversationHistory ?? {} } as CareerSave;
+    return { ...value, schema: 2, academy, matchCompetition: value.matchCompetition ?? "regional", tactics: value.tactics ?? DEFAULT_TACTICS, conversationHistory: conversationHistory ?? {} } as CareerSave;
   } catch {
     return null;
   }

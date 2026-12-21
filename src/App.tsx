@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatchFlow, starterTeam, type MatchResult, type MatchStep, type RoundPlan, type Team } from "./engine";
+import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, regionalInternationalSlots, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
@@ -35,6 +35,7 @@ export default function App() {
   const [careerNotice, setCareerNotice] = useState("");
   const [clock, setClock] = useState(() => savedCareer?.clock ?? { season: 1, month: 1 });
   const [map, setMap] = useState(() => savedCareer?.map ?? MAPS[0]);
+  const [matchCompetition, setMatchCompetition] = useState<MatchCompetition>(() => savedCareer?.matchCompetition ?? "regional");
   const [buyStrategy, setBuyStrategy] = useState<BuyStrategy>(() => savedCareer?.buyStrategy ?? "balanced");
   const [tactics, setTactics] = useState<MatchTactics>(() => savedCareer?.tactics ?? DEFAULT_TACTICS);
   const [preMatchPrepared, setPreMatchPrepared] = useState(false);
@@ -70,9 +71,9 @@ export default function App() {
   const selectedPlayer = selectedProspect ?? selectedFreeAgent ?? selectedTeamPlayer ?? selectedAcademyPlayer;
 
   useEffect(() => {
-    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, savedAt: new Date().toISOString(), home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics, conversationHistory })); }
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, savedAt: new Date().toISOString(), home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, conversationHistory })); }
     catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
-  }, [home, transferState, history, result, map, buyStrategy, manualLoadout, clock, tactics, academy, conversationHistory]);
+  }, [home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, academy, conversationHistory]);
 
   useEffect(() => {
     setConversationReply(selectedListing ? conversationHistory[selectedListing.id] ?? "" : "");
@@ -109,12 +110,14 @@ export default function App() {
     if (!played.done && played.value.type === "round") { const completedLog = played.value.log; setRoundLogs(old => [...old, completedLog]); }
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
-      setResult(upcoming.value); setHistory(old => [upcoming.value, ...old].slice(0, 8));
-      // Competitive club results influence the region's future talent ecosystem.
-      if (upcoming.value.winner === "home") {
-        setTransferState(old => awardRegionalInfluence(old, home.players.map(player => player.nationality ?? "PT"), 1));
-      } else if (upcoming.value.winner === "away") {
-        setTransferState(old => awardRegionalInfluence(old, away.players.map(player => player.nationality ?? "PT"), 1));
+      const completedMatch: MatchResult = { ...upcoming.value, competition: matchCompetition };
+      setResult(completedMatch); setHistory(old => [completedMatch, ...old].slice(0, 8));
+      // International victories carry a stronger regional impact than domestic results.
+      const regionalReward = matchCompetition === "international" ? 3 : 1;
+      if (completedMatch.winner === "home") {
+        setTransferState(old => awardRegionalInfluence(old, home.players.map(player => player.nationality ?? "PT"), regionalReward));
+      } else if (completedMatch.winner === "away") {
+        setTransferState(old => awardRegionalInfluence(old, away.players.map(player => player.nationality ?? "PT"), regionalReward));
       }
       setRoundPrompt(null); setPreMatchPrepared(false); matchFlow.current = null;
     } else {
@@ -155,13 +158,13 @@ export default function App() {
 
     <section className="section-head"><div><span className="eyebrow">01 / CENTRO DE JOGO</span><h2>Próxima partida</h2></div><span className="tag"><Activity size={14}/> SIMULAÇÃO ATIVA</span></section>
     <section className="match-card">
-      <div className="match-meta"><span><Shield size={14}/> COMPETIÇÃO REGIONAL</span><span>MAPA: <b>{map.toUpperCase()}</b></span><span>ESTILO: <b>{tactics.attack.style === "aggressive" ? "AGRESSIVO" : tactics.attack.style === "defensive" ? "PASSIVO" : "CADENCIADO"}</b></span><label>BO1</label></div>
+      <div className="match-meta"><span><Shield size={14}/> {matchCompetition === "international" ? "COMPETIÇÃO INTERNACIONAL" : "COMPETIÇÃO REGIONAL"}</span><span>MAPA: <b>{map.toUpperCase()}</b></span><span>ESTILO: <b>{tactics.attack.style === "aggressive" ? "AGRESSIVO" : tactics.attack.style === "defensive" ? "PASSIVO" : "CADENCIADO"}</b></span><label>BO1</label></div>
       <div className="versus">
         <div className="team-block home-team"><div className="team-logo">AF</div><div><span>CASA · CT / T</span><h3>{home.name}</h3><small>FORÇA MÉDIA <b>{homeAvg}</b></small></div></div>
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : roundPrompt ? <><strong>{roundPrompt.score[0]} <i>:</i> {roundPrompt.score[1]}</strong><small>RONDA {roundPrompt.round} · EM CURSO</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
-      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" disabled={preMatchPrepared || !!roundPrompt} value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" disabled={preMatchPrepared || !!roundPrompt} value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div>{roundPrompt ? <button className="play-btn" disabled><Swords size={17}/>PARTIDA EM CURSO</button> : !preMatchPrepared ? <button className="play-btn" onClick={() => setPreMatchPrepared(true)}><Shield size={17}/>CONFIRMAR PREPARAÇÃO · D-1 <span>→</span></button> : <button className="play-btn" onClick={play}><Swords size={17}/>DIA DE JOGO · INICIAR <span>→</span></button>}</div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" disabled={preMatchPrepared || !!roundPrompt} value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="match-competition">TIPO DE COMPETIÇÃO</label><select id="match-competition" disabled={preMatchPrepared || !!roundPrompt} value={matchCompetition} onChange={event => setMatchCompetition(event.target.value as MatchCompetition)}><option value="regional">Regional / Nacional (+1 influência)</option><option value="international">Internacional (+3 influência)</option></select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" disabled={preMatchPrepared || !!roundPrompt} value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div>{roundPrompt ? <button className="play-btn" disabled><Swords size={17}/>PARTIDA EM CURSO</button> : !preMatchPrepared ? <button className="play-btn" onClick={() => setPreMatchPrepared(true)}><Shield size={17}/>CONFIRMAR PREPARAÇÃO · D-1 <span>→</span></button> : <button className="play-btn" onClick={play}><Swords size={17}/>DIA DE JOGO · INICIAR <span>→</span></button>}</div>
     </section>
 
     <section className="panel career-panel">

@@ -32,7 +32,9 @@ export type RoundLog = {
   weaponDrops: string[];
   tacticalPlan: string;
 };
+export type MatchCompetition = "regional" | "international";
 export type MatchResult = {
+  competition?: MatchCompetition;
   home: Team;
   away: Team;
   score: [number, number];

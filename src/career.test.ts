@@ -112,10 +112,11 @@ describe("career progression", () => {
     const academy = { ...initialAcademy, prospects: initialAcademy.prospects.slice(1), members: [{ ...linkedProspect, id: "signed-prospect", scoutingAffiliationTeam: "Nexus Academy", affiliationTeam: "Atlantic Five Academy" }] };
     const save: CareerSave = {
       schema: 2, academy, savedAt: "2026-01-01T00:00:00.000Z", home: transferState.team, transferState,
-      history: [], result: null, map: "Mirage", buyStrategy: "balanced",
+      history: [], result: null, map: "Mirage", matchCompetition: "international", buyStrategy: "balanced",
       manualLoadout: {}, clock: { season: 1, month: 1 }, conversationHistory: { "prospect-1": "TU: Olá\\nNyx: Vamos conversar." },
     };
     expect(parseCareer(serializeCareer(save))?.transferState.team.name).toBe("Atlantic Five");
+    expect(parseCareer(serializeCareer(save))?.matchCompetition).toBe("international");
     expect(parseCareer(serializeCareer(save))?.transferState.regionalSeasonResults?.reduce((sum, item) => sum + item.slots, 0)).toBe(12);
     expect(parseCareer(serializeCareer(save))?.academy.members[0].scoutingAffiliationTeam).toBe("Nexus Academy");
     expect(parseCareer(serializeCareer(save))?.conversationHistory?.["prospect-1"]).toContain("Vamos conversar");
@@ -142,11 +143,13 @@ describe("career progression", () => {
     const invalidFinance = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, finance: { ...transferState.finance, operatingCash: -1 } } };
     const invalidContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], salary: Number.NaN } } } };
     const invalidStrategy = { ...JSON.parse(serializeCareer(save)), buyStrategy: "unknown" };
+    const invalidMatchCompetition = { ...JSON.parse(serializeCareer(save)), matchCompetition: "world-final" };
     const expiredNegativeContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], monthsRemaining: -1 } } } };
     const zeroSalaryContract = { ...JSON.parse(serializeCareer(save)), transferState: { ...transferState, contracts: { ...transferState.contracts, [transferState.team.players[0].id]: { ...transferState.contracts[transferState.team.players[0].id], salary: 0 } } } };
     expect(parseCareer(JSON.stringify(invalidFinance))).toBeNull();
     expect(parseCareer(JSON.stringify(invalidContract))).toBeNull();
     expect(parseCareer(JSON.stringify(invalidStrategy))).toBeNull();
+    expect(parseCareer(JSON.stringify(invalidMatchCompetition))).toBeNull();
     expect(parseCareer(JSON.stringify(expiredNegativeContract))).toBeNull();
     expect(parseCareer(JSON.stringify(zeroSalaryContract))).toBeNull();
     legacy.schema = 2; legacy.academy = { prospects: "invalid", members: [], capacity: 8 };
