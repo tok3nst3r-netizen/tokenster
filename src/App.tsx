@@ -6,7 +6,7 @@ import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createIn
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
-import { applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
+import { agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
@@ -97,7 +97,7 @@ export default function App() {
       const coachSalary = academy.coach?.salary ?? 0;
       const next = advanceCareerMonth(transferState, clock, coachSalary);
       const seasonEnd = clock.month === 12;
-      const seasonAwardPlayers = seasonEnd ? applyAnnualDevelopmentBonus(next.state.team.players, development, clock.season) : next.state.team.players;
+      const seasonAwardPlayers = seasonEnd ? agePlayersOneYear(applyAnnualDevelopmentBonus(next.state.team.players, development, clock.season)) : next.state.team.players;
       const nextTeam = { ...next.state.team, players: seasonAwardPlayers };
       setTransferState({ ...next.state, team: nextTeam }); setHome(nextTeam); setClock(next.clock);
       if (seasonEnd) setCareerNotice(old => `${old} Bónus anual de desenvolvimento aplicado com base no rendimento da época.`);
