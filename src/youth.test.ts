@@ -44,6 +44,15 @@ describe("youth academy", () => {
     expect(freeAgent?.alumniId).toBeUndefined();
     expect(addUnplacedProspectsToFreeAgentMarket(market, [{ ...seniorProspect, age: 17 }]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
   });
+  it("deduplicates repeated unsigned prospects and avoids alumni ID collisions", () => {
+    const base = createInitialAcademy();
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const prospect = { ...base.prospects[0], id: "unsigned-dedup-check", age: 17 };
+    const existingAlumni = { ...initial.market[0], id: "different-market-id", alumniId: prospect.id };
+    const state = { ...initial, market: [...initial.market, existingAlumni] };
+    const next = addUnplacedProspectsToFreeAgentMarket(state, [prospect, prospect]);
+    expect(next.market.filter(player => player.id === prospect.id || player.alumniId === prospect.id)).toHaveLength(1);
+  });
   it("preserves scouting source and former club when an unsigned prospect becomes a free agent", () => {
     const base = createInitialAcademy();
     const prospect = { ...base.prospects[0], id: "linked-free-agent", age: 17, discoveryMode: "FACEIT" as const, affiliationTeam: "Nexus Academy" };
