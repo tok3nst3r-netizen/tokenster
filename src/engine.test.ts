@@ -78,6 +78,12 @@ describe("simulateMatch", () => {
       expect(["contact", "utility", "information"]).toContain(midRound.value.context?.event);
       expect(["A", "B", "mid"]).toContain(midRound.value.context?.location);
       expect(midRound.value.context?.timeRemainingSeconds).toBeGreaterThan(0);
+      expect(midRound.value.context?.friendlyAliveEstimate).toBeGreaterThanOrEqual(4);
+      expect(midRound.value.context?.friendlyAliveEstimate).toBeLessThanOrEqual(5);
+      expect(midRound.value.context?.enemiesSpotted).toBeGreaterThanOrEqual(0);
+      expect(midRound.value.context?.enemiesSpotted).toBeLessThanOrEqual(3);
+      expect(midRound.value.context?.utilityChargesRemaining).toBeGreaterThanOrEqual(0);
+      expect(midRound.value.context?.utilityChargesRemaining).toBeLessThanOrEqual(5);
     }
     const firstRound = flow.next({ midRoundApproach: "rotate-b" });
     expect(firstRound.done).toBe(false);

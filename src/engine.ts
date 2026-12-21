@@ -15,7 +15,7 @@ export type Player = {
 };
 export type Team = { name: string; players: Player[]; rating: number };
 export type RoundPlan = { attack?: import("./tactics").SideTactic; defence?: import("./tactics").SideTactic; buyStrategy?: BuyStrategy; approach?: RoundApproach; midRoundApproach?: RoundApproach };
-export type MidRoundContext = { event: "contact" | "utility" | "information"; location: "A" | "B" | "mid"; timeRemainingSeconds: number; bombStatus: "not-planted" };
+export type MidRoundContext = { event: "contact" | "utility" | "information"; location: "A" | "B" | "mid"; timeRemainingSeconds: number; bombStatus: "not-planted"; friendlyAliveEstimate: number; enemiesSpotted: number; utilityChargesRemaining: number };
 export type MatchStep = { type: "choose"; phase: "start" | "mid"; round: number; side: Side; score: [number, number]; context?: MidRoundContext } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
@@ -138,6 +138,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       location: plannedLocation,
       timeRemainingSeconds: choose([48, 54, 61, 68, 74, 82], [1, 1, 2, 2, 2, 1]),
       bombStatus: "not-planted",
+      friendlyAliveEstimate: choose([4, 5], [0.28, 0.72]),
+      enemiesSpotted: choose([0, 1, 2, 3], [0.12, 0.42, 0.32, 0.14]),
+      utilityChargesRemaining: choose([0, 1, 2, 3, 4, 5], [0.06, 0.16, 0.24, 0.28, 0.18, 0.08]),
     };
     const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
@@ -168,7 +171,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       : midRoundContext.location === "B"
         ? ["late-b", "split-b", "rotate-b", "hold-b", "crossfire-b"].includes(contextApproach ?? "")
         : contextApproach === "mid-control" || contextApproach === "lurker-mid";
-    const contextBonus = contextSiteFit ? (midRoundContext.event === "information" ? 0.012 : 0.008) : 0;
+    const informationValue = midRoundContext.enemiesSpotted > 0 ? 0.002 * midRoundContext.enemiesSpotted : 0;
+    const utilityValue = midRoundContext.utilityChargesRemaining > 0 ? 0.0015 * midRoundContext.utilityChargesRemaining : -0.003;
+    const contextBonus = (contextSiteFit ? (midRoundContext.event === "information" ? 0.012 : 0.008) : 0)
+      + informationValue + utilityValue
+      - (midRoundContext.friendlyAliveEstimate <= 4 ? 0.004 : 0);
     const tacticalAdvantage = tacticalEdge(homeTactic, homeSide, map, home.players) - tacticalEdge(awayTactic, awaySide, map, away.players)
       + roundApproachEdge(roundPlan.approach, map, homeSide, home.players, repetitionCount)
       + roundApproachEdge(roundPlan.midRoundApproach, map, homeSide, home.players, midRepetitionCount) * 0.72
