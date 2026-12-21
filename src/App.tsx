@@ -56,9 +56,9 @@ export default function App() {
   const academyStaffSalary = academy.coach?.salary ?? 0;
   const monthlyOperatingCosts = transferState.finance.monthlyWages + academyStaffSalary;
   const operatingRunwayMonths = monthlyOperatingCosts > 0 ? Math.floor(transferState.finance.operatingCash / monthlyOperatingCosts) : 0;
-  const faceitProspects = useMemo(() => faceitProspects, [academy.prospects, faceitFilter]);
-  const rankedProspects = useMemo(() => rankedProspects, [academy.prospects, rankedFilter]);
-  const filteredFreeAgents = useMemo(() => filteredFreeAgents, [transferState.market, freeAgentFilter]);
+  const faceitProspects = useMemo(() => academy.prospects.filter(player => player.discoveryMode === "FACEIT" && player.name.toLowerCase().includes(faceitFilter.toLowerCase())), [academy.prospects, faceitFilter]);
+  const rankedProspects = useMemo(() => academy.prospects.filter(player => player.discoveryMode !== "FACEIT" && player.name.toLowerCase().includes(rankedFilter.toLowerCase())), [academy.prospects, rankedFilter]);
+  const filteredFreeAgents = useMemo(() => transferState.market.filter(player => player.freeAgent && player.name.toLowerCase().includes(freeAgentFilter.toLowerCase())), [transferState.market, freeAgentFilter]);
   const contractedPlayers = useMemo(() => [
     ...home.players.map(player => ({ ...player, listingId: player.id, listingTeam: home.name, listingAge: null as number | null, listingContract: transferState.contracts[player.id]?.monthsRemaining ?? 0 })),
     ...academy.members.map(player => ({ ...player, listingId: player.id, listingTeam: player.affiliationTeam ?? `${home.name} Academy`, listingAge: player.age, listingContract: null as number | null })),
