@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generatePlayerContactReply } from "./relations";
+import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
 
 describe("player contact dialogue", () => {
   it("responds to salary and contract proposals from free agents", () => {
@@ -21,5 +21,20 @@ describe("player contact dialogue", () => {
 
   it("rejects empty messages", () => {
     expect(() => generatePlayerContactReply("Nyx", " ", "free-agent")).toThrow("obrigatórios");
+  });
+});
+
+
+describe("player conversation history", () => {
+  it("keeps the newest messages within the career-save size limit", () => {
+    const transcript = appendPlayerMessageTranscript("old message\\n".repeat(1500), "Continuamos?", "Nyx: Claro.");
+    expect(transcript.length).toBeLessThanOrEqual(12_000);
+    expect(transcript).toContain("TU: Continuamos?");
+    expect(transcript).toContain("Nyx: Claro.");
+    expect(transcript).not.toContain("old message");
+  });
+
+  it("starts a clean transcript for a player without previous messages", () => {
+    expect(appendPlayerMessageTranscript("", "Olá", "Nyx: Olá.")).toBe("TU: Olá\\nNyx: Olá.");
   });
 });
