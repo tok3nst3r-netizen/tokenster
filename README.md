@@ -16,6 +16,19 @@ Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
 - Gravações de carreira versão 2 com migração de dados anteriores e validação de dados da academia.
 - Interface responsiva, transições animadas e testes automatizados com Vitest.
 
+## Aplicação desktop para Windows
+
+O GitHub Actions compila automaticamente a aplicação para Windows. Na página **Actions**, abre a execução mais recente de **Windows Desktop Build** e descarrega o artefacto **CS2-Manager-Windows**. Inclui:
+- Instalador Windows: cria atalhos no ambiente de trabalho e menu Iniciar.
+- Executável portátil: permite abrir o jogo sem instalação.
+
+Para compilar localmente num ambiente Windows:
+```bash
+npm install
+npm run desktop:build
+```
+Os executáveis são gerados na pasta `release`.
+
 ## Executar localmente
 ```bash
 npm install
