@@ -144,6 +144,49 @@ describe("simulateMatch", () => {
     expect(observed).toBe(true);
   });
 
+
+  it("pauses at round end and records weapon recovery or equipment preservation", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 20 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam(`Round-end Home ${attempt}`), starterTeam(`Round-end Away ${attempt}`), "Mirage", "full-eco");
+      let step = flow.next();
+      while (!step.done) {
+        if (step.value.type === "choose" && step.value.phase === "round-end") {
+          observed = true;
+          expect(step.value.context.homeSurvivors).toBeGreaterThanOrEqual(0);
+          expect(step.value.context.awaySurvivors).toBeGreaterThanOrEqual(0);
+          step = flow.next({ endRoundAction: "hunt-weapons" });
+          expect(step.done).toBe(false);
+          expect(step.value).toMatchObject({ type: "round", log: { endRound: { action: "hunt-weapons" } } });
+          break;
+        }
+        step = flow.next({});
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
+  it("only offers CT exit interception when T are retreating before a planted bomb explodes", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 60 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam(`Exit CT ${attempt}`), starterTeam(`Exit T ${attempt}`), "Mirage", "full-eco");
+      let step = flow.next();
+      while (!step.done) {
+        if (step.value.type === "choose" && step.value.phase === "round-end" && step.value.side === "CT") {
+          if (step.value.context.canInterceptExit) {
+            observed = true;
+            step = flow.next({ endRoundAction: "intercept-exit" });
+            expect(step.done).toBe(false);
+            expect(step.value).toMatchObject({ type: "round", log: { endRound: { action: "intercept-exit", exitKills: 1 } } });
+            break;
+          }
+        }
+        step = flow.next({});
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
   it("records bomb site, C4 timer, defuse timing and explosion damage", () => {
     const results = Array.from({ length: 8 }, (_, index) =>
       simulateMatch(starterTeam(`Home bomb ${index}`), starterTeam(`Away bomb ${index}`), "Mirage")
