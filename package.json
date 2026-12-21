@@ -25,7 +25,7 @@
     "vite": "^6.4.6",
     "vitest": "^5.1.2",
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "27.0.0-alpha.18"
   },
   "main": "electron/main.cjs",
   "build": {
@@ -69,6 +69,10 @@
       "node-gyp": "^13.2.0"
     },
     "tar": "^8.0.2",
-    "temp": "^0.9.4"
+    "temp": "^0.9.4",
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    },
+    "plist": "^5.0.1"
   }
 }
