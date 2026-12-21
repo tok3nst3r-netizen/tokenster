@@ -10,6 +10,19 @@ export const ROUND_APPROACH_LABELS: Record<RoundApproach, string> = {
   "contact-a": "Contacto A", "contact-b": "Contacto B", "fast-retake": "Retake rápido", retake: "Retake coordenado",
   "stack-a": "Stack A", "stack-b": "Stack B", "aggressive-push": "Push agressivo", "hold-a": "Defender A recuado", "hold-b": "Defender B recuado", "crossfire-a": "Crossfire A", "crossfire-b": "Crossfire B", "early-info": "Recolha de informação", "utility-denial": "Negar espaço com utilitários", "late-a": "Execução tardia A", "late-b": "Execução tardia B", "lurker-mid": "Lurker pelo Meio", "rotate-a": "Rodar para o site A", "rotate-b": "Rodar para o site B", save: "Dar save — preservar equipamento", default: "Setup padrão",
 };
+const ATTACK_ROUND_OPTIONS: readonly RoundApproach[] = [
+  "default", "rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b",
+  "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a",
+  "late-b", "lurker-mid", "rotate-a", "rotate-b", "save",
+];
+const DEFENCE_ROUND_OPTIONS: readonly RoundApproach[] = [
+  "default", "hold-a", "hold-b", "stack-a", "stack-b", "crossfire-a", "crossfire-b",
+  "mid-control", "early-info", "utility-denial", "aggressive-push", "rotate-a",
+  "rotate-b", "retake", "fast-retake", "save",
+];
+export function isRoundApproachAvailable(approach: RoundApproach, side: "T" | "CT"): boolean {
+  return (side === "T" ? ATTACK_ROUND_OPTIONS : DEFENCE_ROUND_OPTIONS).includes(approach);
+}
 export const DEFAULT_TACTICS: MatchTactics = {
   attack: { style: "structured", aggression: 48, pace: 52, utilityFocus: 60, risk: 38 },
   defence: { style: "structured", aggression: 46, pace: 50, utilityFocus: 70, risk: 36 },
@@ -25,10 +38,10 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
   Cache: { "rush-mid": .012, "split-a": .014, "split-b": .014, "fake-a": .008, "fake-b": .008, "late-a": .012, "late-b": .012, "lurker-mid": .014, "stack-a": .012, "stack-b": .012, "hold-a": .012, "hold-b": .012, "crossfire-a": .014, "crossfire-b": .014, "early-info": .012, "utility-denial": .012 },
 };
 export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0): number {
-  if (!approach || approach === "default") return 0;
+  if (!approach || approach === "default" || !isRoundApproachAvailable(approach, side)) return 0;
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a", "late-b", "lurker-mid"].includes(approach);
   if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);\n  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
-  const mapFit = approachMapFit[map]?.[approach] ?? (approach === "rotate-a" || approach === "rotate-b" ? .006 : 0);
+  const mapFit = approachMapFit[map]?.[approach] ?? (approach === "rotate-a" || approach === "rotate-b" ? .006 : approach === "retake" || approach === "fast-retake" ? .008 : 0);
   const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
   const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
   const skillFit = side === "T"
