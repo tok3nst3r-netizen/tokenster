@@ -49,6 +49,33 @@ describe("Source 2 map geometry import", () => {
     expect(geometry.floorHeight(1500, 500, 150, 90)).toBeUndefined();
   });
 
+  it("interpolates height across triangular ramp surfaces", () => {
+    const ramp = {
+      ...sample,
+      floorPlanes: [{
+        a: { x: 0, y: 0, z: 0 },
+        b: { x: 100, y: 0, z: 100 },
+        c: { x: 0, y: 100, z: 0 },
+      }],
+    };
+    const geometry = hydrateMapGeometry(ramp);
+    expect(geometry.floorHeight(25, 25)).toBeCloseTo(25);
+    expect(geometry.floorHeight(75, 10)).toBeCloseTo(75);
+    expect(geometry.floorHeight(150, 10)).toBe(12);
+  });
+
+  it("rejects degenerate ramp triangles", () => {
+    const invalid = {
+      ...sample,
+      floorPlanes: [{
+        a: { x: 0, y: 0, z: 0 },
+        b: { x: 10, y: 10, z: 10 },
+        c: { x: 20, y: 20, z: 20 },
+      }],
+    };
+    expect(validateSerializedMapGeometry(invalid)).toContain("Plano de piso 0 degenerado.");
+  });
+
   it("rejects normalized or incomplete geometry rather than guessing", () => {
     expect(() => hydrateMapGeometry({ ...sample, coordinateSystem: "normalized-0-100" } as unknown as SerializedMapGeometry))
       .toThrow("unidades do mundo Source 2");
