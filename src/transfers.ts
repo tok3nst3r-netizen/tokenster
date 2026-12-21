@@ -19,6 +19,7 @@ export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" |
 export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; academyGraduate?: boolean; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region; affiliationTeam?: string | null; discoveryMode?: "Ranked" | "FACEIT" };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export type RegionalInternationalResult = { region: Region; rating: number; wins: number; draws: number; losses: number; points: number; slots: number; influenceChange: number };
+export type RegionalClubRecord = { matches: number; wins: number; draws: number; losses: number; points: number };
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
   const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || REGIONS.indexOf(a) - REGIONS.indexOf(b));
   const slots = Object.fromEntries(REGIONS.map(region => [region,2])) as Record<Region,number>;
@@ -55,16 +56,63 @@ export function regionalInfluenceLevel(influence: Record<string, number> | undef
   return Number.isFinite(value) ? Math.max(0, Math.min(30, Math.floor(value))) : 0;
 }
 export function regionForNationality(nationality: string): Region { if (["PT","ES"].includes(nationality)) return "Iberia"; if (nationality === "BR") return "South America"; if (["DK","SE","FI"].includes(nationality)) return "Nordics"; if (["DE","FR","IT"].includes(nationality)) return "Central Europe"; return "Eastern Europe"; }
+function dominantRegion(nationalities: string[]): Region | null {
+  if (!nationalities.length) return null;
+  const counts = nationalities.reduce<Partial<Record<Region, number>>>((acc, nationality) => {
+    const region = regionForNationality(nationality);
+    acc[region] = (acc[region] ?? 0) + 1;
+    return acc;
+  }, {});
+  return [...REGIONS].sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0) || REGIONS.indexOf(a) - REGIONS.indexOf(b))[0] ?? null;
+}
 export function awardRegionalInfluence(state: TransferState, nationalities: string[], amount = 3): TransferState {
   if (!Number.isInteger(amount) || amount < 1 || amount > 30) throw new Error("A influência regional atribuída tem de ser um valor inteiro entre 1 e 30.");
   if (!nationalities.length) return state;
-  const counts = nationalities.reduce<Record<string,number>>((acc,n)=>{ const region=regionForNationality(n); acc[region]=(acc[region]??0)+1; return acc; },{});
-  const region = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
+  const region = dominantRegion(nationalities);
+  if (!region) return state;
   return {...state, regionalInfluence:{...state.regionalInfluence,[region]:Math.min(30,regionalInfluenceLevel(state.regionalInfluence, region)+amount)}};
 }
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
-export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalSeasonResults?: RegionalInternationalResult[]; regionalSeason?: number };
+export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonResults?: RegionalInternationalResult[]; regionalSeason?: number };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
+export function recordRegionalClubMatch(
+  state: TransferState,
+  homeNationalities: string[],
+  awayNationalities: string[],
+  winner: "home" | "away" | "draw",
+  competition: "regional" | "international",
+): TransferState {
+  const homeRegion = dominantRegion(homeNationalities);
+  const awayRegion = dominantRegion(awayNationalities);
+  if (!homeRegion || !awayRegion) return state;
+  if (competition === "regional") {
+    if (winner === "home") return awardRegionalInfluence(state, homeNationalities, 1);
+    if (winner === "away") return awardRegionalInfluence(state, awayNationalities, 1);
+    return state;
+  }
+  if (homeRegion === awayRegion) return state;
+  const records: Partial<Record<Region, RegionalClubRecord>> = { ...(state.regionalClubRecords ?? {}) };
+  const homeRecord = { ...(records[homeRegion] ?? { matches: 0, wins: 0, draws: 0, losses: 0, points: 0 }), matches: (records[homeRegion]?.matches ?? 0) + 1 };
+  const awayRecord = { ...(records[awayRegion] ?? { matches: 0, wins: 0, draws: 0, losses: 0, points: 0 }), matches: (records[awayRegion]?.matches ?? 0) + 1 };
+  const influence = { ...(state.regionalInfluence ?? {}) };
+  const change = (region: Region, amount: number) => {
+    influence[region] = Math.max(0, Math.min(30, regionalInfluenceLevel(influence, region) + amount));
+  };
+  if (winner === "home") {
+    homeRecord.wins += 1; homeRecord.points += 3; awayRecord.losses += 1;
+    change(homeRegion, 3); change(awayRegion, -1);
+  } else if (winner === "away") {
+    awayRecord.wins += 1; awayRecord.points += 3; homeRecord.losses += 1;
+    change(awayRegion, 3); change(homeRegion, -1);
+  } else {
+    homeRecord.draws += 1; homeRecord.points += 1; awayRecord.draws += 1; awayRecord.points += 1;
+    change(homeRegion, 1); change(awayRegion, 1);
+  }
+  records[homeRegion] = homeRecord;
+  records[awayRegion] = awayRecord;
+  return { ...state, regionalClubRecords: records, regionalInfluence: influence };
+}
+
 
 function assertValidFinance(finance: ClubFinance): void {
   if (!finance || ![finance.transferBudget, finance.wageBudget, finance.monthlyWages, finance.operatingCash].every(value => Number.isFinite(value) && value >= 0)) {

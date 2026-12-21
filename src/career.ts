@@ -86,6 +86,15 @@ export function parseCareer(raw: string | null): CareerSave | null {
       (!isRecord(transferState.regionalInfluence) ||
         Object.values(transferState.regionalInfluence).some(level => !isNonNegativeFinite(level) || level > 30))) return null;
     if (transferState.regionalSeason !== undefined && (!Number.isInteger(transferState.regionalSeason) || transferState.regionalSeason < 1)) return null;
+    if (transferState.regionalClubRecords !== undefined) {
+      const validRegions = ["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"];
+      if (!isRecord(transferState.regionalClubRecords) || Object.entries(transferState.regionalClubRecords).some(([region, raw]) =>
+        !validRegions.includes(region) || !isRecord(raw) ||
+        !["matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger(raw[key]) && (raw[key] as number) >= 0) ||
+        (raw.matches as number) > 100000 ||
+        (raw.wins as number) + (raw.draws as number) + (raw.losses as number) !== raw.matches ||
+        (raw.points as number) !== (raw.wins as number) * 3 + (raw.draws as number))) return null;
+    }
     if (transferState.regionalSeasonResults !== undefined) {
       const results = transferState.regionalSeasonResults;
       const validRegions = ["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"];

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
 import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team } from "./engine";
 import type { BuyStrategy } from "./economy";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, regionalInternationalSlots, REGIONS, renewContract, type TransferState } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
@@ -112,13 +112,14 @@ export default function App() {
     if (upcoming.done) {
       const completedMatch: MatchResult = { ...upcoming.value, competition: matchCompetition };
       setResult(completedMatch); setHistory(old => [completedMatch, ...old].slice(0, 8));
-      // International victories carry a stronger regional impact than domestic results.
-      const regionalReward = matchCompetition === "international" ? 3 : 1;
-      if (completedMatch.winner === "home") {
-        setTransferState(old => awardRegionalInfluence(old, home.players.map(player => player.nationality ?? "PT"), regionalReward));
-      } else if (completedMatch.winner === "away") {
-        setTransferState(old => awardRegionalInfluence(old, away.players.map(player => player.nationality ?? "PT"), regionalReward));
-      }
+      // Track both sides of international fixtures, including draws and defeats.
+      setTransferState(old => recordRegionalClubMatch(
+        old,
+        home.players.map(player => player.nationality ?? "PT"),
+        away.players.map(player => player.nationality ?? "PT"),
+        completedMatch.winner,
+        matchCompetition,
+      ));
       setRoundPrompt(null); setPreMatchPrepared(false); matchFlow.current = null;
     } else {
       setRoundPrompt(upcoming.value.type === "choose" ? upcoming.value : null);
@@ -248,6 +249,7 @@ export default function App() {
         <div className="regional-circuit-head"><div><span className="eyebrow">RANKING INTERNACIONAL</span><h3>FORÇA DAS REGIÕES</h3><small>{transferState.regionalSeason ? `Resultados da época internacional ${transferState.regionalSeason}` : "Vagas de qualificação iniciais · atualização no fim de cada época"}</small></div><span className="tag">12 VAGAS GLOBAIS</span></div>
         <div className="regional-circuit-grid">{(transferState.regionalSeasonResults?.length ? [...transferState.regionalSeasonResults] : REGIONS.map(region => ({region, rating: 50 + (transferState.regionalInfluence?.[region] ?? 0), wins: 0, draws: 0, losses: 0, points: 0, slots: regionalInternationalSlots(transferState.regionalInfluence)[region], influenceChange: 0}))).sort((a,b)=>b.points-a.points || b.rating-a.rating || a.region.localeCompare(b.region)).map((item,index)=><div className="regional-circuit-row" key={item.region}><b>{index+1}. {item.region}</b><span>FORÇA {item.rating}</span><span>{item.wins || item.draws || item.losses ? `${item.wins}V · ${item.draws}E · ${item.losses}D` : `NÍVEL ${transferState.regionalInfluence?.[item.region] ?? 0}`}</span><strong>{item.slots} {item.slots===1?"VAGA":"VAGAS"}</strong></div>)}</div>
         {transferState.regionalSeasonResults?.length ? <small className="regional-circuit-note">O desempenho internacional altera a influência regional, o potencial das novas gerações e a distribuição de vagas da época seguinte.</small> : <small className="regional-circuit-note">As regiões ganham ou perdem força com os resultados internacionais simulados no fecho de cada época.</small>}
+        {transferState.regionalClubRecords && <small className="regional-circuit-note">RESULTADOS INTERNACIONAIS DOS CLUBES: {REGIONS.filter(region => (transferState.regionalClubRecords?.[region]?.matches ?? 0) > 0).sort((a,b) => (transferState.regionalClubRecords?.[b]?.points ?? 0) - (transferState.regionalClubRecords?.[a]?.points ?? 0) || REGIONS.indexOf(a) - REGIONS.indexOf(b)).map(region => { const record = transferState.regionalClubRecords?.[region]; return `${region} ${record?.wins ?? 0}V · ${record?.draws ?? 0}E · ${record?.losses ?? 0}D · ${record?.points ?? 0} pts`; }).join(" | ") || "Sem jogos internacionais registados."}</small>}
       </div>
       <div className="academy-league">
         <div className="academy-league-head"><div><span className="eyebrow">CIRCUITO COMPETITIVO</span><h3>LIGA DE ACADEMIAS</h3><small>Jornada {Math.min(academy.league.round,5)} / 5 · 3 pontos por vitória</small></div><div className="academy-league-actions"><button className="market-sign-btn" disabled={academy.members.length<5 || academy.league.round>=5} onClick={() => handleYouthAction(() => { const match=playAcademyLeagueMatch(academy); setAcademy(match.academy); setYouthNotice(`Jornada ${match.round}: ${match.opponent} · ${match.score} · ${match.won?"VITÓRIA":"DERROTA"}.`); })}>JOGAR PRÓXIMA JORNADA</button><button className="market-sign-btn playoff-btn" disabled={academy.members.length<5 || academy.league.round<5 || !!academy.league.champion} onClick={() => handleYouthAction(() => { const event=playAcademyPlayoff(academy); setAcademy(event.academy); if(event.won) setTransferState(old => awardRegionalInfluence(old, academy.members.map(player => player.nationality ?? "PT"), 5)); setYouthNotice(event.won?"CAMPEÕES DA LIGA! +5 DE INFLUÊNCIA REGIONAL PARA A PRÓXIMA GERAÇÃO.":"Playoffs concluídos. A equipa rival venceu a final."); })}>DISPUTAR FINAL</button></div></div>

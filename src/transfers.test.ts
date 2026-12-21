@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -79,6 +79,32 @@ describe("transfer market", () => {
     const winner = awardRegionalInfluence(state, ["PT", "FR"], 1);
     expect(winner.regionalInfluence.Iberia).toBe(1);
     expect(winner.regionalInfluence["Central Europe"]).toBe(0);
+  });
+
+  it("records international club wins, losses, draws and regional influence", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const win = recordRegionalClubMatch(state, ["PT", "ES", "PT"], ["BR", "BR", "BR"], "home", "international");
+    expect(win.regionalClubRecords?.Iberia).toEqual({ matches: 1, wins: 1, draws: 0, losses: 0, points: 3 });
+    expect(win.regionalClubRecords?.["South America"]).toEqual({ matches: 1, wins: 0, draws: 0, losses: 1, points: 0 });
+    expect(win.regionalInfluence.Iberia).toBe(3);
+    expect(win.regionalInfluence["South America"]).toBe(0);
+    const draw = recordRegionalClubMatch(state, ["PT"], ["BR"], "draw", "international");
+    expect(draw.regionalClubRecords?.Iberia?.points).toBe(1);
+    expect(draw.regionalClubRecords?.["South America"]?.points).toBe(1);
+    expect(draw.regionalInfluence.Iberia).toBe(1);
+    expect(draw.regionalInfluence["South America"]).toBe(1);
+    const defeat = recordRegionalClubMatch(state, ["PT"], ["BR"], "away", "international");
+    expect(defeat.regionalClubRecords?.Iberia?.losses).toBe(1);
+    expect(defeat.regionalClubRecords?.["South America"]?.wins).toBe(1);
+  });
+
+  it("keeps regional fixtures limited and ignores international matches between teams from the same region", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const domestic = recordRegionalClubMatch(state, ["PT"], ["BR"], "home", "regional");
+    expect(domestic.regionalInfluence.Iberia).toBe(1);
+    expect(domestic.regionalClubRecords).toBeUndefined();
+    const sameRegion = recordRegionalClubMatch(state, ["PT"], ["ES"], "home", "international");
+    expect(sameRegion).toBe(state);
   });
 
   it("rewards tournament winners with persistent regional influence", () => {
