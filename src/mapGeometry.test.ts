@@ -108,3 +108,38 @@ describe("Source 2 map geometry import", () => {
       .toThrow("pontos de referência táticos");
   });
 });
+
+
+describe("Source 2 world to 2D map projection", () => {
+  const projection = {
+    worldBounds: { minX: -100, maxX: 900, minY: 200, maxY: 1200 },
+    imageSize: { width: 1000, height: 1000 },
+    floorId: "mirage-upper",
+  };
+
+  it("projects world coordinates to the calibrated image without discarding height", async () => {
+    const { projectWorldToMap } = await import("./mapGeometry");
+    expect(projectWorldToMap({ x: 400, y: 700, z: 128 }, projection)).toEqual({
+      x: 500, y: 500, z: 128, floorId: "mirage-upper",
+    });
+  });
+
+  it("round-trips positions and preserves explicit floor identity", async () => {
+    const { projectWorldToMap, unprojectMapToWorld } = await import("./mapGeometry");
+    const world = { x: 125, y: 875, z: 256 };
+    const screen = projectWorldToMap(world, projection);
+    expect(unprojectMapToWorld(screen, projection)).toEqual({ ...world, floorId: "mirage-upper" });
+  });
+
+  it("rejects uncalibrated or degenerate map bounds", async () => {
+    const { validateMap2DProjection, projectWorldToMap } = await import("./mapGeometry");
+    const invalid = { ...projection, worldBounds: { minX: 2, maxX: 2, minY: 0, maxY: 1 } };
+    expect(validateMap2DProjection(invalid)).toContain("Limites mundiais da projeção 2D inválidos.");
+    expect(() => projectWorldToMap({ x: 0, y: 0, z: 0 }, invalid)).toThrow("Limites mundiais");
+  });
+
+  it("rejects non-finite world positions", async () => {
+    const { projectWorldToMap } = await import("./mapGeometry");
+    expect(() => projectWorldToMap({ x: Number.NaN, y: 0, z: 0 }, projection)).toThrow("Posição Source 2 inválida.");
+  });
+});
