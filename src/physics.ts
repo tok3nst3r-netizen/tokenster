@@ -211,6 +211,7 @@ export function traceVisibility(
   geometry: Pick<MapCollisionGeometry, "walls"> & Partial<Pick<MapCollisionGeometry, "objects">>,
   smokes: SmokeVolume[] = [],
   currentTick = 0,
+  objectHealthById?: ReadonlyMap<string, number>,
 ): VisibilityResult {
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   for (const wall of geometry.walls) {
@@ -223,7 +224,7 @@ export function traceVisibility(
       if (rayZ >= wall.bottom && rayZ <= wall.top) return { visible: false, blockedBy: "wall", distance };
     }
   }
-  for (const object of geometry.objects ?? []) {
+  for (const object of getActiveMapObjects(geometry.objects ?? [], objectHealthById)) {
     if (object.blocksVision && segmentIntersectsAabb(from, to, object.min, object.max)) {
       return { visible: false, blockedBy: "wall", distance };
     }
@@ -241,14 +242,18 @@ export function traceVisibility(
 }
 
 /** Adapta a geometria carregada do mapa aos testes de colisão do integrador de movimento. */
-export function createMapMovementEnvironment(geometry: MapCollisionGeometry): MovementEnvironment {
+export function createMapMovementEnvironment(
+  geometry: MapCollisionGeometry,
+  objectHealthById?: ReadonlyMap<string, number>,
+): MovementEnvironment {
+  const activeObjects = () => getActiveMapObjects(geometry.objects ?? [], objectHealthById);
   return {
     groundHeight: geometry.floorHeight,
     isBlocked: (from, to) => geometry.walls.some(wall =>
       segmentsIntersect2D(from, to, wall.start, wall.end) &&
       Math.max(from.z, to.z) >= wall.bottom &&
       Math.min(from.z, to.z) <= wall.top
-    ) || (geometry.objects ?? []).some(object => object.blocksMovement && segmentIntersectsAabb(from, to, object.min, object.max)),
+    ) || activeObjects().some(object => object.blocksMovement && segmentIntersectsAabb(from, to, object.min, object.max)),
   };
 }
 
