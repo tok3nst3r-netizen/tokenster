@@ -41,6 +41,9 @@ describe("transfer market", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const next = advanceCareerMonth(state,{season:1,month:12});
     expect(next.state.market.some(player => player.id === "regen-s2-1")).toBe(true);
+    expect(next.state.regionalSeason).toBe(2);
+    expect(next.state.regionalSeasonResults).toHaveLength(5);
+    expect(next.state.regionalSeasonResults?.reduce((sum,result)=>sum+result.slots,0)).toBe(12);
     expect(next.state.market.length).toBeLessThanOrEqual(30);
     expect(next.clock).toEqual({season:2,month:1});
   });
