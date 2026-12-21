@@ -107,7 +107,26 @@ export function stepMovement(
 
   const from = { x, y, z };
   const next = { x: x + vx * dt, y: y + vy * dt, z: z + vz * dt };
-  if (environment.isBlocked?.(from, next)) { next.x = x; next.y = y; vx = 0; vy = 0; }
+  if (environment.isBlocked?.(from, next)) {
+    // Resolve separadamente os eixos horizontais: ao raspar numa parede,
+    // o jogador perde a componente bloqueada mas pode continuar a deslizar.
+    const moveX = { x: next.x, y, z: next.z };
+    const moveY = { x, y: next.y, z: next.z };
+    const blockedX = environment.isBlocked(from, moveX);
+    const blockedY = environment.isBlocked(from, moveY);
+    if (blockedX && blockedY) {
+      next.x = x; next.y = y; vx = 0; vy = 0;
+    } else if (blockedX) {
+      next.x = x; vx = 0;
+    } else if (blockedY) {
+      next.y = y; vy = 0;
+    } else {
+      // A colisão diagonal pode ser apenas a combinação dos dois eixos;
+      // conserva o eixo com maior deslocamento possível e bloqueia o outro.
+      if (Math.abs(vx) >= Math.abs(vy)) { next.y = y; vy = 0; }
+      else { next.x = x; vx = 0; }
+    }
+  }
 
   const floor = environment.groundHeight?.(next.x, next.y);
   let nextState: MovementState = { ...next, vx, vy, vz, grounded };

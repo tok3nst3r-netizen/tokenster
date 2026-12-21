@@ -92,6 +92,22 @@ describe("map props, cover and projectile interaction", () => {
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(false);
   });
 
+  it("slides along a crate instead of stopping all horizontal movement", () => {
+    const geometry = { id: "slide-test", walls: [], objects: [crate], floorHeight: () => 0 };
+    const env = createMapMovementEnvironment(geometry);
+    const moved = stepMovement(
+      { ...still, x: 3.9, y: -2, vx: 80, vy: 100, grounded: true },
+      { forward: 1, side: 1, yawDegrees: 0 },
+      215,
+      undefined,
+      { ...env, groundHeight: () => 0 },
+    );
+    expect(moved.x).toBe(3.9);
+    expect(moved.y).toBeGreaterThan(-2);
+    expect(moved.vx).toBe(0);
+    expect(moved.vy).toBeGreaterThan(0);
+  });
+
   it("allows a projectile to penetrate a low-resistance wooden object with reduced damage", () => {
     const result = traceProjectile({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, [crate], 100);
     expect(result.penetrated).toBe(true);
