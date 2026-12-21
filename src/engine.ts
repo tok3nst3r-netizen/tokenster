@@ -180,9 +180,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombSite = choose(["A", "B"] as const, [1, 1]);
     const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
     const defuseKitAvailable = Object.values(ctInventoryBeforePlant).some(inventory => inventory.utility.includes("kit"));
+    const bombPossession = homeSide === "T" && !bombPlanted ? Math.random() < 0.58 : false;
+    const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const afterPlantPlan: RoundPlan = bombPlanted
       ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]), tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), defuseKitAvailable } }) ?? {}
-      : homeSide === "T" ? (yield { type: "choose", phase: "failed-entry", round: roundNo, side: "T", score: [...score], context: { bombStatus: "not-planted", bombPossession: Math.random() < 0.58, bombLocation: "T-carrier", timeRemainingSeconds: choose([12, 18, 24, 31, 38], [1, 2, 3, 2, 1]), siteAttempted: bombSite, tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]) } }) ?? {} : {};
+      : homeSide === "T" ? (yield { type: "choose", phase: "failed-entry", round: roundNo, side: "T", score: [...score], context: { bombStatus: "not-planted", bombPossession, bombLocation: failedBombLocation, timeRemainingSeconds: choose([12, 18, 24, 31, 38], [1, 2, 3, 2, 1]), siteAttempted: bombSite, tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]) } }) ?? {} : {};
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
@@ -207,12 +209,23 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       + contextBonus;
     const economyEdge = clamp((homeLossStreak - awayLossStreak) * 0.012, -0.06, 0.06);
     const gearEdge = clamp((homeBuy.averagePower - awayBuy.averagePower) * 0.0015, -0.09, 0.09);
+    const failedEntryEdge = !bombPlanted && homeSide === "T" ? (() => {
+      const action = afterPlantPlan.failedEntryAction;
+      if (!action) return 0;
+      const possession = bombPossession;
+      if (action === "save") return -0.035;
+      if (possession && action === "invade-other-site") return 0.026 + (afterPlantPlan.failedEntryApproach ? roundApproachEdge(afterPlantPlan.failedEntryApproach, map, "T", home.players, 0) : 0);
+      if (possession && action === "fake-rotation") return 0.018 + (afterPlantPlan.failedEntryApproach ? roundApproachEdge(afterPlantPlan.failedEntryApproach, map, "T", home.players, 0) : 0);
+      if (!possession && action === "fight-for-bomb") return 0.022;
+      if (!possession && action === "recover-bomb") return 0.028;
+      return -0.025;
+    })() : 0;
     const postPlantEdge = bombPlanted
       ? homeSide === "CT"
         ? ((afterPlantPlan.postPlantAction ?? "retake") === "retake" ? 0.055 + roundApproachEdge(afterPlantPlan.postPlantApproach ?? "retake", map, "CT", home.players, 0, "post-plant") : -0.04)
         : ((afterPlantPlan.postPlantAction ?? "defend-site") === "defend-site" ? 0.045 + roundApproachEdge(afterPlantPlan.postPlantApproach ?? "hold-a", map, "T", home.players, 0, "post-plant") : -0.02)
       : 0;
-    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage + postPlantEdge, 0.18, 0.82);
+    const homeChance = clamp(0.5 + baseDiff + sideEdge + economyEdge + gearEdge + tacticalAdvantage + postPlantEdge + failedEntryEdge, 0.18, 0.82);
     const winner = (homeSide === "CT" && bombPlanted && afterPlantPlan.postPlantAction === "save") || (homeSide === "T" && !bombPlanted && afterPlantPlan.failedEntryAction === "save") ? "away" : Math.random() < homeChance ? "home" : "away";
     const winningTeam = winner === "home" ? home : away;
     const losingTeam = winner === "home" ? away : home;
@@ -313,7 +326,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
       midRoundContext,
       ...(bombReport ? { bomb: bombReport } : {}),
-      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", afterPlantPlan.postPlantAction ? `Pós-plant ${homeSide}: ${afterPlantPlan.postPlantAction === "retake" ? "Retake" : afterPlantPlan.postPlantAction === "save" ? "Save" : "Defender site"}${afterPlantPlan.postPlantApproach ? ` · ${ROUND_APPROACH_LABELS[afterPlantPlan.postPlantApproach]}` : ""}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
+      tacticalPlan: [roundPlan.primaryAction ? `Primária: ${roundPlan.primaryAction}` : "", roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundPrimaryAction ? `Primária meio: ${roundPlan.midRoundPrimaryAction}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", afterPlantPlan.postPlantAction ? `Pós-plant ${homeSide}: ${afterPlantPlan.postPlantAction === "retake" ? "Retake" : afterPlantPlan.postPlantAction === "save" ? "Save" : "Defender site"}${afterPlantPlan.postPlantApproach ? ` · ${ROUND_APPROACH_LABELS[afterPlantPlan.postPlantApproach]}` : ""}` : "", afterPlantPlan.failedEntryAction ? `Sem plant: ${afterPlantPlan.failedEntryAction} (${bombPossession ? "bomba T" : "bomba contestada/CT"})` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };
   }
