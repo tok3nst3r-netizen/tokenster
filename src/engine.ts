@@ -37,7 +37,11 @@ export type PostPlantContext = { bombStatus: "planted"; site: "A" | "B"; bombTim
 export type FailedEntryContext = { bombStatus: "not-planted"; bombPossession: boolean; bombLocation: "T-carrier" | "contested" | "CT-controlled"; timeRemainingSeconds: number; siteAttempted: "A" | "B"; tAliveEstimate: number; ctAliveEstimate: number };
 export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boolean; bombOutcome?: "exploded" | "defused"; homeSurvivors: number; awaySurvivors: number; recoverableEnemyWeapons: number; canInterceptExit: boolean };
 
-export type MatchStep = { type: "choose"; phase: "start"; round: number; side: Side; score: [number, number] } | { type: "choose"; phase: "mid"; round: number; side: Side; score: [number, number]; context: MidRoundContext } | { type: "choose"; phase: "afterplant"; round: number; side: Side; score: [number, number]; context: PostPlantContext } | { type: "choose"; phase: "failed-entry"; round: number; side: "T"; score: [number, number]; context: FailedEntryContext } | { type: "choose"; phase: "round-end"; round: number; side: Side; score: [number, number]; context: RoundEndContext } | { type: "round"; log: RoundLog };
+export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; alive: boolean; carryingBomb?: boolean };
+export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
+export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
+export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+export type MatchStep = { type: "choose"; phase: "start"; round: number; side: Side; score: [number, number] } | { type: "choose"; phase: "mid"; round: number; side: Side; score: [number, number]; context: MidRoundContext } | { type: "choose"; phase: "afterplant"; round: number; side: Side; score: [number, number]; context: PostPlantContext } | { type: "choose"; phase: "failed-entry"; round: number; side: "T"; score: [number, number]; context: FailedEntryContext } | { type: "choose"; phase: "round-end"; round: number; side: Side; score: [number, number]; context: RoundEndContext } | { type: "visual"; frame: RoundVisualFrame } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
   winner: "home" | "away";
@@ -274,6 +278,39 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       enemiesSpotted: choose([0, 1, 2, 3], [0.12, 0.42, 0.32, 0.14]),
       utilityChargesRemaining: choose([0, 1, 2, 3, 4, 5], [0.06, 0.16, 0.24, 0.28, 0.18, 0.08]),
     };
+    // Reproduz os movimentos de abertura em quadros 2D partilhados pelo motor e pelo mapa.
+    const mapProfile = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
+    const targetPoint = plannedLocation === "mid" ? mapProfile.mid : mapProfile.sites[plannedLocation];
+    const visualPlayers: TacticalMapPlayer[] = allPlayers.map((player, index) => {
+      const isHome = home.players.some(member => member.id === player.id);
+      const playerSide = isHome ? homeSide : awaySide;
+      const spawn = playerSide === "T" ? mapProfile.attackSpawns.T : mapProfile.attackSpawns.CT;
+      return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), alive: true };
+    });
+    const bombCarrier = (homeSide === "T" ? home.players : away.players)[2] ?? (homeSide === "T" ? home.players : away.players)[0];
+    const bombCarrierSide = homeSide === "T" ? homeSide : awaySide;
+    const visualBomb = () => {
+      const carrier = visualPlayers.find(player => player.id === bombCarrier.id);
+      return carrier ? { x: carrier.x, y: carrier.y, status: "carried" as const, carrierId: carrier.id } : undefined;
+    };
+    for (let tick = 1; tick <= 5; tick++) {
+      for (const player of visualPlayers) {
+        const isAttacking = player.side === "T";
+        const index = allPlayers.findIndex(member => member.id === player.id);
+        if (isAttacking) {
+          const spread = (index % 5 - 2) * 3.2;
+          const destinationX = targetPoint[0] + (player.side === "T" ? -8 : 8);
+          const destinationY = clamp(targetPoint[1] + spread, 4, 96);
+          player.x += (destinationX - player.x) * (0.18 + tick * 0.075);
+          player.y += (destinationY - player.y) * (0.18 + tick * 0.075);
+        } else {
+          const hold = mapProfile.sites[index % 2 === 0 ? "A" : "B"];
+          player.x += (hold[0] - player.x) * 0.055;
+          player.y += (clamp(hold[1] + (index % 5 - 2) * 3, 4, 96) - player.y) * 0.055;
+        }
+      }
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e ocupação inicial" : "Movimentação e controlo de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+    }
     const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
     const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
@@ -299,6 +336,42 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
     const defuseKitAvailable = Object.values(ctInventoryBeforePlant).some(inventory => inventory.utility.includes("kit"));
     const bombPossession = homeSide === "T" && !bombPlanted ? Math.random() < 0.58 : false;
+    const bombSitePoint = mapProfile.sites[bombSite];
+    const availableUtilities = [...home.players.map(player => ({ player, inventory: homeInventory[player.id], side: homeSide })), ...away.players.map(player => ({ player, inventory: awayInventory[player.id], side: awaySide }))]
+      .flatMap(entry => entry.inventory.utility.map((utility, index) => ({ ...entry, utility, index })))
+      .filter(entry => /smoke|flash|he|molotov|incendiary/i.test(entry.utility));
+    const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary/i.test(id) ? "incendiary" : "he";
+    const activeEffects: TacticalEffect[] = [];
+    for (const [utilityIndex, entry] of availableUtilities.slice(0, 4).entries()) {
+      const owner = visualPlayers.find(player => player.id === entry.player.id);
+      if (!owner) continue;
+      const kind = classifyUtility(entry.utility);
+      const target = [clamp(bombSitePoint[0] + (utilityIndex % 2 ? -7 : 7), 3, 97), clamp(bombSitePoint[1] + (utilityIndex - 1.5) * 5, 3, 97)] as [number, number];
+      entry.inventory.utility.splice(entry.index, 1);
+      for (const progress of [0.25, 0.5, 0.75, 1]) {
+        yield { type: "visual", frame: {
+          round: roundNo, elapsedSeconds: 48 + utilityIndex * 2 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })),
+          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y], to: target, progress }] : [],
+          effects: activeEffects.map(effect => ({ ...effect })),
+          bomb: visualBomb(),
+        } };
+      }
+      activeEffects.push({ id: `r${roundNo}-effect-${utilityIndex}`, kind, x: target[0], y: target[1], radius: kind === "smoke" ? 9 : kind === "flash" ? 5 : 6, remainingSeconds: kind === "smoke" ? 18 : kind === "flash" ? 1.5 : 7 });
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 52 + utilityIndex * 2, message: `Efeito ${entry.utility} ativo na zona`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
+    }
+    if (bombPlanted && bombCarrier) {
+      const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
+      for (let tick = 1; tick <= 3; tick++) {
+        carrier.x += (bombSitePoint[0] - carrier.x) * 0.38;
+        carrier.y += (bombSitePoint[1] - carrier.y) * 0.38;
+        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 58 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
+      }
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 64, message: `Bomba plantada no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
+    } else {
+      const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 60, message: bombPossession ? "Bomba continua com o portador T" : "Bomba largada ou sob disputa", players: visualPlayers.map(player => ({ ...player, carryingBomb: bombPossession && player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPossession ? visualBomb() : { x: carrier.x, y: carrier.y, status: "dropped" } } };
+    }
     const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const afterPlantPlan: RoundPlan = bombPlanted
       ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]), tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), defuseKitAvailable } }) ?? {}
@@ -357,6 +430,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
+    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition }[] = [];
     // A durabilidade é partilhada pela partida e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
@@ -403,6 +477,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }
       if (!lethal) return;
       stats[killer.id].kills++;
+      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender });
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
@@ -449,6 +524,16 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           (bombReport.eliminatedPlayers ??= []).push(player.id);
         }
       }
+    }
+    for (const [index, duel] of eliminationEvents.entries()) {
+      const killer = visualPlayers.find(player => player.id === duel.killerId);
+      const victim = visualPlayers.find(player => player.id === duel.victimId);
+      if (killer) { killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); }
+      if (victim) { victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); victim.alive = false; }
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 70 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+    }
+    if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: activeEffects.map(effect => ({ ...effect })), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
     }
     const endRoundContext: RoundEndContext = {
       roundWinner: winner,
