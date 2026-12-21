@@ -96,6 +96,11 @@ export function hydrateMapGeometry(data: SerializedMapGeometry): MapCollisionGeo
       if (fromZ === undefined || toZ === undefined) return Math.max(...heights);
       const crossed = heights.filter(height => fromZ >= height && toZ <= height);
       if (crossed.length) return Math.max(...crossed);
+      // A grounded player may move onto a nearby ramp or stair tread.
+      const nearbyStep = heights
+        .filter(height => Math.abs(height - fromZ) <= 18)
+        .sort((a, b) => Math.abs(a - fromZ) - Math.abs(b - fromZ))[0];
+      if (nearbyStep !== undefined) return nearbyStep;
       const below = heights.filter(height => height <= fromZ);
       return below.length ? Math.max(...below) : undefined;
     },
