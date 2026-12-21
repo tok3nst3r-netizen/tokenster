@@ -61,11 +61,17 @@ export function hydrateMapGeometry(data: SerializedMapGeometry): MapCollisionGeo
     walls: data.walls,
     objects: data.objects,
     tacticalAnchors: data.tacticalAnchors,
-    floorHeight: (x, y) => {
+    floorHeight: (x, y, fromZ, toZ) => {
       const floors = data.floorRegions.filter(region =>
         x >= region.minX && x <= region.maxX && y >= region.minY && y <= region.maxY
       );
-      return floors.length ? Math.max(...floors.map(region => region.height)) : undefined;
+      if (!floors.length) return undefined;
+      // Prefer the highest floor crossed during this tick; otherwise keep the
+      // highest floor at or below the player's current height.
+      const crossed = floors.filter(region => fromZ >= region.height && toZ <= region.height);
+      if (crossed.length) return Math.max(...crossed.map(region => region.height));
+      const below = floors.filter(region => region.height <= fromZ);
+      return below.length ? Math.max(...below.map(region => region.height)) : undefined;
     },
   };
 }
