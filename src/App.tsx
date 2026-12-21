@@ -107,6 +107,12 @@ export default function App() {
   const playNextRound = () => {
     if (!matchFlow.current || !roundPrompt) return;
     const played = matchFlow.current.next(currentRoundPlan);
+    if (!played.done && played.value.type === "choose") {
+      setRoundPrompt(played.value);
+      if (played.value.phase === "mid") setCurrentRoundPlan(old => ({ ...old, midRoundApproach: undefined }));
+      else setCurrentRoundPlan({});
+      return;
+    }
     if (!played.done && played.value.type === "round") { const completedLog = played.value.log; setRoundLogs(old => [...old, completedLog]); }
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
