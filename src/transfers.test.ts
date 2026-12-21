@@ -37,6 +37,20 @@ describe("transfer market", () => {
     expect(first.results.some(result=>first.influence[result.region]!==initial[result.region])).toBe(true);
   });
 
+  it("uses recorded international club results for regional season standings instead of inventing fixtures", () => {
+    const state = createInitialTransferState(starterTeam("Atlantic Five"));
+    const played = recordRegionalClubMatch(state, ["PT", "ES"], ["BR", "BR"], "home", "international");
+    const next = advanceCareerMonth({ ...played, regionalSeasonClubRecords: played.regionalSeasonClubRecords }, { season: 1, month: 12 });
+    const iberia = next.state.regionalSeasonResults?.find(item => item.region === "Iberia");
+    const southAmerica = next.state.regionalSeasonResults?.find(item => item.region === "South America");
+    const nordics = next.state.regionalSeasonResults?.find(item => item.region === "Nordics");
+    expect(iberia).toMatchObject({ wins: 1, draws: 0, losses: 0, points: 3 });
+    expect(southAmerica).toMatchObject({ wins: 0, draws: 0, losses: 1, points: 0 });
+    expect(nordics).toMatchObject({ wins: 0, draws: 0, losses: 0, points: 0 });
+    expect(next.state.regionalSeasonClubRecords).toEqual({});
+    expect(next.state.regionalClubRecords?.Iberia?.matches).toBe(1);
+  });
+
   it("refreshes the transfer market with a new generation each season", () => {
     const state = createInitialTransferState(starterTeam("Atlantic Five"));
     const next = advanceCareerMonth(state,{season:1,month:12});
