@@ -12,15 +12,26 @@ import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspect
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
 const initialHome = starterTeam("Atlantic Five");
+const normalizeGrowthProfile = (team: Team): Team => ({
+  ...team,
+  players: team.players.map((player, index) => ({
+    ...player,
+    age: player.age ?? [24, 20, 22, 23, 25][index] ?? 24,
+    potential: player.potential ?? Math.min(99, playerOverallLabel(player) + [12, 18, 16, 14, 10][index]),
+  })),
+});
 const initialAway = starterTeam("Rival Esports");
 initialAway.players = initialAway.players.map((p, i) => ({ ...p, id: `rival-${i}`, name: ["Kairo", "Vex", "Lynx", "Sage", "Orbit"][i], aim: p.aim + (i % 2 ? 3 : -2) }));
 initialAway.rating = 74;
 
 export default function App() {
   const [savedCareer] = useState(() => { try { return parseCareer(localStorage.getItem(CAREER_SAVE_KEY)); } catch { return null; } });
-  const [home, setHome] = useState<Team>(() => savedCareer?.home ?? initialHome);
+  const [home, setHome] = useState<Team>(() => normalizeGrowthProfile(savedCareer?.home ?? initialHome));
   const [away] = useState<Team>(initialAway);
-  const [transferState, setTransferState] = useState<TransferState>(() => savedCareer?.transferState ?? createInitialTransferState(initialHome));
+  const [transferState, setTransferState] = useState<TransferState>(() => {
+    const state = savedCareer?.transferState ?? createInitialTransferState(initialHome);
+    return { ...state, team: normalizeGrowthProfile(state.team) };
+  });
   const [outgoingPlayerId, setOutgoingPlayerId] = useState(savedCareer?.home.players[0].id ?? initialHome.players[0].id);
   const [transferNotice, setTransferNotice] = useState("");
   const [faceitFilter, setFaceitFilter] = useState("");
