@@ -77,7 +77,8 @@ describe("simulateMatch", () => {
     const firstRound = flow.next({ midRoundApproach: "rotate-b" });
     expect(firstRound.done).toBe(false);
     expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
-    expect(firstRound.value.type === "round" && firstRound.value.log.tacticalPlan).toContain("Meio: Rodar para o site B");
+    const roundLog = "type" in firstRound.value && firstRound.value.type === "round" ? firstRound.value.log : undefined;
+    expect(roundLog?.tacticalPlan).toContain("Meio: Rodar para o site B");
     const nextPrompt = flow.next();
     expect(nextPrompt.done).toBe(false);
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
