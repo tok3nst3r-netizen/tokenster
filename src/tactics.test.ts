@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TACTICS, ACTIVE_DUTY_MAPS, runBestOfThreeVeto, tacticalEdge } from "./tactics";
+import { DEFAULT_TACTICS, ACTIVE_DUTY_MAPS, isRoundApproachAvailable, runBestOfThreeVeto, tacticalEdge } from "./tactics";
 import { starterTeam } from "./engine";
 describe("tactical system", () => {
   it("rewards map-aware tactical preparation", () => {
@@ -17,6 +17,16 @@ describe("tactical system", () => {
   it("uses different player role fit on attack and defence", () => {
     const players = starterTeam("A").players;
     expect(tacticalEdge(DEFAULT_TACTICS.attack, "T", "Mirage", players)).not.toBe(tacticalEdge(DEFAULT_TACTICS.defence, "CT", "Mirage", players));
+  });
+  it("offers realistic tactical orders for the active side and round phase", () => {
+    expect(isRoundApproachAvailable("rush-a", "T")).toBe(true);
+    expect(isRoundApproachAvailable("fake-b", "T")).toBe(true);
+    expect(isRoundApproachAvailable("hold-a", "CT")).toBe(true);
+    expect(isRoundApproachAvailable("retake", "T", "post-plant")).toBe(false);
+    expect(isRoundApproachAvailable("retake", "CT", "pre-plant")).toBe(false);
+    expect(isRoundApproachAvailable("retake", "CT", "post-plant")).toBe(true);
+    expect(isRoundApproachAvailable("rush-a", "CT")).toBe(false);
+    expect(isRoundApproachAvailable("stack-b", "T")).toBe(false);
   });
   it("produces a BO3 with unique maps and a recorded veto", () => {
     const result = runBestOfThreeVeto(["Mirage", "Nuke"], ["Inferno", "Ancient"]);
