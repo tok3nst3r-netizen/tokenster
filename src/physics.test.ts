@@ -124,7 +124,7 @@ describe("map props, cover and projectile interaction", () => {
 
   it("blocks movement and line of sight behind a solid crate", () => {
     const geometry = { id: "cover-test", walls: [], objects: [crate], floorHeight: () => 0 };
-    const env = createMapMovementEnvironment(geometry);
+    const env = createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 0 });
     const moved = stepMovement({ ...still, x: 3.9, vx: 1000, grounded: true }, { forward: 1 }, 215, undefined, { ...env, groundHeight: () => 0 });
     expect(moved.x).toBe(3.9);
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(false);
@@ -149,7 +149,7 @@ describe("map props, cover and projectile interaction", () => {
   it("lets players pass through cover after its durability reaches zero", () => {
     const geometry = { id: "destroyed-cover", walls: [], objects: [crate], floorHeight: () => 0 };
     const health = new Map([[crate.id, 0]]);
-    const env = createMapMovementEnvironment(geometry, health);
+    const env = createMapMovementEnvironment(geometry, health, { radius: 0, height: 0 });
     const moved = stepMovement(
       { ...still, x: 3.9, vx: 1000, grounded: true },
       { forward: 1 },
@@ -220,7 +220,7 @@ describe("map props, cover and projectile interaction", () => {
     const decor = { ...crate, blocksMovement: false, blocksVision: false };
     const geometry = { id: "decor-test", walls: [], objects: [decor], floorHeight: () => 0 };
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(true);
-    expect(createMapMovementEnvironment(geometry).isBlocked?.({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 })).toBe(false);
+    expect(createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 0 }).isBlocked?.({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 })).toBe(false);
   });
 });
 
