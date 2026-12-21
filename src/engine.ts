@@ -252,6 +252,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
 
   function* playRound(homeSide: Side): Generator<MatchStep, void, RoundPlan | undefined> {
     roundNo++;
+    // Cada ronda começa com jogadores restaurados; efeitos de mobilidade não atravessam o reset de ronda.
+    for (const player of allPlayers) {
+      mobilityStates.set(player.id, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true });
+    }
     const awaySide: Side = homeSide === "CT" ? "T" : "CT";
     const startPlan = (yield { type: "choose", phase: "start", round: roundNo, side: homeSide, score: [...score] }) ?? {};
     const plannedLocation = startPlan.approach === "rush-a" || startPlan.approach === "contact-a" || startPlan.approach === "late-a" ? "A"
@@ -446,8 +450,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         if (damage > 0) {
           bombReport.damageByPlayer[player.id] = damage;
           stats[player.id].bombDamage = (stats[player.id].bombDamage ?? 0) + damage;
-          simulationTick++;
-          mobilityStates.set(player.id, applyMobilityImpact(mobilityStates.get(player.id)!, "grenade", damage, simulationTick));
         }
         if (damage >= 100) {
           killedIds.add(player.id);

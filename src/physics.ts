@@ -149,6 +149,7 @@ export function applyMobilityImpact(
 
 /** Dano de queda simplificado a partir da velocidade vertical no impacto (unidades/s). */
 export function calculateFallDamage(impactSpeed: number): number {
+  if (!Number.isFinite(impactSpeed)) return 0;
   const excessSpeed = Math.max(0, impactSpeed - 580);
   return Math.round(clamp((excessSpeed * excessSpeed) / 1800, 0, 100));
 }

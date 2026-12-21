@@ -150,7 +150,11 @@ describe("temporary mobility impairment after damage", () => {
 
   it("calculates fall damage and applies mobility loss on a hard landing", () => {
     expect(calculateFallDamage(400)).toBe(0);
+    expect(calculateFallDamage(580)).toBe(0);
     expect(calculateFallDamage(900)).toBeGreaterThan(0);
+    expect(calculateFallDamage(Number.NaN)).toBe(0);
+    expect(calculateFallDamage(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(calculateFallDamage(10000)).toBe(100);
     const falling: MovementState = { ...still, z: 1, vz: -900, grounded: false };
     const landed = stepMovement(falling, { currentTick: 250 }, 215, undefined, { groundHeight: () => 0 });
     expect(landed.grounded).toBe(true);
