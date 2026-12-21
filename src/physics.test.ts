@@ -87,7 +87,7 @@ describe("map props, cover and projectile interaction", () => {
   it("blocks movement and line of sight behind a solid crate", () => {
     const geometry = { id: "cover-test", walls: [], objects: [crate], floorHeight: () => 0 };
     const env = createMapMovementEnvironment(geometry);
-    const moved = stepMovement({ ...still, x: 3.9, vx: 1000, grounded: false }, { forward: 1 }, 215, undefined, env);
+    const moved = stepMovement({ ...still, x: 3.9, vx: 1000, grounded: true }, { forward: 1 }, 215, undefined, { ...env, groundHeight: () => 0 });
     expect(moved.x).toBe(3.9);
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(false);
   });
