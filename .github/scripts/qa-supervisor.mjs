@@ -62,6 +62,32 @@ check("minimum 90% functional-area test-suite presence", () => {
   return `${covered.length}/${requiredAreas.length} áreas com testes (${percentage}%); mínimo exigido: 90%`;
 });
 
+
+check("dual independent reviewers and map/pause contract", () => {
+  const policy = readFileSync("QA_SUPERVISOR.md", "utf8");
+  const required = [
+    "Revisor 1 — Integridade competitiva e regras de CS2",
+    "Revisor 2 — Qualidade técnica, experiência e eficiência",
+    "Gate conjunto de aceitação",
+  ];
+  const missing = required.filter(label => !policy.includes(label));
+  if (missing.length) throw new Error(`Funções de revisão em falta: ${missing.join(", ")}`);
+  if (!existsSync("ROUND_PAUSE_AND_MAP_CONTRACT.md")) throw new Error("Contrato de mapa 2D e pausa em falta.");
+  return "Dois pareceres independentes e contrato de ronda documentados";
+});
+
+check("coach decision pause is visible and flow remains test-covered", () => {
+  const app = readFileSync("src/App.tsx", "utf8");
+  const engineTests = readFileSync("src/engine.test.ts", "utf8");
+  if (!app.includes("SIMULAÇÃO PAUSADA") || !app.includes("roundPrompt")) {
+    throw new Error("A interface não identifica claramente o estado de pausa do treinador.");
+  }
+  if (!engineTests.includes("pauses before each round and accepts the strategy chosen live")) {
+    throw new Error("Teste do fluxo de pausa e decisão em falta.");
+  }
+  return "Estado de pausa visível na interface e fluxo de decisão coberto por teste";
+});
+
 for (const item of checks) console.log(`[${item.status}] ${item.name}: ${item.detail}`);
 console.log(`\nQA SUPERVISOR: ${failures.length ? "REPROVADO" : "APROVADO"} (${checks.length - failures.length}/${checks.length})`);
 if (failures.length) process.exit(1);
