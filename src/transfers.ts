@@ -116,7 +116,7 @@ export function recordRegionalClubMatch(
   const updateClubRecords = (source: Record<string, InternationalClubRecord> = {}) => {
     const records = { ...source };
     const add = (name: string, region: Region, result: "win" | "loss" | "draw") => {
-      const key = name.trim().toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "clube-sem-nome";
+      const key = name.trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "clube-sem-nome";
       const current = records[key] ?? { teamName: name.trim() || "Clube sem nome", region, matches: 0, wins: 0, draws: 0, losses: 0, points: 0 };
       const next = { ...current, teamName: name.trim() || current.teamName, region, matches: current.matches + 1 };
       if (result === "win") { next.wins += 1; next.points += 3; }
