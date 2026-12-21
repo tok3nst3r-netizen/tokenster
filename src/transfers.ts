@@ -16,6 +16,35 @@ export function contractTimeLabel(monthsRemaining: number): string {
   return `${monthsRemaining} ${monthsRemaining === 1 ? "mês restante" : "meses restantes"}`;
 }
 export type Region = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
+export type RegionalInternationalResult = { region: Region; rating: number; wins: number; draws: number; losses: number; points: number; slots: number; influenceChange: number };
+export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
+  const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || a.localeCompare(b));
+  const slots = Object.fromEntries(REGIONS.map(region => [region,1])) as Record<Region,number>;
+  [3,2,1,1,0].forEach((extra,index) => { if (extra) slots[ranked[index]] += extra; });
+  return slots;
+}
+export function simulateRegionalInternationalSeason(influence: Record<string,number> | undefined, season: number): { influence: Record<string,number>; results: RegionalInternationalResult[] } {
+  if (!Number.isInteger(season) || season < 1) throw new Error("Época internacional inválida.");
+  const current = Object.fromEntries(REGIONS.map(region => [region,regionalInfluenceLevel(influence,region)]));
+  const performances = REGIONS.map((region,index) => {
+    const seed = Math.sin(season*91.7 + index*37.1) * 43758.5453;
+    const variation = (seed-Math.floor(seed))*12-6;
+    const rating = Math.round(48 + current[region]*1.15 + variation);
+    const wins = Math.max(0,Math.min(10,Math.round((rating-43)/5.5)));
+    const draws = Math.max(0,Math.min(10-wins,Math.round((55-rating)/12)));
+    const losses = 10-wins-draws;
+    return { region,rating,wins,draws,losses,points:wins*3+draws };
+  }).sort((a,b)=>b.points-a.points || b.rating-a.rating || a.region.localeCompare(b.region));
+  const slots = regionalInternationalSlots(current);
+  const results = performances.map((performance,index) => {
+    const influenceChange = performance.wins >= 7 ? 3 : performance.wins >= 5 ? 2 : performance.wins >= 3 ? 0 : -2;
+    return { ...performance, slots: slots[performance.region], influenceChange };
+  });
+  const nextInfluence = { ...current };
+  for (const result of results) nextInfluence[result.region] = Math.max(0,Math.min(30,nextInfluence[result.region]+result.influenceChange));
+  return { influence: nextInfluence, results };
+}
+
 export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; value: number; askingSalary: number; contractYears: number; potential: number; age?: number; nationality?: string; personality?: string; generated?: boolean; region?: Region };
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export function regionalInfluenceLevel(influence: Record<string, number> | undefined, region: string): number {
@@ -32,7 +61,7 @@ export function awardRegionalInfluence(state: TransferState, nationalities: stri
   return {...state, regionalInfluence:{...state.regionalInfluence,[region]:Math.min(30,regionalInfluenceLevel(state.regionalInfluence, region)+amount)}};
 }
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
-export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number> };
+export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalSeasonResults?: RegionalInternationalResult[]; regionalSeason?: number };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
 
 function assertValidFinance(finance: ClubFinance): void {
