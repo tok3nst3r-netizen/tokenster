@@ -182,6 +182,9 @@ describe("simulateMatch", () => {
       let step = flow.next();
       while (!step.done) {
         if (step.value.type === "choose" && step.value.phase === "round-end" && step.value.side === "CT") {
+          if (step.value.context.homeSurvivors === 0) {
+            expect(step.value.context.canInterceptExit).toBe(false);
+          }
           if (step.value.context.canInterceptExit) {
             observed = true;
             step = flow.next({ endRoundAction: "intercept-exit" });

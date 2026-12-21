@@ -281,7 +281,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       homeSurvivors: home.players.filter(player => !killedIds.has(player.id)).length,
       awaySurvivors: away.players.filter(player => !killedIds.has(player.id)).length,
       recoverableEnemyWeapons: away.players.filter(player => killedIds.has(player.id) && !!awayInventory[player.id]?.weapon).length,
-      canInterceptExit: homeSide === "CT" && bombPlanted && bombReport?.outcome === "exploded" && away.players.some(player => !killedIds.has(player.id)),
+      // Só há interceção de saída se ainda existir pelo menos um CT vivo para a executar.
+      canInterceptExit: homeSide === "CT" && bombPlanted && bombReport?.outcome === "exploded"
+        && home.players.some(player => !killedIds.has(player.id))
+        && away.players.some(player => !killedIds.has(player.id)),
     };
     const endRoundPlan = (yield { type: "choose", phase: "round-end", round: roundNo, side: homeSide, score: [...score], context: endRoundContext }) ?? {};
     let exitKills = 0;
