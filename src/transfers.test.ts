@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -22,6 +22,19 @@ describe("transfer market", () => {
     expect(first).toHaveLength(8);
     expect(new Set(first.map(player => player.id)).size).toBe(8);
     expect(first.every(player => player.age! >= 16 && player.age! <= 23 && player.nationality && player.personality && player.potential >= Math.round(player.aim*.34+player.gamesense*.28+player.utility*.16+player.consistency*.22))).toBe(true);
+  });
+
+  it("adjusts international qualification slots and regional strength from annual results", () => {
+    const initial = { Iberia: 30, "South America": 20, Nordics: 10, "Central Europe": 5, "Eastern Europe": 0 };
+    const slots = regionalInternationalSlots(initial);
+    expect(Object.values(slots).reduce((sum,value)=>sum+value,0)).toBe(12);
+    expect(slots.Iberia).toBeGreaterThan(slots["Eastern Europe"]);
+    const first = simulateRegionalInternationalSeason(initial, 4);
+    expect(first).toEqual(simulateRegionalInternationalSeason(initial, 4));
+    expect(first.results).toHaveLength(5);
+    expect(first.results.reduce((sum,result)=>sum+result.slots,0)).toBe(12);
+    expect(first.results.every(result=>result.wins+result.draws+result.losses===10)).toBe(true);
+    expect(first.results.some(result=>first.influence[result.region]!==initial[result.region])).toBe(true);
   });
 
   it("refreshes the transfer market with a new generation each season", () => {
