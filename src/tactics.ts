@@ -61,6 +61,7 @@ export function getRoundApproachOptions(map: string, side: "T" | "CT", phase: Ro
 }
 export function isRoundApproachAvailable(approach: RoundApproach, side: "T" | "CT", phase: RoundPhase = "pre-plant", map?: string): boolean {
   if ((approach === "retake" || approach === "fast-retake") && (side !== "CT" || phase !== "post-plant")) return false;
+  if (side === "T" && phase === "post-plant" && ["hold-a", "hold-b", "crossfire-a", "crossfire-b", "rotate-a", "rotate-b", "default"].includes(approach)) return true;
   return (side === "T" ? ATTACK_ROUND_OPTIONS : DEFENCE_ROUND_OPTIONS).includes(approach)
     || (!!map && (MAP_POSITION_OPTIONS[map]?.[side === "T" ? "attack" : "defence"] ?? []).includes(approach as MapPositionApproach));
 }
@@ -80,9 +81,10 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
 };
 export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0, phase: RoundPhase = "pre-plant"): number {
   if (!approach || approach === "default" || !isRoundApproachAvailable(approach, side, phase, map)) return 0;
+  const postPlantDefence = side === "T" && phase === "post-plant" && ["hold-a", "hold-b", "crossfire-a", "crossfire-b", "rotate-a", "rotate-b"].includes(approach);
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a", "late-b", "lurker-mid"].includes(approach) || (side === "T" && MAP_POSITION_ATTACKS.includes(approach as MapPositionApproach));
   if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);
-  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
+  if ((side === "T" && !attack && !postPlantDefence && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
   const mapFit = approachMapFit[map]?.[approach] ?? (MAP_POSITION_OPTIONS[map]?.[side === "T" ? "attack" : "defence"].includes(approach as MapPositionApproach) ? .014 : approach === "rotate-a" || approach === "rotate-b" ? .006 : approach === "retake" || approach === "fast-retake" ? .008 : 0);
   const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
   const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
