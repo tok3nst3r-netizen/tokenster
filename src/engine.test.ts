@@ -128,4 +128,16 @@ describe("simulateMatch", () => {
       expect(stats.rating).toBeGreaterThan(0);
     });
   });
+
+  it("carries each team's money through halftime while resetting equipment", () => {
+    const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full-eco");
+    const halftime = result.rounds[11];
+    const secondHalf = result.rounds[12];
+    expect(halftime.round).toBe(12);
+    expect(secondHalf.round).toBe(13);
+    expect(halftime.homeBank).toBe(80000);
+    expect(secondHalf.homeBank).toBe(80000);
+    expect(halftime.awayBank).toBeGreaterThanOrEqual(0);
+    expect(secondHalf.awayBank).toBeGreaterThanOrEqual(0);
+  });
 });

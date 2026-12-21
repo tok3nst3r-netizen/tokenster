@@ -222,8 +222,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
 
   for (let i = 0; i < 24 && score[0] < 13 && score[1] < 13; i++) {
     if (i === 12) {
-      homeCash = Object.fromEntries(home.players.map(p => [p.id, START_MONEY]));
-      awayCash = Object.fromEntries(away.players.map(p => [p.id, START_MONEY]));
       homeLossStreak = 1;
       awayLossStreak = 1;
       homeInventory = Object.fromEntries(home.players.map(p => [p.id, emptyInventory()]));
