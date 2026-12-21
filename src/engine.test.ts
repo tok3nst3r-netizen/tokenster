@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
-describe("simulateMatch", () => {
+describe("simulateMatch", () => {\n  it("models weapon-specific damage, hit locations and protective equipment", () => {
+    expect(calculateShotDamage("ak47", "head")).toBe(111);
+    expect(calculateShotDamage("awp", "chest")).toBe(115);
+    expect(calculateShotDamage("deagle", "legs")).toBe(45);
+    expect(calculateShotDamage("ak47", "chest", "kevlar")).toBe(14);
+    expect(calculateShotDamage("ak47", "head", "kevlar")).toBe(111);
+    expect(calculateShotDamage("ak47", "head", "helmet")).toBe(56);
+    expect(calculateShotDamage("awp", "chest", "helmet")).toBe(58);
+  });
+
+  it("varies miss probability with weapon handling and player skill", () => {
+    expect(calculateShotAccuracy(90, 90, "m4")).toBeGreaterThan(calculateShotAccuracy(50, 50, "m4"));
+    expect(calculateShotAccuracy(70, 70, "awp")).toBeLessThan(calculateShotAccuracy(70, 70, "smg"));
+    expect(calculateShotAccuracy(100, 100, "awp")).toBeLessThanOrEqual(0.92);
+  });
+
+
   it("models lethal close-range C4 damage and armor mitigation", () => {
     expect(calculateBombDamage(0, false)).toBe(500);
     expect(calculateBombDamage(0, true)).toBe(250);

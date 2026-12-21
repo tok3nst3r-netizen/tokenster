@@ -306,7 +306,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const victim = choose(availableVictims, availableVictims.map(player => Math.max(1, player.gamesense * 0.35 + player.consistency * 0.25 + (player.role === "Entry" ? 4 : 0))));
       const attackerInventory = home.players.some(member => member.id === killer.id) ? homeInventory[killer.id] : awayInventory[killer.id];
       const victimInventory = home.players.some(member => member.id === victim.id) ? homeInventory[victim.id] : awayInventory[victim.id];
-      const weaponId = attackerInventory?.weapon ?? (winnerSide === "T" ? "glock" : "usp");
+      const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
+      const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let lethal = false;
