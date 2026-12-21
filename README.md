@@ -55,3 +55,7 @@ As partidas são simuladas com base em padrões competitivos de CS2: economia, f
 
 ## Limitações conhecidas
 A gravação é local ao navegador e dispositivo; ainda não existe sincronização cloud. A liga de academias usa adversários e classificação persistentes, mas os jogos são resolvidos por simulação de resultado; não existe ainda transmissão ronda a ronda. O motor de partidas abstrai duelos e eventos táticos detalhados.
+
+
+## Reprodução tática 2D da ronda
+O motor emite quadros cronológicos partilhados com o mapa tático: deslocações de abertura, rotações após ordens do treinador, lançamento e queda de utilitários, efeitos de área, posição/estado da C4 e eliminações. A interface reproduz esses quadros de forma animada e só apresenta a decisão seguinte quando o segmento de jogo termina. A representação atual é assumidamente esquemática; perfis cartográficos fiéis e verificados por mapa continuam a ser uma etapa de desenvolvimento separada.
