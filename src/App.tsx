@@ -43,7 +43,7 @@ export default function App() {
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
   const [youthNotice, setYouthNotice] = useState("");
-  const [youthOutgoingId, setYouthOutgoingId] = useState(initialHome.players[0].id);
+  const [youthOutgoingId, setYouthOutgoingId] = useState(savedCareer?.home.players[0].id ?? initialHome.players[0].id);
   const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);
   const [homeVetoPicks, setHomeVetoPicks] = useState<string[]>(["Mirage", "Nuke"]);
   const [awayVetoPicks, setAwayVetoPicks] = useState<string[]>(["Inferno", "Ancient"]);
