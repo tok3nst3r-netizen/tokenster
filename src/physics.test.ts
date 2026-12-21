@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMobilityImpact, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
+import { applyMobilityImpact, calculateFallDamage, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -146,6 +146,16 @@ describe("temporary mobility impairment after damage", () => {
     const normal = stepMovement(still, { forward: 1, currentTick: 100 });
     expect(impaired.vx).toBeLessThan(normal.vx);
     expect(recovered.vx).toBeCloseTo(normal.vx);
+  });
+
+  it("calculates fall damage and applies mobility loss on a hard landing", () => {
+    expect(calculateFallDamage(400)).toBe(0);
+    expect(calculateFallDamage(900)).toBeGreaterThan(0);
+    const falling: MovementState = { ...still, z: 1, vz: -900, grounded: false };
+    const landed = stepMovement(falling, { currentTick: 250 }, 215, undefined, { groundHeight: () => 0 });
+    expect(landed.grounded).toBe(true);
+    expect(landed.mobilityMultiplier).toBeLessThan(1);
+    expect(landed.mobilityUntilTick).toBeGreaterThan(250);
   });
 
   it("does not impair mobility for negligible damage", () => {
