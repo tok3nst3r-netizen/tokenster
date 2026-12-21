@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { traceProjectile, type MapObject } from "./physics";
+import { applyMobilityImpact, traceProjectile, type MapObject, type MovementState } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -108,25 +108,25 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
   const geometry = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
   const site = geometry.sites[lane === "mid" ? "A" : lane];
   const base = lane === "mid" ? geometry.mid : site;
-  const attack: TacticalPosition = { x: base[0] - 8 + Math.random() * 12, y: base[1] - 10 + Math.random() * 20, facing: 0, lane };
-  const defence: TacticalPosition = { x: base[0] + 8 + Math.random() * 10, y: base[1] - 10 + Math.random() * 20, facing: 180, lane };
+  const attack: TacticalPosition = { x: base[0] + (-8 + Math.random() * 12) * attackerMobility, y: base[1] + (-10 + Math.random() * 20) * attackerMobility, facing: 0, lane };
+  const defence: TacticalPosition = { x: base[0] + (8 + Math.random() * 10) * defenderMobility, y: base[1] + (-10 + Math.random() * 20) * defenderMobility, facing: 180, lane };
   if (side === "CT") { attack.facing = 180; defence.facing = 0; }
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
   if (positioningError) {
     defence.facing = (defence.facing + (Math.random() < 0.5 ? 90 : -90) + 360) % 360;
-    defence.x += (Math.random() - 0.5) * 18;
-    defence.y += (Math.random() - 0.5) * 18;
+    defence.x += (Math.random() - 0.5) * 18 * defenderMobility;
+    defence.y += (Math.random() - 0.5) * 18 * defenderMobility;
   }
   // Lurkers podem chegar por um corredor lateral, procurando o ângulo cego.
   if (attacker.role === "Lurker" && Math.random() < 0.42) {
-    attack.x += side === "T" ? 12 : -12;
-    attack.y += Math.random() < 0.5 ? -18 : 18;
+    attack.x += (side === "T" ? 12 : -12) * attackerMobility;
+    attack.y += (Math.random() < 0.5 ? -18 : 18) * attackerMobility;
   }
   return { attacker: attack, defender: defence, positioningError };
 }
@@ -226,6 +226,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   const strengths = [teamStrength(home), teamStrength(away)];
   const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
   let roundNo = 0;
+  let simulationTick = 0;
+  const mobilityStates = new Map<string, MovementState>(allPlayers.map(player => [player.id, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true }]));
   let overtimeCount = 0;
   let homeLossStreak = 1;
   let awayLossStreak = 1;
@@ -362,7 +364,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim);
+      const mobilityFactor = (state: MovementState) => (state.mobilityUntilTick ?? -1) >= simulationTick ? state.mobilityMultiplier ?? 1 : 1;
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(mobilityStates.get(killer.id)!), mobilityFactor(mobilityStates.get(victim.id)!));
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
       const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
@@ -397,6 +400,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         const damage = Math.max(0, Math.round(projectile.remainingDamage));
         if (damage <= 0) continue;
         health -= damage;
+        simulationTick++;
+        mobilityStates.set(victim.id, applyMobilityImpact(mobilityStates.get(victim.id)!, "bullet", damage, simulationTick));
         stats[killer.id].damageDealt += damage;
         lethal = health <= 0;
       }
