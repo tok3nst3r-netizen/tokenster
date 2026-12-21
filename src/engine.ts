@@ -115,7 +115,6 @@ function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", a
   const baseX = anchor?.x ?? (lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0]);
   const baseY = anchor?.y ?? (lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1]);
   // Source 2 geometry uses world units; the old 0..100 layout is retained only as a tactical fallback.
-  const scale = anchor ? 1 : 0.01;
   const spread = anchor ? 160 : 8;
   const attackSign = side === "T" ? -1 : 1;
   const attack: TacticalPosition = { x: baseX + attackSign * spread + (Math.random() - 0.5) * spread * 0.35 * attackerMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * attackerMobility, facing: side === "T" ? 0 : 180, lane };

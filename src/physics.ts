@@ -193,7 +193,7 @@ export type MapTacticalAnchors = {
 export type MapCollisionGeometry = {
   id: string;
   /** Geometry coordinates must be Source 2 world units; do not normalize to 0..100. */
-  coordinateSystem: "source2-world-units";
+  coordinateSystem?: "source2-world-units";
   walls: MapWall[];
   objects?: MapObject[];
   /** Tactical landmarks extracted from the same map build as the collision mesh. */
