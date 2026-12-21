@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
 import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
+import { MAP_DATA } from "./mapData";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
@@ -254,13 +255,11 @@ export default function App() {
       {(visualFrame || roundPrompt) && <section className="tactical-replay" aria-label="Reprodução tática da ronda">
         <div className="tactical-replay-head"><div><span className="eyebrow">REPRODUÇÃO DA RONDA · {map.toUpperCase()}</span><strong>{visualPlayback ? "RONDA EM MOVIMENTO" : roundPrompt ? "RONDA PAUSADA PARA DECISÃO" : "ÚLTIMO ACONTECIMENTO"}</strong></div><span>{visualFrame ? `T+${Math.floor(visualFrame.elapsedSeconds)}s` : "PRÉ-RONDA"}</span></div>
         <div className="tactical-map-wrap">
-          <svg className="tactical-map" viewBox="0 0 100 100" role="img" aria-label={`Mapa tático esquemático de ${map}, com posições e acontecimentos simulados`}>
-            <rect x="1" y="1" width="98" height="98" rx="4" fill="#111d25" stroke="#52616b" strokeWidth=".8"/>
-            <path d="M8 50 L28 50 L42 50 L50 50 L65 35 L82 20 M50 50 L65 65 L82 80 M28 50 L28 25 L50 20 M28 50 L28 75 L50 80" fill="none" stroke="#536573" strokeWidth="2" strokeDasharray="2 2"/>
-            <path d="M10 50 L30 50 L50 50 L70 50 L90 50" fill="none" stroke="#263b49" strokeWidth="7" strokeLinecap="round"/>
-            <rect x="74" y="9" width="20" height="21" rx="2" fill="#25372c" stroke="#7d9a5c" strokeWidth=".8"/><text x="84" y="22" textAnchor="middle" fill="#d3edaa" fontSize="5">SITE A</text>
-            <rect x="74" y="70" width="20" height="21" rx="2" fill="#25372c" stroke="#7d9a5c" strokeWidth=".8"/><text x="84" y="83" textAnchor="middle" fill="#d3edaa" fontSize="5">SITE B</text>
-            <rect x="42" y="42" width="16" height="16" rx="2" fill="#263544" stroke="#61798c" strokeWidth=".8"/><text x="50" y="51" textAnchor="middle" fill="#dce8f1" fontSize="5">MEIO</text>
+          <svg className="tactical-map" viewBox="0 0 100 100" role="img" aria-label={`Mapa tático 2D de ${map}, com cartografia de referência e acontecimentos simulados`}>
+            <image href={MAP_DATA[map]?.image ?? MAP_DATA.Mirage.image} x="0" y="0" width="100" height="100" preserveAspectRatio="none"/>
+            <rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="#9aabb8" strokeWidth=".6" opacity=".8"/>
+            {(["A", "B"] as const).map(site => { const [x, y] = MAP_DATA[map]?.sites[site] ?? MAP_DATA.Mirage.sites[site]; return <g key={site}><circle cx={x} cy={y} r="3.2" fill="#263b2b" stroke="#c5e59a" strokeWidth=".8"/><text x={x} y={y + 1.2} textAnchor="middle" fill="#eaffd0" fontSize="3.2" fontWeight="bold">{site}</text></g>; })}
+            {(() => { const [x, y] = MAP_DATA[map]?.mid ?? MAP_DATA.Mirage.mid; return <g><circle cx={x} cy={y} r="2.2" fill="#24394b" stroke="#a9c8df" strokeWidth=".7"/><text x={x} y={y - 3} textAnchor="middle" fill="#e0f0ff" fontSize="2.8">MEIO</text></g>; })()}
             {(visualFrame?.effects ?? []).map(effect => <circle key={effect.id} cx={effect.x} cy={effect.y} r={effect.radius} fill={effect.kind === "smoke" ? "#aebac6" : effect.kind === "flash" ? "#fff3ad" : effect.kind === "he" ? "#e4a34f" : "#e56f43"} opacity={effect.kind === "smoke" ? ".25" : ".22"} stroke={effect.kind === "smoke" ? "#cbd5df" : "#f0b76b"} strokeWidth=".7"><title>{effect.kind} · {effect.remainingSeconds}s</title></circle>)}
             {(visualFrame?.projectiles ?? []).map(projectile => { const x = projectile.from[0] + (projectile.to[0] - projectile.from[0]) * projectile.progress; const y = projectile.from[1] + (projectile.to[1] - projectile.from[1]) * projectile.progress; return <g key={projectile.id}><path d={`M ${projectile.from[0]} ${projectile.from[1]} Q ${(projectile.from[0]+projectile.to[0])/2} ${Math.min(projectile.from[1],projectile.to[1])-7} ${projectile.to[0]} ${projectile.to[1]}`} fill="none" stroke="#e9d18a" strokeDasharray="1.5 1" strokeWidth=".7"/><circle cx={x} cy={y} r="1.8" fill="#ffe29a" stroke="#493a1b" strokeWidth=".5"><title>{projectile.kind}</title></circle></g>; })}
             {visualFrame?.shot && <g><path d={`M ${visualFrame.shot.from[0]} ${visualFrame.shot.from[1]} L ${visualFrame.shot.to[0]} ${visualFrame.shot.to[1]}`} stroke="#ffe18b" strokeWidth="1.1" strokeDasharray="2 1" opacity=".95"/><circle cx={visualFrame.shot.to[0]} cy={visualFrame.shot.to[1]} r="2" fill="#ffb65c" stroke="#fff1c9" strokeWidth=".6"><title>{visualFrame.shot.weapon} · disparo e impacto</title></circle></g>}
@@ -268,7 +267,7 @@ export default function App() {
             {(visualFrame?.players ?? []).map(player => <g key={player.id} transform={`translate(${player.x} ${player.y})`} opacity={player.alive ? 1 : .35}><circle r="3.1" fill={player.side === "T" ? "#d46d55" : "#62a7d2"} stroke={player.alive ? "#f2f5f7" : "#65717a"} strokeWidth=".7"/><text y="1.2" textAnchor="middle" fill="#101820" fontSize="2.7" fontWeight="bold">{player.name.slice(0,1).toUpperCase()}</text><text y="5.8" textAnchor="middle" fill="#eaf1f5" fontSize="2.7">{player.name}</text><title>{player.name} · {player.side} · {player.weapon ?? "sem arma"} · {player.armor ?? "sem armadura"} · {player.utility?.join(", ") ?? "sem utilitários"}</title>{player.carryingBomb && <circle cx="2.8" cy="-2.8" r="1.1" fill="#ffe28a"/>}</g>)}
           </svg>
         </div>
-        <div className="tactical-replay-foot"><span>{visualFrame?.message ?? "A aguardar início da ronda"}</span><small>{visualPlayback ? `REPRODUÇÃO ${visualIndex + 1}/${visualFrames.length}` : "ESQUEMA TÁTICO 2D · NÃO É UM RADAR OFICIAL"}</small></div>
+        <div className="tactical-replay-foot"><span>{visualFrame?.message ?? "A aguardar início da ronda"}</span><small>{visualPlayback ? `REPRODUÇÃO ${visualIndex + 1}/${visualFrames.length}` : `MAPA 2D DE REFERÊNCIA · CONFIANÇA ${String(MAP_DATA[map]?.confidence ?? "mid").toUpperCase()} · FIT ${Math.round((MAP_DATA[map]?.fit ?? 0.7) * 100)}%`}</small></div>
         <div className="tactical-legend"><span><i className="legend-t"/> T</span><span><i className="legend-ct"/> CT</span><span><i className="legend-bomb"/> Bomba</span><span><i className="legend-utility"/> Utilitário</span></div>
       </section>}
       <div className="panel-head"><div><span className="eyebrow">CENTRO DE COMANDO · TREINADOR</span><h3>{roundPrompt ? "Escolhe como a equipa reage" : "Decisão em tempo real"}</h3></div><span className="tag">{roundPrompt ? `PAUSADO · RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>

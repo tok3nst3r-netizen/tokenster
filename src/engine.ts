@@ -1,6 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
+import { MAP_DATA } from "./mapData";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -88,16 +89,7 @@ export function calculateBombDamage(distanceMeters: number, hasArmor: boolean): 
 }
 
 export type TacticalPosition = { x: number; y: number; facing: number; lane: "A" | "B" | "mid" | "rotate" };
-type MapGeometry = { sites: { A: [number, number]; B: [number, number] }; mid: [number, number]; attackSpawns: Record<Side, [number, number]>; defendSpawns: Record<Side, [number, number]> };
-const MAP_GEOMETRY: Record<string, MapGeometry> = {
-  Ancient: { sites: { A: [82, 24], B: [82, 76] }, mid: [50, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [68, 50] } },
-  Anubis: { sites: { A: [78, 20], B: [78, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-  Cache: { sites: { A: [80, 22], B: [80, 78] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-  "Dust II": { sites: { A: [84, 18], B: [84, 82] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-  Inferno: { sites: { A: [82, 20], B: [82, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-  Mirage: { sites: { A: [82, 20], B: [82, 80] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-  Nuke: { sites: { A: [80, 22], B: [80, 78] }, mid: [48, 50], attackSpawns: { T: [8, 50], CT: [92, 50] }, defendSpawns: { T: [8, 50], CT: [66, 50] } },
-};
+// Os pontos de referência e spawns vêm da cartografia 2D versionada em mapData.ts.
 const distance2D = (a: TacticalPosition, b: TacticalPosition) => Math.hypot(a.x - b.x, a.y - b.y);
 const bearingDegrees = (from: TacticalPosition, to: TacticalPosition) => (Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI + 360) % 360;
 const angleDifference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
@@ -114,7 +106,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
 export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
-  const legacy = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
+  const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const baseX = lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0];
   const baseY = lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1];
   // Coordenadas abstratas da planta 2D (0–100), não unidades físicas do CS2.
@@ -298,7 +290,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       utilityChargesRemaining: Math.min(5, home.players.reduce((total, player) => total + homeInventory[player.id].utility.filter(item => item !== "kit").length, 0)),
     };
     // Reproduz os movimentos de abertura em quadros 2D partilhados pelo motor e pelo mapa.
-    const mapProfile = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
+    const mapProfile = MAP_DATA[map] ?? MAP_DATA.Mirage;
     const targetPoint = plannedLocation === "mid" ? mapProfile.mid : mapProfile.sites[plannedLocation];
     const visualPlayers: TacticalMapPlayer[] = allPlayers.map((player, index) => {
       const isHome = home.players.some(member => member.id === player.id);

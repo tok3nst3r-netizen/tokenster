@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { MAP_DATA } from "./mapData";
+
+describe("cartografia tática 2D por mapa", () => {
+  it("provides an independent background and calibrated callouts for every playable map", () => {
+    const profiles = Object.values(MAP_DATA);
+    expect(profiles).toHaveLength(7);
+    expect(new Set(profiles.map(profile => profile.image)).size).toBe(7);
+    for (const profile of profiles) {
+      expect(profile.image).toMatch(/^\/maps\/de_[a-z0-9]+\.webp$/);
+      expect(profile.fit).toBeGreaterThan(0);
+      expect(profile.fit).toBeLessThanOrEqual(1);
+      expect(["high", "mid", "low"]).toContain(profile.confidence);
+      for (const [x, y] of [...Object.values(profile.sites), profile.mid, ...Object.values(profile.attackSpawns)]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThanOrEqual(100);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it("does not reuse the same generic site or spawn layout across maps", () => {
+    const ancient = MAP_DATA.Ancient;
+    const mirage = MAP_DATA.Mirage;
+    expect(ancient.sites.A).not.toEqual(mirage.sites.A);
+    expect(ancient.sites.B).not.toEqual(mirage.sites.B);
+    expect(ancient.attackSpawns.T).not.toEqual(mirage.attackSpawns.T);
+  });
+});
