@@ -320,12 +320,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (let tick = 1; tick <= 3; tick++) {
       for (const player of visualPlayers) {
         const playerIndex = allPlayers.findIndex(member => member.id === player.id);
-        const isHome = home.players.some(member => member.id === player.id);
         const isT = player.side === "T";
         const isFake = (midApproach ?? "").startsWith("fake");
         const shouldMove = isT || (player.side === "CT" && (midApproach ?? "").startsWith("rotate") && playerIndex % 2 === 0);
         if (!shouldMove) continue;
-        const target = isT ? rotationPoint : (isFake && isT ? mapProfile.sites[rotationLane === "A" ? "B" : "A"] : rotationPoint);
+        const target = isT && isFake && playerIndex % 5 >= 3 ? mapProfile.sites[rotationLane === "A" ? "B" : "A"] : rotationPoint;
         const offset = (playerIndex % 5 - 2) * 2.8;
         player.x += (target[0] + (isT ? -7 : 7) - player.x) * (0.22 + tick * 0.1);
         player.y += (clamp(target[1] + offset, 3, 97) - player.y) * (0.22 + tick * 0.1);
@@ -346,6 +345,12 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     awayBuy.averagePower = awayBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / awayBuy.players.length;
     applyBuysToInventory(homeBuy.players, homeInventory);
     applyBuysToInventory(awayBuy.players, awayInventory);
+    for (const player of visualPlayers) {
+      const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
+      player.weapon = inventory?.weapon ?? null;
+      player.armor = inventory?.armor ?? null;
+      player.utility = [...(inventory?.utility ?? [])];
+    }
     const homeRoundWeapons = Object.fromEntries(home.players.map(player => [player.id, homeInventory[player.id]?.weapon ?? null]));
     const awayRoundWeapons = Object.fromEntries(away.players.map(player => [player.id, awayInventory[player.id]?.weapon ?? null]));
     homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
@@ -357,7 +362,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombPossession = homeSide === "T" && !bombPlanted ? Math.random() < 0.58 : false;
     const bombSitePoint = mapProfile.sites[bombSite];
     const availableUtilities = [...home.players.map(player => ({ player, inventory: homeInventory[player.id], side: homeSide })), ...away.players.map(player => ({ player, inventory: awayInventory[player.id], side: awaySide }))]
-      .flatMap(entry => entry.inventory.utility.map((utility, index) => ({ ...entry, utility, index })))
+      .flatMap(entry => entry.inventory.utility.map(utility => ({ ...entry, utility })))
       .filter(entry => /smoke|flash|he|molotov|incendiary|fire/i.test(entry.utility));
     const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : "he";
     const activeEffects: TacticalEffect[] = [];
@@ -366,7 +371,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       if (!owner) continue;
       const kind = classifyUtility(entry.utility);
       const target = [clamp(bombSitePoint[0] + (utilityIndex % 2 ? -7 : 7), 3, 97), clamp(bombSitePoint[1] + (utilityIndex - 1.5) * 5, 3, 97)] as [number, number];
-      entry.inventory.utility.splice(entry.index, 1);
+      const utilityPosition = entry.inventory.utility.indexOf(entry.utility);
+      if (utilityPosition >= 0) entry.inventory.utility.splice(utilityPosition, 1);
       owner.utility = [...entry.inventory.utility];
       for (const progress of [0.25, 0.5, 0.75, 1]) {
         yield { type: "visual", frame: {
