@@ -125,6 +125,9 @@ describe("career progression", () => {
     expect(parseCareer(JSON.stringify(provenanceSave))?.transferState.market[0]).toMatchObject({ affiliationTeam: "Nexus Academy", discoveryMode: "FACEIT" });
     provenanceSave.transferState.market[0].discoveryMode = "Unknown";
     expect(parseCareer(JSON.stringify(provenanceSave))).toBeNull();
+    provenanceSave.transferState.market[0].discoveryMode = "FACEIT";
+    provenanceSave.transferState.market[0].academyGraduate = "yes";
+    expect(parseCareer(JSON.stringify(provenanceSave))).toBeNull();
     const invalidConversation = { ...JSON.parse(serializeCareer(save)), conversationHistory: { "prospect-1": "x".repeat(12001) } };
     expect(parseCareer(JSON.stringify(invalidConversation))).toBeNull();
     const legacy = JSON.parse(serializeCareer(save)) as Record<string, unknown>;
