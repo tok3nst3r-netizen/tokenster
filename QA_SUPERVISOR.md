@@ -19,11 +19,11 @@ Cada entrega deve ser avaliada por evidência, não por quantidade de mensagens 
 - **Correcção (40%)** — requisitos satisfeitos, ausência de regressões e comportamento reproduzível.
 - **Testabilidade (25%)** — testes relevantes, cobertura dos casos limite e reprodução da falha corrigida.
 - **Integração (20%)** — compilação, compatibilidade com os módulos existentes e persistência dos dados.
-- **Produtividade útil (15%)** — entregas verificáveis por ciclo, tempo até resolução e retrabalho causado.
+- **Eficiência operacional (15%)** — entregas aceites face ao planeado, cumprimento de prazos, tempo de resolução, qualidade do resultado e retrabalho causado.
 
-**Limite obrigatório:** cada agente tem de manter uma classificação de produtividade útil igual ou superior a **70/100**. A avaliação global do agente também tem de ser igual ou superior a **70/100** para continuar a receber tarefas sem supervisão reforçada. Abaixo de qualquer um destes limites, o supervisor coloca o trabalho em revisão, exige um plano de recuperação e volta a avaliar no ciclo seguinte. Duas avaliações consecutivas abaixo do mínimo implicam suspensão da função/tarefa e redistribuição do trabalho.
+**Limite obrigatório:** cada agente tem de manter uma classificação de eficiência operacional igual ou superior a **70/100**. A avaliação global do agente também tem de ser igual ou superior a **70/100** para continuar a receber tarefas sem supervisão reforçada. Abaixo de qualquer um destes limites, o supervisor coloca o trabalho em revisão, exige um plano de recuperação e volta a avaliar no ciclo seguinte. Duas avaliações consecutivas abaixo do mínimo implicam suspensão da função/tarefa e redistribuição do trabalho.
 
-A produtividade é medida por entregas aceites face aos compromissos do ciclo, cumprimento de prazos acordados, resolução de problemas e retrabalho/regressões atribuíveis. Não é medida pelo número de commits, linhas de código ou mensagens. O supervisor mantém um registo por agente/tarefa com entregas aceites, falhas detectadas, regressões, testes acrescentados, prazos e retrabalho. Não atribui mérito por commits vazios, alterações cosméticas ou volume de código.
+A eficiência operacional é medida por entregas aceites face ao planeado, cumprimento de prazos acordados, resolução de problemas, qualidade e retrabalho/regressões atribuíveis. Cada agente deve obter pelo menos 70/100 nesta métrica e pelo menos 70/100 na avaliação global. Não é medida pelo número de commits, linhas de código ou mensagens. O supervisor mantém um registo por agente/tarefa com entregas aceites, falhas detectadas, regressões, testes acrescentados, prazos e retrabalho. Não atribui mérito por commits vazios, alterações cosméticas ou volume de código.
 
 ## Regras de intervenção e substituição
 - Uma falha crítica ou regressão bloqueia a entrega até existir correcção e novo teste.
