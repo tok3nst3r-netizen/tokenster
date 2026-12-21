@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateKillBonuses, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
+  it("awards weapon kill bonuses to players on both teams, including the losing team", () => {
+    const home = starterTeam("Home bonus").players;
+    const away = starterTeam("Away bonus").players;
+    const bonuses = calculateKillBonuses([...home, ...away], { [home[0].id]: 2, [away[0].id]: 1 }, { [home[0].id]: "awp", [away[0].id]: "smg" });
+    expect(bonuses[home[0].id]).toBe(200);
+    expect(bonuses[away[0].id]).toBe(600);
+    expect(bonuses[home[1].id]).toBe(0);
+  });
+
+
   it("selects round MVP from current-round impact, not cumulative career assists", () => {
     const players = starterTeam("MVP").players;
     const [igl, entry, awper] = players;
