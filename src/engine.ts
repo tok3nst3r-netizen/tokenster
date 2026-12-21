@@ -291,11 +291,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const midRoundContext: MidRoundContext = {
       event: choose(["contact", "utility", "information"] as const, [0.48, 0.3, 0.22]),
       location: plannedLocation,
-      timeRemainingSeconds: choose([48, 54, 61, 68, 74, 82], [1, 1, 2, 2, 2, 1]),
+      timeRemainingSeconds: choose([68, 72, 76, 80, 84], [1, 2, 3, 2, 1]),
       bombStatus: "not-planted",
       friendlyAliveEstimate: choose([4, 5], [0.28, 0.72]),
       enemiesSpotted: choose([0, 1, 2, 3], [0.12, 0.42, 0.32, 0.14]),
-      utilityChargesRemaining: choose([0, 1, 2, 3, 4, 5], [0.06, 0.16, 0.24, 0.28, 0.18, 0.08]),
+      utilityChargesRemaining: home.players.reduce((total, player) => total + homeInventory[player.id].utility.filter(item => item !== "kit").length, 0),
     };
     // Reproduz os movimentos de abertura em quadros 2D partilhados pelo motor e pelo mapa.
     const mapProfile = MAP_GEOMETRY[map] ?? MAP_GEOMETRY.Mirage;
@@ -348,7 +348,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         player.x += (target[0] + (isT ? -7 : 7) - player.x) * (0.22 + tick * 0.1);
         player.y += (clamp(target[1] + offset, 3, 97) - player.y) * (0.22 + tick * 0.1);
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 84 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 40 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
     }
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const bombPlanted = Math.random() < 0.32;
@@ -372,7 +372,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       owner.utility = [...entry.inventory.utility];
       for (const progress of [0.25, 0.5, 0.75, 1]) {
         yield { type: "visual", frame: {
-          round: roundNo, elapsedSeconds: 48 + utilityIndex * 2 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
+          round: roundNo, elapsedSeconds: 56 + utilityIndex * 3 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
           players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })),
           projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y], to: target, progress }] : [],
           effects: activeEffects.map(effect => ({ ...effect })),
@@ -380,19 +380,19 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         } };
       }
       activeEffects.push({ id: `r${roundNo}-effect-${utilityIndex}`, kind, x: target[0], y: target[1], radius: kind === "smoke" ? 9 : kind === "flash" ? 5 : 6, remainingSeconds: kind === "smoke" ? 18 : kind === "flash" ? 1.5 : 7 });
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 52 + utilityIndex * 2, message: `Efeito ${entry.utility} ativo na zona`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 58 + utilityIndex * 3, message: `Efeito ${entry.utility} ativo na zona`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
     }
     if (bombPlanted && bombCarrier) {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
       for (let tick = 1; tick <= 3; tick++) {
         carrier.x += (bombSitePoint[0] - carrier.x) * 0.38;
         carrier.y += (bombSitePoint[1] - carrier.y) * 0.38;
-        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 58 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
+        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 72 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: visualBomb() } };
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 64, message: `Bomba plantada no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: `Bomba plantada no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
     } else {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 60, message: bombPossession ? "Bomba continua com o portador T" : "Bomba largada ou sob disputa", players: visualPlayers.map(player => ({ ...player, carryingBomb: bombPossession && player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPossession ? visualBomb() : { x: carrier.x, y: carrier.y, status: "dropped" } } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: bombPossession ? "Bomba continua com o portador T" : "Bomba largada ou sob disputa", players: visualPlayers.map(player => ({ ...player, carryingBomb: bombPossession && player.id === bombCarrier.id })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPossession ? visualBomb() : { x: carrier.x, y: carrier.y, status: "dropped" } } };
     }
     const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const afterPlantPlan: RoundPlan = bombPlanted
@@ -552,7 +552,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const victim = visualPlayers.find(player => player.id === duel.victimId);
       if (killer) { killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); }
       if (victim) { victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); victim.alive = false; }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 70 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 88 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: activeEffects.map(effect => ({ ...effect })), bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: activeEffects.map(effect => ({ ...effect })), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
