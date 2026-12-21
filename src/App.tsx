@@ -69,7 +69,7 @@ export default function App() {
 
   useEffect(() => {
     setConversationReply(selectedListing ? conversationHistory[selectedListing.id] ?? "" : "");
-  }, [selectedListing?.id, conversationHistory]);
+  }, [selectedListing?.id, selectedListing?.source, conversationHistory]);
 
   const advanceMonth = () => {
     try {
@@ -120,7 +120,7 @@ export default function App() {
     try {
       const context = selectedProspect ? "prospect" : selectedFreeAgent ? "free-agent" : selectedAcademyPlayer ? "academy" : "contracted";
       const reply = generatePlayerContactReply(selectedPlayer.name, message, context);
-      const transcript = `${conversationHistory[selectedPlayer.id] ? `${conversationHistory[selectedPlayer.id]}\n` : ""}TU: ${message}\n${reply}`;
+      const transcript = `${conversationHistory[selectedPlayer.id] ? `${conversationHistory[selectedPlayer.id]}\n` : ""}TU: ${message}\n${reply}`.slice(-12000);
       setConversationHistory(old => ({ ...old, [selectedPlayer.id]: transcript }));
       setConversationReply(transcript);
       setConversationInput("");
