@@ -268,7 +268,26 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const plannedLocation = startPlan.approach === "rush-a" || startPlan.approach === "contact-a" || startPlan.approach === "late-a" ? "A"
       : startPlan.approach === "rush-b" || startPlan.approach === "contact-b" || startPlan.approach === "late-b" ? "B"
       : startPlan.approach === "mid-control" || startPlan.approach === "rush-mid" || startPlan.approach === "lurker-mid" ? "mid"
-      : choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
+      : choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]); 
+    // A compra escolhida no início fica aplicada antes de a equipa sair das bases.
+    const activeStrategy = startPlan.buyStrategy ?? homeStrategy;
+    const homePlan = activeStrategy === "manual"
+      ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)
+      : planTeamBuy(home.players, homeCash, homeSide, activeStrategy);
+    const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
+    const homeBuy = { ...homePlan, players: applyCarriedEquipment(homePlan.players, homeInventory) };
+    const awayBuy = { ...awayPlan, players: applyCarriedEquipment(awayPlan.players, awayInventory) };
+    homeBuy.spent = homeBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
+    awayBuy.spent = awayBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
+    homeBuy.averagePower = homeBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / homeBuy.players.length;
+    awayBuy.averagePower = awayBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / awayBuy.players.length;
+    applyBuysToInventory(homeBuy.players, homeInventory);
+    applyBuysToInventory(awayBuy.players, awayInventory);
+    const homeRoundWeapons = Object.fromEntries(home.players.map(player => [player.id, homeInventory[player.id]?.weapon ?? null]));
+    const awayRoundWeapons = Object.fromEntries(away.players.map(player => [player.id, awayInventory[player.id]?.weapon ?? null]));
+    homeCash = Object.fromEntries(home.players.map(player => [player.id, Math.max(0, homeCash[player.id] - (homeBuy.players.find(buy => buy.playerId === player.id)?.spent ?? 0))]));
+    awayCash = Object.fromEntries(away.players.map(player => [player.id, Math.max(0, awayCash[player.id] - (awayBuy.players.find(buy => buy.playerId === player.id)?.spent ?? 0))]));
+
     const midRoundContext: MidRoundContext = {
       event: choose(["contact", "utility", "information"] as const, [0.48, 0.3, 0.22]),
       location: plannedLocation,
@@ -331,30 +350,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 84 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
     }
-    const activeStrategy = roundPlan.buyStrategy ?? homeStrategy;
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
-    const homePlan = activeStrategy === "manual"
-      ? planManualTeamBuy(home.players, homeCash, homeSide, manualLoadout)
-      : planTeamBuy(home.players, homeCash, homeSide, activeStrategy);
-    const awayPlan = planTeamBuy(away.players, awayCash, awaySide, "balanced");
-    const homeBuy = { ...homePlan, players: applyCarriedEquipment(homePlan.players, homeInventory) };
-    const awayBuy = { ...awayPlan, players: applyCarriedEquipment(awayPlan.players, awayInventory) };
-    homeBuy.spent = homeBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
-    awayBuy.spent = awayBuy.players.reduce((sum, buy) => sum + buy.spent, 0);
-    homeBuy.averagePower = homeBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / homeBuy.players.length;
-    awayBuy.averagePower = awayBuy.players.reduce((sum, buy) => sum + buy.weaponPower, 0) / awayBuy.players.length;
-    applyBuysToInventory(homeBuy.players, homeInventory);
-    applyBuysToInventory(awayBuy.players, awayInventory);
-    for (const player of visualPlayers) {
-      const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
-      player.weapon = inventory?.weapon ?? null;
-      player.armor = inventory?.armor ?? null;
-      player.utility = [...(inventory?.utility ?? [])];
-    }
-    const homeRoundWeapons = Object.fromEntries(home.players.map(player => [player.id, homeInventory[player.id]?.weapon ?? null]));
-    const awayRoundWeapons = Object.fromEntries(away.players.map(player => [player.id, awayInventory[player.id]?.weapon ?? null]));
-    homeCash = Object.fromEntries(home.players.map(p => [p.id, Math.max(0, homeCash[p.id] - (homeBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
-    awayCash = Object.fromEntries(away.players.map(p => [p.id, Math.max(0, awayCash[p.id] - (awayBuy.players.find(b => b.playerId === p.id)?.spent ?? 0))]));
     const bombPlanted = Math.random() < 0.32;
     const bombSite = choose(["A", "B"] as const, [1, 1]);
     const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
