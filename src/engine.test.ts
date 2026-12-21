@@ -3,6 +3,12 @@ import { MAPS, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
+  it("assigns nationality metadata to generated starting-roster players", () => {
+    const roster = starterTeam("Regional Test").players;
+    expect(roster).toHaveLength(5);
+    expect(roster.map(player => player.nationality)).toEqual(["PT", "ES", "FR", "DE", "DK"]);
+  });
+
   it("simulates a valid MR12 match and records all rounds", () => {
     const home = starterTeam("Home");
     const away = starterTeam("Away");
