@@ -84,3 +84,5 @@
 .contract-renewal-action select{width:100%;padding:9px 7px;background:#182431;color:#eef3f8;border:1px solid #354555;border-radius:4px;font:10px 'DM Mono'}
 .contract-renewal-action button{flex:1;min-width:145px}
 @media(max-width:680px){.contract-renewal-action{width:100%;min-width:0;flex-direction:column;align-items:stretch}.contract-renewal-action label{flex:auto}.contract-renewal-action button{width:100%}}
+
+.conversation-thread{white-space:pre-line;overflow-wrap:anywhere}
