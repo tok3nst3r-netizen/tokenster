@@ -68,7 +68,7 @@ describe("map geometry and visibility", () => {
 
   it("prevents a player crossing a wall supplied by map geometry", () => {
     const env = createMapMovementEnvironment(geometry);
-    const state = { ...still, x: 4, vx: 1000 };
+    const state = { ...still, x: 4, vx: 1000, grounded: false };
     const moved = stepMovement(state, { forward: 1 }, 215, undefined, env);
     expect(moved.x).toBe(4);
     expect(moved.vx).toBe(0);
