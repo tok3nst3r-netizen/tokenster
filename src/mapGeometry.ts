@@ -133,3 +133,57 @@ export function parseMapGeometryJson(json: string): MapCollisionGeometry {
   }
   return hydrateMapGeometry(parsed);
 }
+
+
+/** Calibração explícita entre coordenadas Source 2 e a imagem 2D apresentada ao utilizador.
+ * A projeção nunca altera o estado físico: Z e o identificador do piso permanecem no snapshot.
+ */
+export type Map2DProjection = {
+  worldBounds: { minX: number; maxX: number; minY: number; maxY: number };
+  imageSize: { width: number; height: number };
+  /** Identificador lógico do piso visível; pisos sobrepostos usam mapas/camadas distintos. */
+  floorId: string;
+};
+export type ProjectedMapPosition = { x: number; y: number; z: number; floorId: string };
+
+export function validateMap2DProjection(projection: Map2DProjection): string[] {
+  const errors: string[] = [];
+  const b = projection?.worldBounds;
+  const s = projection?.imageSize;
+  if (!b || ![b.minX, b.maxX, b.minY, b.maxY].every(Number.isFinite) || b.minX >= b.maxX || b.minY >= b.maxY) {
+    errors.push("Limites mundiais da projeção 2D inválidos.");
+  }
+  if (!s || ![s.width, s.height].every(value => Number.isFinite(value) && value > 0)) {
+    errors.push("Dimensões da imagem do mapa inválidas.");
+  }
+  if (!projection?.floorId?.trim()) errors.push("A camada 2D tem de identificar o piso.");
+  return errors;
+}
+
+/** Projeta XY para píxeis; Y é invertido porque a origem da imagem fica no canto superior esquerdo. */
+export function projectWorldToMap(position: { x: number; y: number; z: number }, projection: Map2DProjection): ProjectedMapPosition {
+  const errors = validateMap2DProjection(projection);
+  if (errors.length) throw new Error(errors.join(" "));
+  if (![position.x, position.y, position.z].every(Number.isFinite)) throw new Error("Posição Source 2 inválida.");
+  const { worldBounds: b, imageSize: s } = projection;
+  return {
+    x: ((position.x - b.minX) / (b.maxX - b.minX)) * s.width,
+    y: (1 - (position.y - b.minY) / (b.maxY - b.minY)) * s.height,
+    z: position.z,
+    floorId: projection.floorId,
+  };
+}
+
+/** Operação inversa para interações no mapa; exige Z explícito para não confundir pisos. */
+export function unprojectMapToWorld(position: { x: number; y: number; z: number }, projection: Map2DProjection): { x: number; y: number; z: number; floorId: string } {
+  const errors = validateMap2DProjection(projection);
+  if (errors.length) throw new Error(errors.join(" "));
+  if (![position.x, position.y, position.z].every(Number.isFinite)) throw new Error("Posição no mapa 2D inválida.");
+  const { worldBounds: b, imageSize: s } = projection;
+  return {
+    x: b.minX + (position.x / s.width) * (b.maxX - b.minX),
+    y: b.minY + (1 - position.y / s.height) * (b.maxY - b.minY),
+    z: position.z,
+    floorId: projection.floorId,
+  };
+}
