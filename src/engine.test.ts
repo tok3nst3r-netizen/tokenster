@@ -70,13 +70,17 @@ describe("simulateMatch", () => {
     const flow = simulateMatchFlow(starterTeam("Home"), starterTeam("Away"), "Mirage", "full");
     const prompt = flow.next();
     expect(prompt.done).toBe(false);
-    expect(prompt.value).toMatchObject({ type: "choose", round: 1 });
-    const firstRound = flow.next({ buyStrategy: "full-eco" });
+    expect(prompt.value).toMatchObject({ type: "choose", phase: "start", round: 1 });
+    const midRound = flow.next({ buyStrategy: "full-eco", approach: "rush-a" });
+    expect(midRound.done).toBe(false);
+    expect(midRound.value).toMatchObject({ type: "choose", phase: "mid", round: 1 });
+    const firstRound = flow.next({ midRoundApproach: "rotate-b" });
     expect(firstRound.done).toBe(false);
-    expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0, tacticalPlan: "Compra full-eco" } });
+    expect(firstRound.value).toMatchObject({ type: "round", log: { round: 1, homeSpent: 0 } });
+    expect(firstRound.value.type === "round" && firstRound.value.log.tacticalPlan).toContain("Meio: Rodar para o site B");
     const nextPrompt = flow.next();
     expect(nextPrompt.done).toBe(false);
-    expect(nextPrompt.value).toMatchObject({ type: "choose", round: 2 });
+    expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
   });
 
   it("applies the selected map route to the individual round and records its call", () => {
