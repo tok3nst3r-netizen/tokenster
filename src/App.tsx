@@ -199,9 +199,9 @@ export default function App() {
       <div className="panel-head"><div><span className="eyebrow">PLANO DA PRÓXIMA RONDA</span><h3>Decisão em tempo real</h3></div><span className="tag">{roundPrompt ? `RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
       {roundPrompt ? <>
         <p className="market-generation-note">Resultado atual: {roundPrompt.score[0]} : {roundPrompt.score[1]} · Lado: {roundPrompt.side}. {roundPrompt.phase === "start" ? "Define a compra e o plano de abertura, antes da saída das bases." : roundPrompt.phase === "afterplant" ? "A bomba foi colocada. Decide se a equipa CT tenta recuperar o site ou preserva o equipamento." : `Evento simulado: ${roundPrompt.context?.event === "contact" ? "contacto" : roundPrompt.context?.event === "utility" ? "troca de utilitários" : "recolha de informação"} em ${roundPrompt.context?.location === "mid" ? "Meio" : roundPrompt.context?.location}. ${roundPrompt.context?.timeRemainingSeconds ?? 60}s restantes · ${roundPrompt.context?.friendlyAliveEstimate ?? 5} aliados estimados vivos · ${roundPrompt.context?.enemiesSpotted ?? 0} adversários avistados · ${roundPrompt.context?.utilityChargesRemaining ?? 0} utilitários estimados · bomba por plantar. Decide com base nesta leitura.`}</p>
-                <div className="round-plan-editor">
+                        <div className="round-plan-editor">
           {roundPrompt.phase === "start" && <label>Compra<select value={currentRoundPlan.buyStrategy ?? "base"} onChange={e => setCurrentRoundPlan(old => ({...old, buyStrategy:e.target.value==="base" ? undefined : e.target.value as BuyStrategy}))}><option value="base">Automática / estratégia geral</option><option value="balanced">Equilibrada</option><option value="full">Full buy</option><option value="force">Force buy</option><option value="eco">Eco</option><option value="full-eco">Full eco</option><option value="manual">Manual por jogador</option></select></label>}
-          {roundPrompt.phase === "afterplant" ? <>
+          {roundPrompt.phase === "afterplant" && <>
             <label>DECISÃO PÓS-PLANT — CT
               <select value={currentRoundPlan.postPlantAction ?? "retake"} onChange={event => setCurrentRoundPlan(old => ({...old, postPlantAction:event.target.value as PostPlantAction}))}>
                 <option value="retake">Retake — tentar recuperar o bombsite</option><option value="save">Save — preservar armas e equipamento</option>
@@ -212,7 +212,8 @@ export default function App() {
                 {getRoundApproachOptions(map, "CT", "post-plant").filter(option => ["retake", "fast-retake", "rotate-a", "rotate-b", "hold-a", "hold-b", "crossfire-a", "crossfire-b"].includes(option) || option.startsWith(map.toLowerCase().replace(" ", "") + "-") || (map === "Dust II" && option.startsWith("dust2-"))).map(option => <option key={option} value={option}>{ROUND_APPROACH_LABELS[option] ?? option}</option>)}
               </select>
             </label>
-          </> : <>
+          </>}
+          {roundPrompt.phase !== "afterplant" && <>
             <label>DECISÃO PRIMÁRIA — {roundPrompt.side === "T" ? "ATAQUE" : "DEFESA"}
               <select value={(roundPrompt.phase === "start" ? currentRoundPlan.primaryAction : currentRoundPlan.midRoundPrimaryAction) ?? (roundPrompt.side === "T" ? "rush" : "hold")} onChange={event => setCurrentRoundPlan(old => roundPrompt.phase === "start" ? ({...old, primaryAction:event.target.value as import("./engine").PrimaryRoundAction}) : ({...old, midRoundPrimaryAction:event.target.value as import("./engine").PrimaryRoundAction}))}>
                 {roundPrompt.side === "T" ? <><option value="rush">Rush</option><option value="contact">Contacto</option><option value="fake">Fake</option></> : <><option value="hold">Manter posições / defender</option><option value="info-push">Push de informação</option></>}
