@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
+import { applyMobilityImpact, CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceProjectile, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -132,5 +132,30 @@ describe("map props, cover and projectile interaction", () => {
     const geometry = { id: "decor-test", walls: [], objects: [decor], floorHeight: () => 0 };
     expect(traceVisibility({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 }, geometry).visible).toBe(true);
     expect(createMapMovementEnvironment(geometry).isBlocked?.({ x: 0, y: 0, z: 40 }, { x: 10, y: 0, z: 40 })).toBe(false);
+  });
+});
+
+
+describe("temporary mobility impairment after damage", () => {
+  it.each(["bullet", "grenade", "fall"] as const)("reduces movement briefly after %s damage", cause => {
+    const hit = applyMobilityImpact(still, cause, 55, 100);
+    expect(hit.mobilityMultiplier).toBeLessThan(1);
+    expect(hit.mobilityUntilTick).toBeGreaterThan(100);
+    const impaired = stepMovement(hit, { forward: 1, currentTick: 100 });
+    const recovered = stepMovement(hit, { forward: 1, currentTick: (hit.mobilityUntilTick ?? 100) + 1 });
+    const normal = stepMovement(still, { forward: 1, currentTick: 100 });
+    expect(impaired.vx).toBeLessThan(normal.vx);
+    expect(recovered.vx).toBeCloseTo(normal.vx);
+  });
+
+  it("does not impair mobility for negligible damage", () => {
+    expect(applyMobilityImpact(still, "bullet", 5, 10)).toEqual(still);
+  });
+
+  it("keeps the stronger impairment when impacts overlap", () => {
+    const first = applyMobilityImpact(still, "bullet", 25, 10);
+    const second = applyMobilityImpact(first, "fall", 80, 15);
+    expect(second.mobilityMultiplier).toBeLessThan(first.mobilityMultiplier ?? 1);
+    expect(second.mobilityUntilTick).toBeGreaterThan(first.mobilityUntilTick ?? 0);
   });
 });

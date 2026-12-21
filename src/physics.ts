@@ -7,8 +7,12 @@ export type MovementState = {
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   grounded: boolean;
+  mobilityMultiplier?: number;
+  mobilityUntilTick?: number;
 };
+export type MobilityImpactCause = "bullet" | "grenade" | "fall";
 export type MovementInput = {
+  currentTick?: number;
   forward?: number; // -1..1
   side?: number; // -1..1
   yawDegrees?: number;
@@ -65,6 +69,8 @@ export function stepMovement(
   const wishX = Math.cos(yaw) * forward - Math.sin(yaw) * side;
   const wishY = Math.sin(yaw) * forward + Math.cos(yaw) * side;
   let maxSpeed = Math.max(0, weaponMaxSpeed);
+  const mobilityActive = (state.mobilityUntilTick ?? -1) >= (input.currentTick ?? 0);
+  if (mobilityActive) maxSpeed *= clamp(state.mobilityMultiplier ?? 1, 0.35, 1);
   if (input.walk) maxSpeed *= params.walkMultiplier;
   if (input.crouch) maxSpeed *= params.crouchMultiplier;
 
@@ -108,6 +114,32 @@ export function stepMovement(
     next.z = floor; vz = 0; grounded = true;
   }
   return { ...next, vx, vy, vz, grounded };
+}
+
+
+/** Aplica uma breve penalização de mobilidade após sofrer dano.
+ * A duração é medida em ticks de 64 Hz; impactos sucessivos renovam o efeito
+ * e mantêm a penalização mais forte enquanto estiver ativa.
+ */
+export function applyMobilityImpact(
+  state: MovementState,
+  cause: MobilityImpactCause,
+  damage: number,
+  currentTick: number,
+): MovementState {
+  const severity = clamp(Math.max(0, damage) / 100, 0, 1);
+  if (severity < 0.08) return state;
+  const baseDuration = cause === "grenade" ? 48 : cause === "fall" ? 42 : 36;
+  const durationTicks = Math.round(baseDuration * (0.65 + severity * 0.55));
+  const multiplier = clamp(1 - severity * (cause === "fall" ? 0.34 : 0.28), 0.62, 0.96);
+  const stillActive = (state.mobilityUntilTick ?? -1) >= currentTick;
+  return {
+    ...state,
+    mobilityMultiplier: stillActive
+      ? Math.min(state.mobilityMultiplier ?? 1, multiplier)
+      : multiplier,
+    mobilityUntilTick: Math.max(state.mobilityUntilTick ?? -1, currentTick + durationTicks),
+  };
 }
 
 /** Reduz o controlo aéreo da simulação a um valor explícito, sem inventar colisões. */
