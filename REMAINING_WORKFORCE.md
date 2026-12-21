@@ -9,11 +9,12 @@ Cada frente tem três responsáveis distintos:
 2. **Integração** — verifica compatibilidade com os restantes sistemas, saves e interface.
 3. **Testes e otimização** — cria testes práticos, procura regressões, mede desempenho e documenta resultados.
 
-### Critério mínimo individual
-- Eficiência operacional mínima: **70/100 por responsável**, nunca uma média de equipa.
+### Meta de conclusão e critério individual
+- Meta de excelência para cada responsável e frente: **100/100**, demonstrada por requisitos concluídos, testes, integração limpa, documentação e ausência de regressões conhecidas.
+- Limite mínimo individual para continuar na função: **70/100 por responsável**, nunca uma média de equipa. 70 é o limiar de intervenção, não a meta.
 - Medição baseada em entregas aceites face ao planeado, cumprimento de prazos, resolução de problemas, qualidade e retrabalho/regressões atribuíveis.
 - Sem registos verificáveis, a classificação fica **PENDENTE**; não se inventam percentagens.
-- Abaixo de 70: plano de recuperação e nova avaliação. Duas avaliações consecutivas abaixo do mínimo: suspender a atribuição e redistribuir o trabalho.
+- Objetivo de cada ciclo: aproximar a entrega de 100/100 com evidência verificável. Abaixo de 70: plano de recuperação e nova avaliação. Duas avaliações consecutivas abaixo do mínimo: suspender a atribuição e redistribuir o trabalho.
 - O supervisor pode bloquear uma entrega com falhas críticas, testes ausentes, regressões ou saves incompatíveis.
 
 ## Frente 1 — Circuito internacional completo
@@ -100,5 +101,5 @@ As três funções de cada frente trabalham em cooperação sobre um objetivo pa
 - Perfis definidos: 18.
 - Frentes de desenvolvimento: 6.
 - Agentes efetivamente em execução nesta sessão: não há processos autónomos confirmados.
-- Eficiência individual: PENDENTE até existirem registos de execução verificáveis.
+- Meta de eficiência individual: 100/100; classificação efetiva: PENDENTE até existirem registos de execução verificáveis. Não declarar agentes a 100% sem evidência nem afirmar que processos autónomos estão ativos.
 - Próximo marco: circuito internacional completo, integrado no calendário da carreira.\n- Protocolo de cooperação: planeamento conjunto, revisão cruzada, contratos partilhados, integração sequencial e QA transversal.
