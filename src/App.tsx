@@ -103,6 +103,12 @@ export default function App() {
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
       setResult(upcoming.value); setHistory(old => [upcoming.value, ...old].slice(0, 8));
+      // Competitive club results influence the region's future talent ecosystem.
+      if (upcoming.value.winner === "home") {
+        setTransferState(old => awardRegionalInfluence(old, home.players.map(player => player.nationality ?? "PT"), 1));
+      } else if (upcoming.value.winner === "away") {
+        setTransferState(old => awardRegionalInfluence(old, away.players.map(player => player.nationality ?? "PT"), 1));
+      }
       setRoundPrompt(null); setPreMatchPrepared(false); matchFlow.current = null;
     } else {
       setRoundPrompt(upcoming.value.type === "choose" ? upcoming.value : null);
