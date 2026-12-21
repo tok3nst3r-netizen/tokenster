@@ -34,6 +34,21 @@ describe("Source 2 map geometry import", () => {
     expect(geometry.objects?.[0].max.x).toBe(40);
   });
 
+  it("selects the correct floor on stacked levels and detects the crossed floor", () => {
+    const stacked = {
+      ...sample,
+      floorRegions: [
+        ...sample.floorRegions,
+        { minX: 0, maxX: 1000, minY: 0, maxY: 1000, height: 100 },
+      ],
+    };
+    const geometry = hydrateMapGeometry(stacked);
+    expect(geometry.floorHeight(500, 500, 50, 40)).toBe(12);
+    expect(geometry.floorHeight(500, 500, 150, 90)).toBe(100);
+    expect(geometry.floorHeight(500, 500, 150, 10)).toBe(100);
+    expect(geometry.floorHeight(1500, 500, 150, 90)).toBeUndefined();
+  });
+
   it("rejects normalized or incomplete geometry rather than guessing", () => {
     expect(() => hydrateMapGeometry({ ...sample, coordinateSystem: "normalized-0-100" } as unknown as SerializedMapGeometry))
       .toThrow("unidades do mundo Source 2");
