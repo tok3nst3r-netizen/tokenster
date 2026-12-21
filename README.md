@@ -1,6 +1,6 @@
 # CS2 Manager — 2.13.1
 
-Gestor de equipas de Counter-Strike 2, construído com React, TypeScript e Vite.
+Jogo de gestão e simulação da carreira de um treinador de Counter-Strike 2, construído com React, TypeScript e Vite. O objetivo é gerir a equipa e tomar decisões competitivas reais antes, durante e entre rondas; as partidas são acompanhadas numa representação tática 2D dos mapas.
 
 ## Funcionalidades
 - Simulação MR12, overtime simplificado, estatísticas individuais, MVP e relatório de rondas.
@@ -42,13 +42,16 @@ npm run build
 ```
 
 ## Arquitetura
-- `src/engine.ts`: motor de partidas, resultados e estatísticas.
+- `src/engine.ts`: motor abstrato de partidas, decisões táticas, resultados e estatísticas; não reproduz o motor físico/3D do CS2.
 - `src/tactics.ts`: estilos táticos, modificadores e veto BO3.
 - `src/economy.ts` e `src/inventory.ts`: economia e equipamento.
 - `src/transfers.ts`: mercado, contratos, finanças e progressão da carreira.
 - `src/youth.ts`: scouting, treino, staff, torneios, liga, playoffs e promoção de jovens.
 - `src/career.ts`: gravação, validação e migração de carreira.
 - `src/App.tsx` e `src/styles.css`: interface e experiência visual.
+
+## Âmbito da simulação de partidas
+As partidas são simuladas com base em padrões competitivos de CS2: economia, funções, posicionamento, rotas, controlo de zonas, utilitários, leitura do adversário, decisões no início e durante as rondas, pós-plant e gestão de fim de ronda. O mapa 2D é a representação visual da simulação, não uma reconstrução física 3D. A prioridade é ligar os eventos e decisões do motor à apresentação visual do mapa, com layouts táticos próprios para cada mapa.
 
 ## Limitações conhecidas
 A gravação é local ao navegador e dispositivo; ainda não existe sincronização cloud. A liga de academias usa adversários e classificação persistentes, mas os jogos são resolvidos por simulação de resultado; não existe ainda transmissão ronda a ronda. O motor de partidas abstrai duelos e eventos táticos detalhados.
