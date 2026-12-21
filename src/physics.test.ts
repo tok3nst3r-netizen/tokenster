@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CS2_COMPETITIVE_MOVEMENT, movementSpeed, stepMovement, type MovementState } from "./physics";
+import { CS2_COMPETITIVE_MOVEMENT, createMapMovementEnvironment, movementSpeed, stepMovement, traceVisibility, type MovementState } from "./physics";
 
 const still: MovementState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
 
@@ -51,28 +51,26 @@ describe("map geometry and visibility", () => {
     floorHeight: () => 0,
   };
 
-  it("blocks sight when a vertical wall intersects the ray at player height", async () => {
-    const { traceVisibility } = await import("./physics");
+  it("blocks sight when a vertical wall intersects the ray at player height", () => {
     expect(traceVisibility({ x: 0, y: 0, z: 64 }, { x: 10, y: 0, z: 64 }, geometry).blockedBy).toBe("wall");
   });
 
-  it("allows sight above a wall when the ray clears its top", async () => {
-    const { traceVisibility } = await import("./physics");
+  it("allows sight above a wall when the ray clears its top", () => {
     expect(traceVisibility({ x: 0, y: 0, z: 120 }, { x: 10, y: 0, z: 120 }, geometry).visible).toBe(true);
   });
 
-  it("blocks sight through active smoke and ignores expired smoke", async () => {
-    const { traceVisibility } = await import("./physics");
+  it("blocks sight through active smoke and ignores expired smoke", () => {
     const smoke = { center: { x: 5, y: 0, z: 64 }, radius: 3, bottom: 0, top: 120, expiresAtTick: 100 };
     const from = { x: 0, y: 0, z: 64 }, to = { x: 10, y: 0, z: 64 };
     expect(traceVisibility(from, to, { walls: [] }, [smoke], 10).blockedBy).toBe("smoke");
     expect(traceVisibility(from, to, { walls: [] }, [smoke], 100).visible).toBe(true);
   });
 
-  it("connects map wall geometry to movement collision", () => {
-    const { createMapMovementEnvironment } = require("./physics") as typeof import("./physics");
+  it("prevents a player crossing a wall supplied by map geometry", () => {
     const env = createMapMovementEnvironment(geometry);
-    const moved = stepMovement(still, { forward: 1 }, 215, undefined, env);
-    expect(moved.x).toBeGreaterThan(0);
+    const state = { ...still, x: 4, vx: 1000 };
+    const moved = stepMovement(state, { forward: 1 }, 215, undefined, env);
+    expect(moved.x).toBe(4);
+    expect(moved.vx).toBe(0);
   });
 });
