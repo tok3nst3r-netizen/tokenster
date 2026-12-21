@@ -18,6 +18,7 @@ Source 2 Viewer documentation:
 
 Each map export must contain:
 - `schemaVersion: 1`
+- A `validation` block with `collision`, `visibility`, `movement`, and `landmarks` all set to `"passed"`, plus `comparedToGameBuild` equal to `sourceBuild` and a named `reviewer`. The runtime rejects any map whose in-game validation is pending or refers to another CS2 build.
 - `mapName`, `source: "source2viewer"`, `sourceBuild`, and `sourceHash`
 - `coordinateSystem: "source2-world-units"`
 - `walls`: vertical collision segments with bottom/top heights
@@ -33,4 +34,21 @@ A decompiled VMAP is not guaranteed to reproduce every original compiled detail.
 
 The repository does not include Valve's proprietary map packages or extracted official map datasets. Do not commit the game's original VPK/VMAP assets. Keep generated geometry exports local or distribute only data where the user has the rights to do so.
 
-Until a validated dataset for a particular map is installed, that map remains in abstract tactical fallback mode. It must not be presented as a physically accurate CS2 map.
+## Mandatory fidelity gate
+
+A map is **not certified** by successful JSON parsing or by the presence of plausible coordinates. Before setting all four validation fields to `"passed"`, the reviewer must compare the export against the exact CS2 build in-game and record the evidence used.
+
+Required review:
+1. Compare the full playable boundary, walls, cover, doors, windows, stairs, ladders, ramps, and all traversable floor levels against the game.
+2. Check player movement and collision at choke points, narrow passages, ledges, stairs, and transitions between stacked floors.
+3. Check line-of-sight and bullet obstruction from representative positions on both teams; verify that props and destructible objects change collision/visibility consistently.
+4. Verify A/B sites, mid, and both spawn anchors against in-game positions and orientation.
+5. Record the CS2 build, export hash, reviewer, and unresolved discrepancies. Any unresolved collision-critical discrepancy keeps the relevant check at `"pending"`.
+
+Do not use a self-authored or guessed map outline as a substitute for Source 2 collision data. Do not mark checks as passed merely to make a map load. A pending map must remain in abstract tactical fallback mode and must not be described as physically accurate.
+
+## Current repository status
+
+There are currently no exported official map geometry datasets in this repository. Therefore no map can honestly be certified as geometrically faithful yet. The code now enforces the certification metadata at load time, but the metadata itself still requires a real in-game review by a human with access to the matching CS2 build and exported assets.
+
+Do not commit Valve's original VPK/VMAP packages. Keep generated geometry exports local or distribute only data where the user has the rights to do so.
