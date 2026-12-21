@@ -164,3 +164,19 @@ describe("simulateMatch", () => {
     expect(secondHalf.awayBank).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("ordens táticas adicionais", () => {
+  it("reconhece rotação de site e save como decisões de ronda", () => {
+    const team = starterTeam("Tactical");
+    expect(roundApproachEdge("rotate-a", "Mirage", "CT", team.players)).toBeGreaterThan(0);
+    expect(roundApproachEdge("rotate-b", "Mirage", "T", team.players)).toBeGreaterThan(0);
+    expect(roundApproachEdge("save", "Mirage", "CT", team.players)).toBeGreaterThan(0);
+    expect(roundApproachEdge("save", "Mirage", "T", team.players)).toBeGreaterThan(0);
+  });
+
+  it("mantém retake disponível apenas para o lado CT", () => {
+    const team = starterTeam("Retake");
+    expect(roundApproachEdge("retake", "Mirage", "CT", team.players)).toBeGreaterThan(0);
+    expect(roundApproachEdge("retake", "Mirage", "T", team.players)).toBe(0);
+  });
+});
