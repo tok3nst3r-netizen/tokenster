@@ -69,6 +69,25 @@ describe("youth academy", () => {
     expect(market.market.filter(player => player.alumniId)).toHaveLength(35);
   });
 
+  it("keeps academy graduates protected when a new alumni batch enters a crowded market", () => {
+    const base = createInitialAcademy();
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const alumniMarket = Array.from({ length: 35 }, (_, index) => ({
+      ...initial.market[0], id: `historic-alumni-${index}`, alumniId: `historic-alumni-${index}`,
+      freeAgent: true, value: 0,
+    }));
+    const academyGraduates = Array.from({ length: 12 }, (_, index) => ({
+      ...initial.market[0], id: `academy-graduate-${index}`, academyGraduate: true,
+      freeAgent: true, value: 0,
+    }));
+    const state = { ...initial, market: [...alumniMarket, ...academyGraduates] };
+    const newAlumni = { ...base.prospects[0], id: "new-alumni-after-academy", age: 22 };
+    const next = addGraduatesToFreeAgentMarket(state, [newAlumni]);
+    expect(next.market.filter(player => player.academyGraduate)).toHaveLength(12);
+    expect(next.market.filter(player => player.alumniId)).toHaveLength(36);
+    expect(next.market.some(player => player.id === newAlumni.id && player.alumniId === newAlumni.id)).toBe(true);
+  });
+
   it("returns every prospect who ages out so the career can place them in free agents", () => {
     const base = createInitialAcademy();
     const senior = { ...base.prospects[0], id: "aging-out-at-season-end", age: 16 };
