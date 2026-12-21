@@ -88,12 +88,14 @@ export function parseCareer(raw: string | null): CareerSave | null {
     if (transferState.regionalSeason !== undefined && (!Number.isInteger(transferState.regionalSeason) || transferState.regionalSeason < 1)) return null;
     if (transferState.regionalClubRecords !== undefined) {
       const validRegions = ["Iberia", "South America", "Nordics", "Central Europe", "Eastern Europe"];
-      if (!isRecord(transferState.regionalClubRecords) || Object.entries(transferState.regionalClubRecords).some(([region, raw]) =>
-        !validRegions.includes(region) || !isRecord(raw) ||
-        !["matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger(raw[key]) && (raw[key] as number) >= 0) ||
-        (raw.matches as number) > 100000 ||
-        (raw.wins as number) + (raw.draws as number) + (raw.losses as number) !== raw.matches ||
-        (raw.points as number) !== (raw.wins as number) * 3 + (raw.draws as number))) return null;
+      if (!isRecord(transferState.regionalClubRecords) || Object.entries(transferState.regionalClubRecords).some(([region, raw]) => {
+        if (!validRegions.includes(region) || !isRecord(raw)) return true;
+        const record = raw as Record<string, unknown>;
+        return !["matches", "wins", "draws", "losses", "points"].every(key => Number.isInteger(record[key]) && (record[key] as number) >= 0) ||
+          (record.matches as number) > 100000 ||
+          (record.wins as number) + (record.draws as number) + (record.losses as number) !== record.matches ||
+          (record.points as number) !== (record.wins as number) * 3 + (record.draws as number);
+      })) return null;
     }
     if (transferState.regionalSeasonResults !== undefined) {
       const results = transferState.regionalSeasonResults;
