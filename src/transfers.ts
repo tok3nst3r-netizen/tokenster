@@ -24,7 +24,7 @@ export type InternationalClubRecord = RegionalClubRecord & { teamName: string; r
 export type InternationalQualifiedClub = InternationalClubRecord & { seed: number; regionalSlot: number };
 export type InternationalTournamentRound = "Ronda de 12" | "Quartos de final" | "Semifinais" | "Final";
 export type InternationalTournamentFixture = { id: string; round: InternationalTournamentRound; homeTeam: string; awayTeam: string; status: "scheduled" | "completed"; winner?: string };
-export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[]; completedFixtures?: InternationalTournamentFixture[]; champion?: string };
+export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[]; completedFixtures?: InternationalTournamentFixture[]; champion?: string; prizeAwards?: { teamName: string; amount: number }[] };
 export function buildInternationalTournament(season: number, clubRecords: Record<string, InternationalClubRecord> | undefined, regionalResults: RegionalInternationalResult[] | undefined): InternationalTournament {
   if (!Number.isInteger(season) || season < 1) throw new Error("Época do torneio inválida.");
   const slots = Object.fromEntries((regionalResults ?? []).map(result => [result.region, result.slots])) as Partial<Record<Region, number>>;
@@ -148,6 +148,24 @@ export function awardRegionalInfluence(state: TransferState, nationalities: stri
 export type ClubFinance = { transferBudget: number; wageBudget: number; monthlyWages: number; operatingCash: number };
 export type TransferState = { team: Team; finance: ClubFinance; contracts: Record<string, Contract>; market: MarketPlayer[]; regionalInfluence: Record<string, number>; regionalClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonClubRecords?: Partial<Record<Region, RegionalClubRecord>>; regionalSeasonResults?: RegionalInternationalResult[]; internationalClubRecords?: Record<string, InternationalClubRecord>; internationalSeasonClubRecords?: Record<string, InternationalClubRecord>; internationalTournament?: InternationalTournament; regionalSeason?: number };
 export type TransferResult = { state: TransferState; outgoing: Player; incoming: MarketPlayer; fee: number; monthlyWages: number };
+
+export function resolveInternationalTournamentMatch(state: TransferState, fixtureId: string, winnerTeam: string): TransferState {
+  if (!state.internationalTournament) throw new Error("Não existe um torneio internacional ativo.");
+  const tournament = resolveInternationalFixture(state.internationalTournament, fixtureId, winnerTeam);
+  if (!tournament.champion || state.internationalTournament.champion) return { ...state, internationalTournament: tournament };
+  const finalFixture = tournament.completedFixtures?.find(fixture => fixture.id === fixtureId);
+  if (!finalFixture) return { ...state, internationalTournament: tournament };
+  const runnerUp = finalFixture.homeTeam === tournament.champion ? finalFixture.awayTeam : finalFixture.homeTeam;
+  const championRegion = tournament.qualifiedClubs.find(club => club.teamName === tournament.champion)?.region;
+  const regionalInfluence = championRegion ? { ...state.regionalInfluence, [championRegion]: Math.min(30, regionalInfluenceLevel(state.regionalInfluence, championRegion) + 3) } : state.regionalInfluence;
+  return {
+    ...state,
+    regionalInfluence,
+    finance: { ...state.finance, transferBudget: state.finance.transferBudget + 750000, operatingCash: state.finance.operatingCash + 250000 },
+    internationalTournament: { ...tournament, prizeAwards: [{ teamName: tournament.champion, amount: 750000 }, { teamName: runnerUp, amount: 250000 }] },
+  };
+}
+
 export function recordRegionalClubMatch(
   state: TransferState,
   homeNationalities: string[],
