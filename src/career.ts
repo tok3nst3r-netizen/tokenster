@@ -82,7 +82,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
     if (transferState.regionalSeasonResults !== undefined && (!Array.isArray(transferState.regionalSeasonResults) ||
       transferState.regionalSeasonResults.some(result => !isRecord(result) ||
         !["Iberia","South America","Nordics","Central Europe","Eastern Europe"].includes(String(result.region)) ||
-        !["rating","wins","draws","losses","points","slots","influenceChange"].every(key => typeof result[key] === "number" && Number.isFinite(result[key])) ||
+        !["rating","wins","draws","losses","points","slots","influenceChange"].every(key => { const field = (result as unknown as Record<string, unknown>)[key]; return typeof field === "number" && Number.isFinite(field); }) ||
         (result.rating as number) < 0 || (result.rating as number) > 100 ||
         !Number.isInteger(result.wins) || (result.wins as number) < 0 || (result.wins as number) > 10 ||
         !Number.isInteger(result.draws) || (result.draws as number) < 0 || (result.draws as number) > 10 ||
