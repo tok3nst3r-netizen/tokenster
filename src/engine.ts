@@ -374,7 +374,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         yield { type: "visual", frame: {
           round: roundNo, elapsedSeconds: 56 + utilityIndex * 3 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
           players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })),
-          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y], to: target, progress }] : [],
+          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y] as [number, number], to: target, progress }] : [],
           effects: activeEffects.map(effect => ({ ...effect })),
           bomb: visualBomb(),
         } };
