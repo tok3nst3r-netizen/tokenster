@@ -23,8 +23,16 @@ export function generatePlayerContactReply(playerName: string, message: string, 
   return `${playerName}: Obrigado pela mensagem. Quero conhecer melhor a proposta e perceber se este projeto corresponde aos meus objetivos.`;
 }
 
+const MAX_TRANSCRIPT_LENGTH = 12_000;
+const MAX_ENTRY_LENGTH = 4_000;
+
+function cleanTranscriptEntry(value: string): string {
+  return value.replace(/\r\n?/g, "\n").replace(/\n+/g, " ").trim().slice(0, MAX_ENTRY_LENGTH);
+}
+
 export function appendPlayerMessageTranscript(previous: string, message: string, reply: string): string {
-  const lines = [...(previous ? previous.split("\n") : []), `TU: ${message.trim()}`, reply];
-  while (lines.length > 2 && lines.join("\n").length > 12_000) lines.shift();
-  return lines.join("\n").slice(-12_000);
+  const history = previous.slice(-MAX_TRANSCRIPT_LENGTH);
+  const lines = [...(history ? history.split("\n") : []), `TU: ${cleanTranscriptEntry(message)}`, cleanTranscriptEntry(reply)];
+  while (lines.length > 2 && lines.join("\n").length > MAX_TRANSCRIPT_LENGTH) lines.shift();
+  return lines.join("\n").slice(-MAX_TRANSCRIPT_LENGTH);
 }
