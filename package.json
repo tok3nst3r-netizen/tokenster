@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "desktop:dev": "npm run build && electron .",
-    "desktop:build": "npm run build && electron-builder --win nsis portable --x64 --publish never"
+    "desktop:build": "npm run build && electron-builder --win nsis portable --x64 --publish never",
+    "postinstall": "node scripts/patch-plist-esm-interop.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
