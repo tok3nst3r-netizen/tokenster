@@ -20,7 +20,7 @@ export type MarketPlayer = Player & { freeAgent?: boolean; alumniId?: string; va
 export const REGIONS: Region[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export type RegionalInternationalResult = { region: Region; rating: number; wins: number; draws: number; losses: number; points: number; slots: number; influenceChange: number };
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {
-  const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || a.localeCompare(b));
+  const ranked = [...REGIONS].sort((a,b) => regionalInfluenceLevel(influence,b)-regionalInfluenceLevel(influence,a) || REGIONS.indexOf(a) - REGIONS.indexOf(b));
   const slots = Object.fromEntries(REGIONS.map(region => [region,2])) as Record<Region,number>;
   [1,1,0,0,0].forEach((extra,index) => { if (extra) slots[ranked[index]] += extra; });
   return slots;
