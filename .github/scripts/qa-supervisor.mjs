@@ -40,6 +40,28 @@ check("critical source hygiene", () => {
   return `${source.length} módulos de código e ${tests.length} ficheiros de teste versionados`;
 });
 
+
+check("minimum 70% functional-area test coverage", () => {
+  const requiredAreas = [
+    ["career and persistence", "src/career.test.ts"],
+    ["economy and purchases", "src/economy.test.ts"],
+    ["match engine", "src/engine.test.ts"],
+    ["inventory and loadouts", "src/inventory.test.ts"],
+    ["player relations", "src/relations.test.ts"],
+    ["tactical system", "src/tactics.test.ts"],
+    ["transfers and contracts", "src/transfers.test.ts"],
+    ["academy and prospects", "src/youth.test.ts"],
+  ];
+  const covered = requiredAreas.filter(([, path]) => existsSync(path));
+  const percentage = Math.round(covered.length / requiredAreas.length * 100);
+  const minimum = Math.ceil(requiredAreas.length * 0.7);
+  if (covered.length < minimum) {
+    const missing = requiredAreas.filter(([, path]) => !existsSync(path)).map(([name]) => name);
+    throw new Error(`Cobertura funcional de ${percentage}%; mínimo exigido: 70%. Áreas sem testes: ${missing.join(", ")}`);
+  }
+  return `${covered.length}/${requiredAreas.length} áreas com testes (${percentage}%); mínimo exigido: 70%`;
+});
+
 for (const item of checks) console.log(`[${item.status}] ${item.name}: ${item.detail}`);
 console.log(`\nQA SUPERVISOR: ${failures.length ? "REPROVADO" : "APROVADO"} (${checks.length - failures.length}/${checks.length})`);
 if (failures.length) process.exit(1);
