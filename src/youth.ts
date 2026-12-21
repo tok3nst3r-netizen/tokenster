@@ -1,5 +1,6 @@
 import type { Player, Team } from "./engine";
-import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from "./transfers";\nimport { ageDevelopmentMultiplier } from "./development";
+import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from "./transfers";
+import { ageDevelopmentMultiplier } from "./development";
 
 export type TrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
 export type YouthPlayer = Player & {
@@ -189,7 +190,7 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
     const currentOverall = player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
     const focusCeiling = Math.min(99, player[focus] + Math.max(0, (player.potential - currentOverall) / focusWeight));
     const shouldGrow = player[focus] < focusCeiling && gain > 0;
-    if (!shouldGrow) return { ...player, developmentProgress: player[focus] < player.potential ? progress : 0 };
+    if (!shouldGrow) return { ...player, developmentProgress: player[focus] < focusCeiling ? progress : 0 };
     developed.push(player.id);
     return { ...player, [focus]: Math.min(focusCeiling, clamp(player[focus] + gain)), developmentProgress: progress - gain };
   });
