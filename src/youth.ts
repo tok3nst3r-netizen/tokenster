@@ -135,7 +135,7 @@ export function addUnplacedProspectsToFreeAgentMarket(state: TransferState, pros
 }
 
 export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: YouthPlayer[]): TransferState {
-  const existing = new Set(state.market.map(player => player.alumniId).filter(Boolean));
+  const existing = new Set(state.market.flatMap(player => [player.id, player.alumniId].filter((id): id is string => Boolean(id))));
   const freeAgents: MarketPlayer[] = graduates.filter(player => !existing.has(player.id)).map(player => {
     const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
     const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
@@ -143,9 +143,10 @@ export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: Y
     return { id: player.id, alumniId: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
   });
   const combined = [...state.market, ...freeAgents];
-  const alumni = combined.filter(player => player.alumniId);
-  const regularMarket = combined.filter(player => !player.alumniId).slice(-Math.max(0, 30 - alumni.length));
-  return { ...state, market: [...regularMarket, ...alumni] };
+  // Academy graduates and alumni are career assets: neither may be evicted by the regular market cap.
+  const protectedPlayers = combined.filter(player => player.alumniId || player.academyGraduate);
+  const regularMarket = combined.filter(player => !player.alumniId && !player.academyGraduate).slice(-Math.max(0, 30 - protectedPlayers.length));
+  return { ...state, market: [...regularMarket, ...protectedPlayers] };
 }
 export function markAlumniAsContracted(academy: AcademyState, alumniId: string, club: string, salary: number, years: number): AcademyState {
   return { ...academy, alumni: (academy.alumni ?? []).map(player => player.id === alumniId ? { ...player, careerStatus: "contracted" as const, professionalTeam: club, professionalSalary: salary, professionalContractYears: years, professionalOffers: [], careerHistory: [...(player.careerHistory ?? ["Graduado da academia"]), `Assinou por ${club} — contrato de ${years} anos`] } : player) };
