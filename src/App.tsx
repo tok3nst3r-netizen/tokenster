@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction } from "./engine";
+import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
@@ -54,6 +54,11 @@ export default function App() {
   const [roundPrompt, setRoundPrompt] = useState<Extract<MatchStep, { type: "choose" }> | null>(null);
   const [roundLogs, setRoundLogs] = useState<Extract<MatchStep, { type: "round" }>["log"][]>([]);
   const [currentRoundPlan, setCurrentRoundPlan] = useState<RoundPlan>({});
+  const [visualFrame, setVisualFrame] = useState<RoundVisualFrame | null>(null);
+  const [visualFrames, setVisualFrames] = useState<RoundVisualFrame[]>([]);
+  const [visualIndex, setVisualIndex] = useState(0);
+  const [visualPlayback, setVisualPlayback] = useState(false);
+  const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
   const [development, setDevelopment] = useState<PlayerDevelopmentLedger>(() => savedCareer?.development ?? {});
@@ -92,6 +97,23 @@ export default function App() {
     setConversationReply(selectedListing ? conversationHistory[selectedListing.id] ?? "" : "");
   }, [selectedListing?.id, selectedListing?.source, conversationHistory]);
 
+  useEffect(() => {
+    if (!visualPlayback || visualFrames.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const nextIndex = visualIndex + 1;
+      if (nextIndex < visualFrames.length) {
+        setVisualIndex(nextIndex);
+        setVisualFrame(visualFrames[nextIndex]);
+      } else {
+        setVisualPlayback(false);
+        setVisualFrames([]);
+        setRoundPrompt(pendingPrompt.current);
+        pendingPrompt.current = null;
+      }
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [visualPlayback, visualFrames, visualIndex]);
+
   const advanceMonth = () => {
     try {
       const coachSalary = academy.coach?.salary ?? 0;
@@ -119,43 +141,48 @@ export default function App() {
     matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics);
     const first = matchFlow.current.next();
     setResult(null); setRoundLogs([]); setCurrentRoundPlan({});
+    setVisualFrame(null); setVisualFrames([]); setVisualPlayback(false); pendingPrompt.current = null;
     setRoundPrompt(first.done ? null : first.value.type === "choose" ? first.value : null);
   };
   const playNextRound = () => {
-    if (!matchFlow.current || !roundPrompt) return;
-    const played = matchFlow.current.next(currentRoundPlan);
-    if (!played.done && played.value.type === "choose") {
-      setRoundPrompt(played.value);
-      if (played.value.phase === "mid") setCurrentRoundPlan(old => ({ ...old, midRoundApproach: undefined, midRoundPrimaryAction: undefined }));
-      else if (played.value.phase === "afterplant") setCurrentRoundPlan(old => ({ ...old, postPlantAction: undefined }));
-       else if (played.value.phase === "round-end") setCurrentRoundPlan(old => ({ ...old, endRoundAction: undefined }));
+    if (!matchFlow.current || !roundPrompt || visualPlayback) return;
+    let step = matchFlow.current.next(currentRoundPlan);
+    const frames: RoundVisualFrame[] = [];
+    let nextPrompt: Extract<MatchStep, { type: "choose" }> | null = null;
+    while (!step.done) {
+      if (step.value.type === "visual") {
+        frames.push(step.value.frame);
+        step = matchFlow.current.next();
+        continue;
+      }
+      if (step.value.type === "round") {
+        setRoundLogs(old => [...old, step.value.log]);
+        step = matchFlow.current.next();
+        continue;
+      }
+      nextPrompt = step.value;
+      if (nextPrompt.phase === "mid") setCurrentRoundPlan(old => ({ ...old, midRoundApproach: undefined, midRoundPrimaryAction: undefined }));
+      else if (nextPrompt.phase === "afterplant") setCurrentRoundPlan(old => ({ ...old, postPlantAction: undefined }));
+      else if (nextPrompt.phase === "round-end") setCurrentRoundPlan(old => ({ ...old, endRoundAction: undefined }));
       else setCurrentRoundPlan({});
-      return;
+      break;
     }
-    if (!played.done && played.value.type === "round") { const completedLog = played.value.log; setRoundLogs(old => [...old, completedLog]); }
-    const upcoming = matchFlow.current.next();
-    if (upcoming.done) {
-      const completedMatch: MatchResult = { ...upcoming.value, competition: matchCompetition };
+    if (step.done) {
+      const completedMatch: MatchResult = { ...step.value, competition: matchCompetition };
       const developmentUpdate = recordMatchDevelopment(home.players, away, completedMatch, matchCompetition, clock.season, development);
       setDevelopment(developmentUpdate.ledger);
       setHome(old => ({ ...old, players: developmentUpdate.players }));
       setTransferState(old => ({ ...old, team: { ...old.team, players: developmentUpdate.players } }));
       setCareerNotice(`Desenvolvimento individual: ${home.players.map(player => `${player.name} +${(developmentUpdate.bonuses[player.id] ?? 0).toFixed(1)} XP`).join(" · ")}. Dificuldade adversária: ${developmentUpdate.enemyDifficulty}/100.`);
       setResult(completedMatch); setHistory(old => [completedMatch, ...old].slice(0, 8));
-      // Track both sides of international fixtures, including draws and defeats.
-      setTransferState(old => recordRegionalClubMatch(
-        old,
-        home.players.map(player => player.nationality ?? "PT"),
-        away.players.map(player => player.nationality ?? "PT"),
-        completedMatch.winner,
-        matchCompetition,
-        home.name,
-        away.name,
-      ));
+      setTransferState(old => recordRegionalClubMatch(old, home.players.map(player => player.nationality ?? "PT"), away.players.map(player => player.nationality ?? "PT"), completedMatch.winner, matchCompetition, home.name, away.name));
       setRoundPrompt(null); setPreMatchPrepared(false); matchFlow.current = null;
+    } else if (frames.length) {
+      pendingPrompt.current = nextPrompt;
+      setRoundPrompt(null);
+      setVisualFrames(frames); setVisualIndex(0); setVisualFrame(frames[0]); setVisualPlayback(true);
     } else {
-      setRoundPrompt(upcoming.value.type === "choose" ? upcoming.value : null);
-      setCurrentRoundPlan({});
+      setRoundPrompt(nextPrompt);
     }
   };
   const updatePlayer = (id: string, value: string) => {
@@ -223,6 +250,25 @@ export default function App() {
         <div><span className="decision-pause-dot"/><strong>SIMULAÇÃO PAUSADA</strong><small>A ronda só continua depois da decisão do treinador.</small></div>
         <span>{roundPrompt.phase === "start" ? "ANTES DA SAÍDA" : roundPrompt.phase === "mid" ? "DECISÃO DURANTE A RONDA" : roundPrompt.phase === "afterplant" ? "PÓS-PLANT" : roundPrompt.phase === "failed-entry" ? "ENTRADA FALHADA" : "FIM DE RONDA"} · R{String(roundPrompt.round).padStart(2, "0")}</span>
       </div>}
+      {(visualFrame || roundPrompt) && <section className="tactical-replay" aria-label="Reprodução tática da ronda">
+        <div className="tactical-replay-head"><div><span className="eyebrow">REPRODUÇÃO DA RONDA · {map.toUpperCase()}</span><strong>{visualPlayback ? "RONDA EM MOVIMENTO" : roundPrompt ? "RONDA PAUSADA PARA DECISÃO" : "ÚLTIMO ACONTECIMENTO"}</strong></div><span>{visualFrame ? `T+${Math.floor(visualFrame.elapsedSeconds)}s` : "PRÉ-RONDA"}</span></div>
+        <div className="tactical-map-wrap">
+          <svg className="tactical-map" viewBox="0 0 100 100" role="img" aria-label={`Mapa tático esquemático de ${map}, com posições e acontecimentos simulados`}>
+            <rect x="1" y="1" width="98" height="98" rx="4" fill="#111d25" stroke="#52616b" strokeWidth=".8"/>
+            <path d="M8 50 L28 50 L42 50 L50 50 L65 35 L82 20 M50 50 L65 65 L82 80 M28 50 L28 25 L50 20 M28 50 L28 75 L50 80" fill="none" stroke="#536573" strokeWidth="2" strokeDasharray="2 2"/>
+            <path d="M10 50 L30 50 L50 50 L70 50 L90 50" fill="none" stroke="#263b49" strokeWidth="7" strokeLinecap="round"/>
+            <rect x="74" y="9" width="20" height="21" rx="2" fill="#25372c" stroke="#7d9a5c" strokeWidth=".8"/><text x="84" y="22" textAnchor="middle" fill="#d3edaa" fontSize="5">SITE A</text>
+            <rect x="74" y="70" width="20" height="21" rx="2" fill="#25372c" stroke="#7d9a5c" strokeWidth=".8"/><text x="84" y="83" textAnchor="middle" fill="#d3edaa" fontSize="5">SITE B</text>
+            <rect x="42" y="42" width="16" height="16" rx="2" fill="#263544" stroke="#61798c" strokeWidth=".8"/><text x="50" y="51" textAnchor="middle" fill="#dce8f1" fontSize="5">MEIO</text>
+            {(visualFrame?.effects ?? []).map(effect => <circle key={effect.id} cx={effect.x} cy={effect.y} r={effect.radius} fill={effect.kind === "smoke" ? "#aebac6" : effect.kind === "flash" ? "#fff3ad" : effect.kind === "he" ? "#e4a34f" : "#e56f43"} opacity={effect.kind === "smoke" ? ".25" : ".22"} stroke={effect.kind === "smoke" ? "#cbd5df" : "#f0b76b"} strokeWidth=".7"><title>{effect.kind} · {effect.remainingSeconds}s</title></circle>)}
+            {(visualFrame?.projectiles ?? []).map(projectile => { const x = projectile.from[0] + (projectile.to[0] - projectile.from[0]) * projectile.progress; const y = projectile.from[1] + (projectile.to[1] - projectile.from[1]) * projectile.progress; return <g key={projectile.id}><path d={`M ${projectile.from[0]} ${projectile.from[1]} Q ${(projectile.from[0]+projectile.to[0])/2} ${Math.min(projectile.from[1],projectile.to[1])-7} ${projectile.to[0]} ${projectile.to[1]}`} fill="none" stroke="#e9d18a" strokeDasharray="1.5 1" strokeWidth=".7"/><circle cx={x} cy={y} r="1.8" fill="#ffe29a" stroke="#493a1b" strokeWidth=".5"><title>{projectile.kind}</title></circle></g>; })}
+            {visualFrame?.bomb && <g transform={`translate(${visualFrame.bomb.x} ${visualFrame.bomb.y})`}><path d="M0 -3 L3 0 L0 3 L-3 0 Z" fill={visualFrame.bomb.status === "planted" ? "#ffcc66" : "#f3e7c7"} stroke="#392c18" strokeWidth=".7"/><text x="0" y="-4.5" textAnchor="middle" fill="#ffe5a7" fontSize="3.5">C4</text></g>}
+            {(visualFrame?.players ?? []).map(player => <g key={player.id} transform={`translate(${player.x} ${player.y})`} opacity={player.alive ? 1 : .35}><circle r="3.1" fill={player.side === "T" ? "#d46d55" : "#62a7d2"} stroke={player.alive ? "#f2f5f7" : "#65717a"} strokeWidth=".7"/><text y="1.2" textAnchor="middle" fill="#101820" fontSize="2.7" fontWeight="bold">{player.name.slice(0,1).toUpperCase()}</text><text y="5.8" textAnchor="middle" fill="#eaf1f5" fontSize="2.7">{player.name}</text>{player.carryingBomb && <circle cx="2.8" cy="-2.8" r="1.1" fill="#ffe28a"/>}</g>)}
+          </svg>
+        </div>
+        <div className="tactical-replay-foot"><span>{visualFrame?.message ?? "A aguardar início da ronda"}</span><small>{visualPlayback ? `REPRODUÇÃO ${visualIndex + 1}/${visualFrames.length}` : "ESQUEMA TÁTICO 2D · NÃO É UM RADAR OFICIAL"}</small></div>
+        <div className="tactical-legend"><span><i className="legend-t"/> T</span><span><i className="legend-ct"/> CT</span><span><i className="legend-bomb"/> Bomba</span><span><i className="legend-utility"/> Utilitário</span></div>
+      </section>}
       <div className="panel-head"><div><span className="eyebrow">CENTRO DE COMANDO · TREINADOR</span><h3>{roundPrompt ? "Escolhe como a equipa reage" : "Decisão em tempo real"}</h3></div><span className="tag">{roundPrompt ? `PAUSADO · RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
       {roundPrompt ? <>
         <p className="market-generation-note">Resultado atual: {roundPrompt.score[0]} : {roundPrompt.score[1]} · Lado: {roundPrompt.side}. {roundPrompt.phase === "start" ? "Define a compra e o plano de abertura, antes da saída das bases." : roundPrompt.phase === "afterplant" ? (roundPrompt.side === "CT" ? "A bomba foi colocada. Decide se a equipa CT tenta recuperar o site ou preserva o equipamento." : "A bomba foi colocada. Define como a equipa T vai defender o bombsite até à explosão.") : roundPrompt.phase === "failed-entry" ? `A entrada falhou. ${roundPrompt.context.bombPossession ? "A tua equipa mantém a bomba." : "A bomba está fora do controlo T."} Escolhe a recuperação da ronda.` : roundPrompt.phase === "round-end" ? `A ronda está a fechar. Escolhe entre recolher armas abandonadas, preservar o equipamento ou, se fores CT perante uma explosão iminente, intercetar jogadores T em retirada antes da detonação.` : `Evento simulado: ${roundPrompt.context?.event === "contact" ? "contacto" : roundPrompt.context?.event === "utility" ? "troca de utilitários" : "recolha de informação"} em ${roundPrompt.context?.location === "mid" ? "Meio" : roundPrompt.context?.location}. ${roundPrompt.context?.timeRemainingSeconds ?? 60}s restantes · ${roundPrompt.context?.friendlyAliveEstimate ?? 5} aliados estimados vivos · ${roundPrompt.context?.enemiesSpotted ?? 0} adversários avistados · ${roundPrompt.context?.utilityChargesRemaining ?? 0} utilitários estimados · bomba por plantar. Decide com base nesta leitura.`}</p>
@@ -271,7 +317,7 @@ export default function App() {
             <p className="market-generation-note">Adversários sobreviventes: {roundPrompt.context.awaySurvivors} · Armas que a equipa pode efetivamente recolher: {roundPrompt.context.recoverableEnemyWeapons}. A opção de interceptação só existe antes da detonação; nunca há eliminações depois de a bomba explodir.</p>
           </>}
           {roundPrompt.phase === "afterplant" && <p className="market-generation-note">Bomba plantada no site {roundPrompt.context && "site" in roundPrompt.context ? roundPrompt.context.site : "—"} · 40 segundos · CT vivos: {roundPrompt.context && "ctAliveEstimate" in roundPrompt.context ? roundPrompt.context.ctAliveEstimate : "—"} · T vivos: {roundPrompt.context && "tAliveEstimate" in roundPrompt.context ? roundPrompt.context.tAliveEstimate : "—"} · {roundPrompt.context && "defuseKitAvailable" in roundPrompt.context && roundPrompt.context.defuseKitAvailable ? "Kit de desativação disponível" : "Sem kit confirmado"}.</p>}
-          <button className="play-btn" onClick={playNextRound}><Swords size={17}/> {roundPrompt.phase === "start" ? "INICIAR RONDA" : roundPrompt.phase === "afterplant" ? "CONFIRMAR PÓS-PLANT" : roundPrompt.phase === "failed-entry" ? "CONFIRMAR RECUPERAÇÃO" : roundPrompt.phase === "round-end" ? "CONFIRMAR FIM DE RONDA" : "APLICAR DECISÃO E AVANÇAR"} {roundPrompt.round} →</button>
+          <button className="play-btn" disabled={visualPlayback} onClick={playNextRound}><Swords size={17}/> {roundPrompt.phase === "start" ? "INICIAR RONDA" : roundPrompt.phase === "afterplant" ? "CONFIRMAR PÓS-PLANT" : roundPrompt.phase === "failed-entry" ? "CONFIRMAR RECUPERAÇÃO" : roundPrompt.phase === "round-end" ? "CONFIRMAR FIM DE RONDA" : "APLICAR DECISÃO E AVANÇAR"} {roundPrompt.round} →</button>
         </div>
       </> : <p className="market-generation-note">{preMatchPrepared ? "Preparação concluída (D-1). O estilo global está fechado. Avança para o dia de jogo para começar a decidir ronda a ronda." : "Confirma primeiro a preparação do encontro (D-1). No dia de jogo, cada ronda terá uma decisão tática própria."}</p>}
       {roundLogs.length > 0 && <div className="round-feed"><div className="feed-title">RONDA ANTERIOR</div>{[...roundLogs].reverse().slice(0,1).map(r=><div className="feed-row" key={r.round}><b>R{String(r.round).padStart(2,"0")}</b><span>{r.winner==="home" ? home.name : away.name}</span><small>{r.method}{r.bomb ? ` · Bomba ${r.bomb.site}: ${r.bomb.outcome === "exploded" ? `explosão (40s), dano em ${Object.keys(r.bomb.damageByPlayer).length} jogadores` : `desativada (${r.bomb.defuseSeconds}s)`}` : ""} · {r.tacticalPlan}</small><strong>{r.score[0]}:{r.score[1]}</strong></div>)}</div>}
