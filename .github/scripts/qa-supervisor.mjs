@@ -41,7 +41,7 @@ check("critical source hygiene", () => {
 });
 
 
-check("minimum 70% functional-area test coverage", () => {
+check("minimum 90% functional-area test-suite presence", () => {
   const requiredAreas = [
     ["career and persistence", "src/career.test.ts"],
     ["economy and purchases", "src/economy.test.ts"],
@@ -54,12 +54,12 @@ check("minimum 70% functional-area test coverage", () => {
   ];
   const covered = requiredAreas.filter(([, path]) => existsSync(path));
   const percentage = Math.round(covered.length / requiredAreas.length * 100);
-  const minimum = Math.ceil(requiredAreas.length * 0.7);
+  const minimum = Math.ceil(requiredAreas.length * 0.9);
   if (covered.length < minimum) {
     const missing = requiredAreas.filter(([, path]) => !existsSync(path)).map(([name]) => name);
-    throw new Error(`Cobertura funcional de ${percentage}%; mínimo exigido: 70%. Áreas sem testes: ${missing.join(", ")}`);
+    throw new Error(`Cobertura funcional de ${percentage}%; mínimo exigido: 90%. Áreas sem testes: ${missing.join(", ")}`);
   }
-  return `${covered.length}/${requiredAreas.length} áreas com testes (${percentage}%); mínimo exigido: 70%`;
+  return `${covered.length}/${requiredAreas.length} áreas com testes (${percentage}%); mínimo exigido: 90%`;
 });
 
 for (const item of checks) console.log(`[${item.status}] ${item.name}: ${item.detail}`);
