@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
+import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, resolveInternationalFixture, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
   it("generates a varied market with positive values and wages", () => {
@@ -139,6 +139,43 @@ describe("transfer market", () => {
     expect(sameRegion.internationalClubRecords?.["atlantic-five"]?.wins).toBe(1);
     expect(sameRegion.internationalClubRecords?.["lisbon-wolves"]?.losses).toBe(1);
     expect(sameRegion.regionalClubRecords).toBeUndefined();
+  });
+
+  it("advances international playoff winners through quarterfinals, semifinals and a champion", () => {
+    const records = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`club-${index}`, {
+      teamName: `Club ${index + 1}`, region: REGIONS[index % REGIONS.length], matches: 3, wins: 3 - Math.floor(index / 4), draws: 0, losses: Math.floor(index / 4), points: (3 - Math.floor(index / 4)) * 3,
+    }]));
+    const results = REGIONS.map(region => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: 2, influenceChange: 0 }));
+    let tournament = buildInternationalTournament(3, records, results);
+    expect(tournament.openingFixtures).toHaveLength(4);
+    expect(tournament.byes).toHaveLength(4);
+    for (const fixture of [...tournament.openingFixtures]) tournament = resolveInternationalFixture(tournament, fixture.id, fixture.homeTeam);
+    expect(tournament.openingFixtures).toHaveLength(4);
+    expect(tournament.openingFixtures[0].round).toBe("Quartos de final");
+    for (const fixture of [...tournament.openingFixtures]) tournament = resolveInternationalFixture(tournament, fixture.id, fixture.homeTeam);
+    expect(tournament.openingFixtures).toHaveLength(2);
+    expect(tournament.openingFixtures[0].round).toBe("Semifinais");
+    for (const fixture of [...tournament.openingFixtures]) tournament = resolveInternationalFixture(tournament, fixture.id, fixture.homeTeam);
+    expect(tournament.openingFixtures).toHaveLength(1);
+    expect(tournament.openingFixtures[0].round).toBe("Final");
+    const final = tournament.openingFixtures[0];
+    tournament = resolveInternationalFixture(tournament, final.id, final.homeTeam);
+    expect(tournament.champion).toBe(final.homeTeam);
+    expect(tournament.openingFixtures).toEqual([]);
+    expect(tournament.completedFixtures).toHaveLength(11);
+  });
+
+  it("rejects invalid and duplicate international playoff results", () => {
+    const records = {
+      a: { teamName: "Alpha", region: "Iberia" as const, matches: 1, wins: 1, draws: 0, losses: 0, points: 3 },
+      b: { teamName: "Beta", region: "South America" as const, matches: 1, wins: 1, draws: 0, losses: 0, points: 3 },
+    };
+    const results = REGIONS.map(region => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: region === "Iberia" || region === "South America" ? 1 : 0, influenceChange: 0 }));
+    const tournament = buildInternationalTournament(1, records, results);
+    const fixture = tournament.openingFixtures[0];
+    expect(() => resolveInternationalFixture(tournament, fixture.id, "Unknown")).toThrow("O vencedor");
+    const resolved = resolveInternationalFixture(tournament, fixture.id, fixture.homeTeam);
+    expect(() => resolveInternationalFixture(resolved, fixture.id, fixture.homeTeam)).toThrow("inexistente");
   });
 
   it("resets only the current-season club standings after the season closes", () => {

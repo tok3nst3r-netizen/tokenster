@@ -22,8 +22,9 @@ export type RegionalInternationalResult = { region: Region; rating: number; wins
 export type RegionalClubRecord = { matches: number; wins: number; draws: number; losses: number; points: number };
 export type InternationalClubRecord = RegionalClubRecord & { teamName: string; region: Region };
 export type InternationalQualifiedClub = InternationalClubRecord & { seed: number; regionalSlot: number };
-export type InternationalTournamentFixture = { id: string; round: "Ronda de 12"; homeTeam: string; awayTeam: string; status: "scheduled" };
-export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[] };
+export type InternationalTournamentRound = "Ronda de 12" | "Quartos de final" | "Semifinais" | "Final";
+export type InternationalTournamentFixture = { id: string; round: InternationalTournamentRound; homeTeam: string; awayTeam: string; status: "scheduled" | "completed"; winner?: string };
+export type InternationalTournament = { season: number; qualifiedClubs: InternationalQualifiedClub[]; openingFixtures: InternationalTournamentFixture[]; byes: string[]; completedFixtures?: InternationalTournamentFixture[]; champion?: string };
 export function buildInternationalTournament(season: number, clubRecords: Record<string, InternationalClubRecord> | undefined, regionalResults: RegionalInternationalResult[] | undefined): InternationalTournament {
   if (!Number.isInteger(season) || season < 1) throw new Error("Época do torneio inválida.");
   const slots = Object.fromEntries((regionalResults ?? []).map(result => [result.region, result.slots])) as Partial<Record<Region, number>>;
@@ -47,6 +48,29 @@ export function buildInternationalTournament(season: number, clubRecords: Record
     if (qualifiedClubs.length % 2) byes.push(qualifiedClubs[qualifiedClubs.length - 1].teamName);
   }
   return { season, qualifiedClubs, openingFixtures, byes };
+}
+
+export function resolveInternationalFixture(tournament: InternationalTournament, fixtureId: string, winnerTeam: string): InternationalTournament {
+  const fixture = tournament.openingFixtures.find(item => item.id === fixtureId);
+  if (!fixture || fixture.status !== "scheduled") throw new Error("Confronto inexistente ou já concluído.");
+  if (winnerTeam !== fixture.homeTeam && winnerTeam !== fixture.awayTeam) throw new Error("O vencedor tem de ser uma das equipas do confronto.");
+  const completed = { ...fixture, status: "completed" as const, winner: winnerTeam };
+  const remaining = tournament.openingFixtures.filter(item => item.id !== fixtureId);
+  const completedFixtures = [...(tournament.completedFixtures ?? []), completed];
+  if (remaining.length) return { ...tournament, openingFixtures: remaining, completedFixtures };
+  const seed = new Map(tournament.qualifiedClubs.map(club => [club.teamName, club.seed]));
+  const advancing = [...tournament.byes, ...completedFixtures.filter(item => item.round === fixture.round).map(item => item.winner!).filter(Boolean)]
+    .sort((a, b) => (seed.get(a) ?? 99) - (seed.get(b) ?? 99));
+  if (advancing.length === 1) return { ...tournament, openingFixtures: [], byes: [], completedFixtures, champion: advancing[0] };
+  const round: InternationalTournamentRound = advancing.length <= 2 ? "Final" : advancing.length <= 4 ? "Semifinais" : advancing.length <= 8 ? "Quartos de final" : "Ronda de 12";
+  const nextFixtures: InternationalTournamentFixture[] = [];
+  const nextByes: string[] = [];
+  const pairedCount = advancing.length % 2 ? advancing.length - 1 : advancing.length;
+  for (let index = 0; index < pairedCount / 2; index++) {
+    nextFixtures.push({ id: `s${tournament.season}-${round.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${completedFixtures.length + index + 1}`, round, homeTeam: advancing[index], awayTeam: advancing[pairedCount - 1 - index], status: "scheduled" });
+  }
+  if (advancing.length % 2) nextByes.push(advancing[Math.floor(advancing.length / 2)]);
+  return { ...tournament, openingFixtures: nextFixtures, byes: nextByes, completedFixtures };
 }
 
 export function regionalInternationalSlots(influence: Record<string, number> | undefined): Record<Region, number> {

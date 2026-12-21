@@ -94,11 +94,11 @@ O Supervisor não substitui os responsáveis das frentes. Deve:
 4. Frente 5: expor os fluxos completos e testar a experiência integrada.
 5. Frente 6: endurecimento, regressão integral e release final contínuo.
 
-As frentes podem ser revistas em paralelo, mas alterações a módulos partilhados devem ser integradas em sequência para evitar conflitos. Cada entrega exige testes e aprovação do Supervisor antes de ser considerada concluída.
+As três funções de cada frente trabalham em cooperação sobre um objetivo partilhado: planeamento conjunto, implementação com revisão cruzada e validação independente. As frentes 1, 2 e 3 partilham contratos de dados e devem sincronizar alterações antes de integrar; a frente 4 revê os impactos no motor de jogo; a frente 5 integra a interface após estabilização das APIs; a frente 6 executa a regressão transversal. Cada alteração partilhada exige revisão de pelo menos outro responsável e aprovação do Supervisor. As frentes podem avançar em paralelo quando não alteram os mesmos ficheiros/contratos, com integração sequencial para evitar conflitos.
 
 ## Estado inicial
 - Perfis definidos: 18.
 - Frentes de desenvolvimento: 6.
 - Agentes efetivamente em execução nesta sessão: não há processos autónomos confirmados.
 - Eficiência individual: PENDENTE até existirem registos de execução verificáveis.
-- Próximo marco: circuito internacional completo, integrado no calendário da carreira.
+- Próximo marco: circuito internacional completo, integrado no calendário da carreira.\n- Protocolo de cooperação: planeamento conjunto, revisão cruzada, contratos partilhados, integração sequencial e QA transversal.

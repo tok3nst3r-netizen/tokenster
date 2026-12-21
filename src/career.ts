@@ -145,8 +145,15 @@ export function parseCareer(raw: string | null): CareerSave | null {
           (club.wins as number) + (club.draws as number) + (club.losses as number) !== club.matches ||
           (club.points as number) !== (club.wins as number) * 3 + (club.draws as number)) ||
         tournament.openingFixtures.some(fixture => !isRecord(fixture) || typeof fixture.id !== "string" ||
-          fixture.round !== "Ronda de 12" || typeof fixture.homeTeam !== "string" || !fixture.homeTeam ||
-          typeof fixture.awayTeam !== "string" || !fixture.awayTeam || fixture.homeTeam === fixture.awayTeam || fixture.status !== "scheduled") ||
+          !["Ronda de 12", "Quartos de final", "Semifinais", "Final"].includes(String(fixture.round)) ||
+          typeof fixture.homeTeam !== "string" || !fixture.homeTeam || typeof fixture.awayTeam !== "string" || !fixture.awayTeam ||
+          fixture.homeTeam === fixture.awayTeam || fixture.status !== "scheduled") ||
+        (tournament.completedFixtures !== undefined && (!Array.isArray(tournament.completedFixtures) || tournament.completedFixtures.length > 11 ||
+          tournament.completedFixtures.some(fixture => !isRecord(fixture) || typeof fixture.id !== "string" ||
+            !["Ronda de 12", "Quartos de final", "Semifinais", "Final"].includes(String(fixture.round)) ||
+            typeof fixture.homeTeam !== "string" || !fixture.homeTeam || typeof fixture.awayTeam !== "string" || !fixture.awayTeam ||
+            fixture.homeTeam === fixture.awayTeam || fixture.status !== "completed" || (fixture.winner !== fixture.homeTeam && fixture.winner !== fixture.awayTeam)))) ||
+        (tournament.champion !== undefined && (typeof tournament.champion !== "string" || !tournament.champion.trim() || tournament.openingFixtures.length !== 0)) ||
         tournament.byes.some(team => typeof team !== "string" || !team.trim())) return null;
     }
     if (!isRecord(transferState.contracts) || Object.entries(transferState.contracts).some(([id, raw]) =>
