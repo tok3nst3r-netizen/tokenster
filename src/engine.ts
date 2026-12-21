@@ -12,6 +12,8 @@ export type Player = {
   gamesense: number;
   utility: number;
   consistency: number;
+  age?: number;
+  potential?: number;
   nationality?: string;
 };
 export type Team = { name: string; players: Player[]; rating: number };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam, type MatchResult } from "./engine";
-import { applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
+import { ageDevelopmentMultiplier, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 
 const result = (players: ReturnType<typeof starterTeam>["players"], rating: number, winner: "home" | "away" = "home"): MatchResult => ({
   home: starterTeam("Home"), away: starterTeam("Away"), score: [13, 8], winner, rounds: [], overtimeCount: 0,
@@ -13,6 +13,18 @@ const result = (players: ReturnType<typeof starterTeam>["players"], rating: numb
 });
 
 describe("individual development bonuses", () => {
+  it("gives young players a substantially higher age-based growth rate", () => {
+    expect(ageDevelopmentMultiplier(15)).toBeGreaterThan(ageDevelopmentMultiplier(20));
+    expect(ageDevelopmentMultiplier(20)).toBeGreaterThan(ageDevelopmentMultiplier(25));
+    expect(ageDevelopmentMultiplier(25)).toBeGreaterThan(ageDevelopmentMultiplier(30));
+  });
+  it("does not grant attribute growth when overall already exceeds potential", () => {
+    const team = starterTeam("Home");
+    const capped = team.players.map(player => ({ ...player, aim: 90, gamesense: 90, utility: 90, consistency: 90, potential: 70, age: 16 }));
+    const update = recordMatchDevelopment(capped, starterTeam("Rival"), result(capped, 2), "international", 1);
+    expect(update.players[0].aim).toBe(90);
+    expect(update.players[0].gamesense).toBe(90);
+  });
   it("rewards stronger performance and harder opponents more", () => {
     const team = starterTeam("Home");
     const easy = starterTeam("Easy");

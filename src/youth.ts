@@ -204,7 +204,7 @@ export function promoteYouthPlayer(academy: AcademyState, state: TransferState, 
   const oldSalary = state.contracts[outgoingId]?.salary ?? 0;
   const monthlyWages = state.finance.monthlyWages - oldSalary + salary;
   if (monthlyWages > state.finance.wageBudget) throw new Error("O orçamento salarial mensal seria ultrapassado.");
-  const player: Player = { id: youth.id, name: youth.name, role: youth.role, aim: youth.aim, gamesense: youth.gamesense, utility: youth.utility, consistency: youth.consistency };
+  const player: Player = { id: youth.id, name: youth.name, role: youth.role, aim: youth.aim, gamesense: youth.gamesense, utility: youth.utility, consistency: youth.consistency, age: youth.age, potential: youth.potential, nationality: youth.nationality };
   const contracts = { ...state.contracts };
   delete contracts[outgoingId];
   contracts[player.id] = { playerId: player.id, salary, years: 3, signingBonus: 0, monthsRemaining: 36, potential: youth.potential };
