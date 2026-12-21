@@ -27,11 +27,12 @@ describe("player contact dialogue", () => {
 
 describe("player conversation history", () => {
   it("keeps the newest messages within the career-save size limit", () => {
-    const transcript = appendPlayerMessageTranscript("old message\n".repeat(1500), "Continuamos?", "Nyx: Claro.");
+    const transcript = appendPlayerMessageTranscript(Array.from({ length: 1500 }, (_, index) => `old-${index}`).join("\n"), "Continuamos?", "Nyx: Claro.");
     expect(transcript.length).toBeLessThanOrEqual(12_000);
     expect(transcript).toContain("TU: Continuamos?");
     expect(transcript).toContain("Nyx: Claro.");
-    expect(transcript).not.toContain("old message");
+    expect(transcript).not.toContain("old-0");
+    expect(transcript).toContain("old-1499");
   });
 
   it("starts a clean transcript for a player without previous messages", () => {
