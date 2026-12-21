@@ -1,5 +1,6 @@
 const { app, BrowserWindow, shell, session } = require("electron");
 const path = require("node:path");
+const { fileURLToPath } = require("node:url");
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -28,7 +29,7 @@ function createWindow() {
     let targetPath = "";
     try {
       const parsed = new URL(targetUrl);
-      if (parsed.protocol === "file:") targetPath = path.resolve(decodeURIComponent(parsed.pathname));
+      if (parsed.protocol === "file:") targetPath = path.resolve(fileURLToPath(parsed));
     } catch {
       // Invalid or non-standard URLs are blocked below.
     }
