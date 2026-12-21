@@ -86,3 +86,23 @@ Para cada elemento visual, manter pelo menos:
 ## Estado
 
 Análise visual de referência documentada para Mirage, Dust II, Inferno, Nuke e Ancient. Ainda não foram adicionados dados oficiais de geometria Source 2 nem coordenadas de mundo derivados destas imagens. Nenhum destes mapas fica certificado por este documento.
+
+
+## Decisão de implementação: simulação em mapas 2D sem callouts
+
+A simulação de partidas será apresentada e executada sobre **plantas 2D vistas de cima**. Por isso, as imagens de radar/planta podem ser usadas mesmo quando não incluem nomes de posições, callouts ou legendas. Os nomes não são requisito para reconstruir o espaço nem para a lógica tática: o motor trabalha com regiões, passagens, obstáculos, linhas de visão, distâncias e ligações entre zonas. Os rótulos, quando existirem, são apenas metadados opcionais para a interface.
+
+Regras para preparar as referências sem nomes:
+- Preferir a imagem limpa, sem callouts, publicidade ou marcas de água; preservar o ficheiro original e a sua origem.
+- Registar orientação, limites jogáveis, paredes, aberturas, corredores, escadas/rampas, caixas e coberturas visíveis como polígonos/segmentos na camada 2D.
+- Usar coordenadas locais normalizadas da própria planta (por exemplo, 0–1 em X/Y) para posicionamento visual e simulação tática 2D. Não as confundir com unidades do mundo Source 2.
+- Identificar zonas internamente por IDs estáveis (ex.: `zone_001`, `cover_014`, `link_006`); a interface pode mostrar nomes de posições mais tarde, mas a simulação não depende deles.
+- Modelar bloqueios de movimento, cobertura, visibilidade e trajetos a partir da geometria desenhada/validada. Uma caixa ou parede não deve ser inferida apenas pela cor/sombra da imagem sem confirmação suficiente.
+- Manter pisos/camadas 2D separados quando houver sobreposição vertical. Em Nuke, por exemplo, cada piso é uma planta 2D própria; escadas, ventilações, rampas e quedas são ligações entre camadas, não linhas que atravessem pisos.
+- Se a simulação precisar de altura (granadas, saltos, queda, penetração ou visão sobre cobertura), guardar esses valores como atributos simplificados da entidade/camada. A planta continua 2D; não se deve fingir que uma imagem superior contém toda a geometria vertical.
+
+### Separação entre mapa tático 2D e física Source 2
+
+A planta 2D é a fonte de layout para o simulador tático e para a animação do minimapa. Pode sustentar movimento em plano, rotas, posicionamento, distâncias, cobertura e visibilidade planar depois de validada. Não certifica por si só alturas exatas, colisão 3D, espessura de paredes, materiais de penetração ou comportamento vertical. Esses dados, quando necessários, permanecem numa camada física complementar obtida da build do CS2. Até essa confirmação, os efeitos verticais devem ser tratados como aproximações explícitas e configuráveis, nunca como reprodução exata.
+
+Os nomes de posições são opcionais em todo o pipeline. A geometria e os IDs internos são obrigatórios; callouts são apenas uma camada de apresentação.
