@@ -88,6 +88,18 @@ describe("youth academy", () => {
     expect(next.market.some(player => player.id === newAlumni.id && player.alumniId === newAlumni.id)).toBe(true);
   });
 
+  it("deduplicates repeated alumni intake and preserves scouting provenance", () => {
+    const academy = createInitialAcademy();
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
+    const graduate = { ...academy.prospects[0], id: "alumni-duplicate-check", age: 22, discoveryMode: "FACEIT" as const, affiliationTeam: "Nexus Academy" };
+    const next = addGraduatesToFreeAgentMarket(initial, [graduate, graduate]);
+    const matches = next.market.filter(player => player.id === graduate.id);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].alumniId).toBe(graduate.id);
+    expect(matches[0].discoveryMode).toBe("FACEIT");
+    expect(matches[0].affiliationTeam).toBe("Nexus Academy");
+  });
+
   it("returns every prospect who ages out so the career can place them in free agents", () => {
     const base = createInitialAcademy();
     const senior = { ...base.prospects[0], id: "aging-out-at-season-end", age: 16 };
