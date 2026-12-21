@@ -11,7 +11,7 @@ describe("cartografia tática 2D por mapa", () => {
       for (const lane of ["A", "B", "mid"] as const) {
         expect(profile.routes[lane].length).toBeGreaterThanOrEqual(2);
         expect(profile.routes[lane][0]).toEqual(profile.attackSpawns.T);
-        expect(profile.routes[lane].at(-1)).toEqual(lane === "mid" ? profile.mid : profile.sites[lane]);
+        expect(profile.routes[lane][profile.routes[lane].length - 1]).toEqual(lane === "mid" ? profile.mid : profile.sites[lane]);
         for (const [x, y] of profile.routes[lane]) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(100); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(100); }
       }
       expect(profile.fit).toBeGreaterThan(0);
