@@ -236,7 +236,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const winnerPlayers = winningTeam.players;
     const loserPlayers = losingTeam.players;
     const fragWeights = winnerPlayers.map(p => p.aim * 0.65 + p.gamesense * 0.2 + p.consistency * 0.15);
-    const mvp = choose(winnerPlayers, fragWeights);
     const winnerSide: Side = winner === "home" ? homeSide : awaySide;
     const method = bombPlanted ? (winnerSide === "T" ? "Explosão da bomba" : "Desativação") : winnerSide === "T" ? "Eliminação" : choose(["Eliminação", "Tempo esgotado"], [0.82, 0.18]);
     const homePlanter = homeSide === "T" && bombPlanted ? choose(home.players, [1, 1, 1, 1, 1]) : undefined;
@@ -269,6 +268,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (let i = 0; i < winnerKills; i++) registerElimination(winnerPlayers, loserPlayers, fragWeights);
     const loserFragWeights = loserPlayers.map(player => player.aim * 0.65 + player.gamesense * 0.2 + player.consistency * 0.15);
     for (let i = 0; i < loserKills; i++) registerElimination(loserPlayers, winnerPlayers, loserFragWeights);
+    // O MVP da ronda é escolhido pelo impacto realmente registado, não por uma
+    // seleção aleatória anterior aos duelos.
+    const mvp = winningTeam.players.reduce((best, player) => {
+      const contribution = roundKills[player.id] * 3
+        + stats[player.id].assists * 1.5
+        + (killedIds.has(player.id) ? 0 : 1);
+      const bestContribution = roundKills[best.id] * 3
+        + stats[best.id].assists * 1.5
+        + (killedIds.has(best.id) ? 0 : 1);
+      return contribution > bestContribution ? player : best;
+    }, winningTeam.players[0]);
     const ctInventory = homeSide === "CT" ? homeInventory : awayInventory;
     const hasDefuseKit = Object.values(ctInventory).some(inventory => inventory.utility.includes("kit"));
     const bombReport: RoundLog["bomb"] = bombPlanted ? {
@@ -334,7 +344,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         salvagedWeapons.push(recoveredWeapon);
       }
     }
-    const kills = winnerKills;
+    // Usar eliminações efetivas (incluindo a interceção de saída) nos prémios.
+    const kills = winningTeam.players.reduce((total, player) => total + roundKills[player.id], 0);
     score[winner === "home" ? 0 : 1]++;
     const homeAwards = awardRoundMoney({
       players: home.players, cash: homeCash, winner: winner === "home", side: homeSide,
