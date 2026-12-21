@@ -8,6 +8,7 @@ export type CareerSave = {
   schema: 2;
   academy: AcademyState;
   tactics?: MatchTactics;
+  conversationHistory?: Record<string, string>;
   savedAt: string;
   home: Team;
   transferState: TransferState;
@@ -99,6 +100,8 @@ export function parseCareer(raw: string | null): CareerSave | null {
     if (Object.keys(transferState.contracts).some(id => !teamIds.includes(id))) return null;
     if (typeof value.buyStrategy !== "string" || !["balanced", "full", "force", "eco", "full-eco", "manual"].includes(value.buyStrategy) ||
       !isRecord(value.manualLoadout) || Object.values(value.manualLoadout).some(item => typeof item !== "string")) return null;
+    const conversationHistory = value.conversationHistory;
+    if (conversationHistory !== undefined && (!isRecord(conversationHistory) || Object.entries(conversationHistory).some(([id, transcript]) => !id || id.length > 160 || typeof transcript !== "string" || transcript.length > 12000))) return null;
     const academyInput = value.academy;
     if (academyInput && (!isRecord(academyInput) ||
       (academyInput.prospects !== undefined && !Array.isArray(academyInput.prospects)) ||
@@ -113,7 +116,7 @@ export function parseCareer(raw: string | null): CareerSave | null {
       academy.alumni.some(player => !isValidAcademyPlayer(player, 19, 99))) return null;
     const academyIds = [...academy.prospects, ...academy.members, ...academy.alumni].map(player => player.id);
     if (new Set(academyIds).size !== academyIds.length) return null;
-    return { ...value, schema: 2, academy, tactics: value.tactics ?? DEFAULT_TACTICS } as CareerSave;
+    return { ...value, schema: 2, academy, tactics: value.tactics ?? DEFAULT_TACTICS, conversationHistory: conversationHistory ?? {} } as CareerSave;
   } catch {
     return null;
   }
