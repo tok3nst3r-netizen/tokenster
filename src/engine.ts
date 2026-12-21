@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { applyMobilityImpact, traceProjectile, type MapObject, type MovementState } from "./physics";
+import { applyMobilityImpact, stepMovement, traceProjectile, type MapObject, type MovementState } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -369,7 +369,27 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
       const mobilityFactor = (state: MovementState) => (state.mobilityUntilTick ?? -1) >= simulationTick ? state.mobilityMultiplier ?? 1 : 1;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(mobilityStates.get(killer.id)!), mobilityFactor(mobilityStates.get(victim.id)!));
+      const attackerState = mobilityStates.get(killer.id)!;
+      const defenderState = mobilityStates.get(victim.id)!;
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState));
+      // Pequena janela de movimento real a 64 Hz antes do primeiro disparo:
+      // o atacante fecha distância e o defensor pode fazer strafe enquanto mantém o ângulo.
+      let attackerMotion: MovementState = { ...attackerState, x: positions.attacker.x, y: positions.attacker.y, z: 0, grounded: true };
+      let defenderMotion: MovementState = { ...defenderState, x: positions.defender.x, y: positions.defender.y, z: 0, grounded: true };
+      const attackerYaw = Math.atan2(defenderMotion.y - attackerMotion.y, defenderMotion.x - attackerMotion.x) * 180 / Math.PI;
+      const defenderYaw = attackerYaw + 180;
+      const defenderStrafe = Math.random() < 0.5 ? -1 : 1;
+      for (let tick = 0; tick < 8; tick++) {
+        simulationTick++;
+        attackerMotion = stepMovement(attackerMotion, { forward: 1, currentTick: simulationTick, yawDegrees: attackerYaw });
+        defenderMotion = stepMovement(defenderMotion, { side: defenderStrafe, currentTick: simulationTick, yawDegrees: defenderYaw });
+      }
+      mobilityStates.set(killer.id, attackerMotion);
+      mobilityStates.set(victim.id, defenderMotion);
+      positions.attacker.x = attackerMotion.x;
+      positions.attacker.y = attackerMotion.y;
+      positions.defender.x = defenderMotion.x;
+      positions.defender.y = defenderMotion.y;
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
       const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
