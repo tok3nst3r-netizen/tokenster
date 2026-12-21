@@ -42,7 +42,8 @@ const approachMapFit: Record<string, Partial<Record<RoundApproach, number>>> = {
 export function roundApproachEdge(approach: RoundApproach | undefined, map: string, side: "T" | "CT", players: Player[], repetitionCount = 0, phase: RoundPhase = "pre-plant"): number {
   if (!approach || approach === "default" || !isRoundApproachAvailable(approach, side, phase)) return 0;
   const attack = ["rush-mid", "rush-a", "rush-b", "mid-control", "fake-a", "fake-b", "split-a", "split-b", "slow-default", "contact-a", "contact-b", "late-a", "late-b", "lurker-mid"].includes(approach);
-  if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);\n  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
+  if (approach === "save") return clamp((players.reduce((sum, player) => sum + player.gamesense + player.consistency, 0) / Math.max(1, players.length * 2) - 50) * .00012 + .004, 0, .012);
+  if ((side === "T" && !attack && !["rotate-a", "rotate-b"].includes(approach)) || (side === "CT" && attack && approach !== "mid-control")) return 0;
   const mapFit = approachMapFit[map]?.[approach] ?? (approach === "rotate-a" || approach === "rotate-b" ? .006 : approach === "retake" || approach === "fast-retake" ? .008 : 0);
   const utility = players.reduce((sum, player) => sum + player.utility, 0) / Math.max(1, players.length);
   const gamesense = players.reduce((sum, player) => sum + player.gamesense, 0) / Math.max(1, players.length);
