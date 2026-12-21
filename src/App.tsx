@@ -6,6 +6,7 @@ import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createIn
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
+import { applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
@@ -44,6 +45,7 @@ export default function App() {
   const [currentRoundPlan, setCurrentRoundPlan] = useState<RoundPlan>({});
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
+  const [development, setDevelopment] = useState<PlayerDevelopmentLedger>(() => savedCareer?.development ?? {});
   const [youthNotice, setYouthNotice] = useState("");
   const [youthOutgoingId, setYouthOutgoingId] = useState(savedCareer?.home.players[0].id ?? initialHome.players[0].id);
   const [veto, setVeto] = useState<{ maps: string[]; actions: { team: string; action: string; map: string }[] } | null>(null);
@@ -71,9 +73,9 @@ export default function App() {
   const selectedPlayer = selectedProspect ?? selectedFreeAgent ?? selectedTeamPlayer ?? selectedAcademyPlayer;
 
   useEffect(() => {
-    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, savedAt: new Date().toISOString(), home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, conversationHistory })); }
+    try { localStorage.setItem(CAREER_SAVE_KEY, serializeCareer({ schema: 2, academy, development, savedAt: new Date().toISOString(), home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, conversationHistory })); }
     catch { setCareerNotice("Não foi possível guardar a carreira neste navegador."); }
-  }, [home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, academy, conversationHistory]);
+  }, [home, transferState, history, result, map, matchCompetition, buyStrategy, manualLoadout, clock, tactics, academy, development, conversationHistory]);
 
   useEffect(() => {
     setConversationReply(selectedListing ? conversationHistory[selectedListing.id] ?? "" : "");
@@ -83,8 +85,12 @@ export default function App() {
     try {
       const coachSalary = academy.coach?.salary ?? 0;
       const next = advanceCareerMonth(transferState, clock, coachSalary);
-      setTransferState(next.state); setHome(next.state.team); setClock(next.clock);
-      const youthMonth = advanceAcademyMonth(academy, clock.month === 12); setAcademy(youthMonth.academy);
+      const seasonEnd = clock.month === 12;
+      const seasonAwardPlayers = seasonEnd ? applyAnnualDevelopmentBonus(next.state.team.players, development, clock.season) : next.state.team.players;
+      const nextTeam = { ...next.state.team, players: seasonAwardPlayers };
+      setTransferState({ ...next.state, team: nextTeam }); setHome(nextTeam); setClock(next.clock);
+      if (seasonEnd) setCareerNotice(old => `${old} Bónus anual de desenvolvimento aplicado com base no rendimento da época.`);
+      const youthMonth = advanceAcademyMonth(academy, seasonEnd); setAcademy(youthMonth.academy);
       const graduated = youthMonth.academy.alumni.filter(player => !(academy.alumni ?? []).some(previous => previous.id === player.id));
       const unplacedProspects = youthMonth.unplacedProspects;
       const marketWithGraduates = addGraduatesToFreeAgentMarket(next.state, graduated);
@@ -119,6 +125,11 @@ export default function App() {
     const upcoming = matchFlow.current.next();
     if (upcoming.done) {
       const completedMatch: MatchResult = { ...upcoming.value, competition: matchCompetition };
+      const developmentUpdate = recordMatchDevelopment(home.players, away, completedMatch, matchCompetition, clock.season, development);
+      setDevelopment(developmentUpdate.ledger);
+      setHome(old => ({ ...old, players: developmentUpdate.players }));
+      setTransferState(old => ({ ...old, team: { ...old.team, players: developmentUpdate.players } }));
+      setCareerNotice(`Desenvolvimento individual: ${home.players.map(player => `${player.name} +${(developmentUpdate.bonuses[player.id] ?? 0).toFixed(1)} XP`).join(" · ")}. Dificuldade adversária: ${developmentUpdate.enemyDifficulty}/100.`);
       setResult(completedMatch); setHistory(old => [completedMatch, ...old].slice(0, 8));
       // Track both sides of international fixtures, including draws and defeats.
       setTransferState(old => recordRegionalClubMatch(

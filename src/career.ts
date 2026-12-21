@@ -3,10 +3,12 @@ import type { BuyStrategy } from "./economy";
 import type { CareerClock, TransferState } from "./transfers";
 import { DEFAULT_TACTICS, type MatchTactics } from "./tactics";
 import { createInitialAcademy, type AcademyState } from "./youth";
+import type { PlayerDevelopmentLedger } from "./development";
 
 export type CareerSave = {
   schema: 2;
   academy: AcademyState;
+  development?: PlayerDevelopmentLedger;
   tactics?: MatchTactics;
   conversationHistory?: Record<string, string>;
   savedAt: string;
