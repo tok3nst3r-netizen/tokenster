@@ -32,6 +32,8 @@ export type MovementParams = {
   crouchMultiplier: number;
   baseSpeed: number;
 };
+export type MovementHull = { radius: number; height: number };
+export const CS2_PLAYER_HULL: Readonly<MovementHull> = Object.freeze({ radius: 16, height: 72 });
 export type MovementEnvironment = {
   groundHeight?: (x: number, y: number, fromZ: number, toZ: number) => number | undefined;
   isBlocked?: (from: Pick<MovementState, "x" | "y" | "z">, to: Pick<MovementState, "x" | "y" | "z">) => boolean;
@@ -206,6 +208,19 @@ export type VisibilityResult = { visible: boolean; blockedBy: "wall" | "smoke" |
 function cross2D(ax: number, ay: number, bx: number, by: number): number {
   return ax * by - ay * bx;
 }
+function pointSegmentDistance2D(point: Vec3, start: Vec3, end: Vec3): number {
+  const dx = end.x - start.x, dy = end.y - start.y;
+  const lengthSq = dx * dx + dy * dy;
+  const t = lengthSq === 0 ? 0 : clamp(((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq, 0, 1);
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+function segmentDistance2D(a: Vec3, b: Vec3, c: Vec3, d: Vec3): number {
+  if (segmentsIntersect2D(a, b, c, d)) return 0;
+  return Math.min(
+    pointSegmentDistance2D(a, c, d), pointSegmentDistance2D(b, c, d),
+    pointSegmentDistance2D(c, a, b), pointSegmentDistance2D(d, a, b),
+  );
+}
 function segmentsIntersect2D(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
   const rx = b.x - a.x, ry = b.y - a.y;
   const sx = d.x - c.x, sy = d.y - c.y;
@@ -254,19 +269,27 @@ export function traceVisibility(
   return { visible: true, blockedBy: null, distance };
 }
 
-/** Adapta a geometria carregada do mapa aos testes de colisão do integrador de movimento. */
+/** Adapta a geometria do mapa à colisão do volume do jogador, não apenas ao seu ponto central.
+ * O casco circular é aproximado por distância a segmentos; caixas usam AABB expandida.
+ * Estes valores são parâmetros de referência e devem ser calibrados contra a build do CS2.
+ */
 export function createMapMovementEnvironment(
   geometry: MapCollisionGeometry,
   objectHealthById?: ReadonlyMap<string, number>,
+  hull: MovementHull = CS2_PLAYER_HULL,
 ): MovementEnvironment {
   const activeObjects = () => getActiveMapObjects(geometry.objects ?? [], objectHealthById);
   return {
     groundHeight: geometry.floorHeight,
     isBlocked: (from, to) => geometry.walls.some(wall =>
-      segmentsIntersect2D(from, to, wall.start, wall.end) &&
-      Math.max(from.z, to.z) >= wall.bottom &&
-      Math.min(from.z, to.z) <= wall.top
-    ) || activeObjects().some(object => object.blocksMovement && segmentIntersectsAabb(from, to, object.min, object.max)),
+      segmentDistance2D(from, to, wall.start, wall.end) <= Math.max(0, hull.radius) &&
+      Math.max(from.z, to.z) < wall.top &&
+      Math.min(from.z, to.z) + Math.max(0, hull.height) > wall.bottom
+    ) || activeObjects().some(object => object.blocksMovement && segmentIntersectsAabb(
+      from, to,
+      { x: object.min.x - hull.radius, y: object.min.y - hull.radius, z: object.min.z - hull.height },
+      { x: object.max.x + hull.radius, y: object.max.y + hull.radius, z: object.max.z },
+    )),
   };
 }
 
