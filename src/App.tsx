@@ -156,7 +156,8 @@ export default function App() {
         continue;
       }
       if (step.value.type === "round") {
-        setRoundLogs(old => [...old, step.value.log]);
+        const completedLog = step.value.log;
+        setRoundLogs(old => [...old, completedLog]);
         step = matchFlow.current.next();
         continue;
       }
