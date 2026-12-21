@@ -61,7 +61,8 @@ export function recordMatchDevelopment(
     const performance = clamp((stats.rating - 0.75) * 24, 0, 18);
     const winBonus = teamWon ? 2 : 0;
     const ageMultiplier = ageDevelopmentMultiplier(player.age ?? 24);
-    const potentialMultiplier = potentialDevelopmentMultiplier(player.potential ?? 85);\n    const xp = Math.round((performance + winBonus) * difficultyMultiplier * eventMultiplier * ageMultiplier * potentialMultiplier * 10) / 10;
+    const potentialMultiplier = potentialDevelopmentMultiplier(player.potential ?? 85);
+    const xp = Math.round((performance + winBonus) * difficultyMultiplier * eventMultiplier * ageMultiplier * potentialMultiplier * 10) / 10;
     const old = previous[player.id];
     const record: PlayerDevelopmentRecord = old?.season === season
       ? { ...old, competitionXp: { ...old.competitionXp } }

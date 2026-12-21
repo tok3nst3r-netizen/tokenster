@@ -173,12 +173,12 @@ export const starterTeam = (name: string): Team => ({
   name,
   rating: 72,
   players: [
-    ["Afonso", "IGL", 70, 82, 78, 76, "PT"],
-    ["Razor", "Entry", 86, 68, 61, 77, "ES"],
-    ["Nox", "AWPer", 89, 73, 55, 70, "FR"],
-    ["Mika", "Support", 68, 76, 91, 81, "DE"],
-    ["Ghost", "Lurker", 81, 84, 66, 73, "DK"],
-  ].map(([playerName, role, aim, gamesense, utility, consistency, nationality], i) => ({
+    ["Afonso", "IGL", 70, 82, 78, 76, "PT", 24, 90],
+    ["Razor", "Entry", 86, 68, 61, 77, "ES", 20, 96],
+    ["Nox", "AWPer", 89, 73, 55, 70, "FR", 22, 94],
+    ["Mika", "Support", 68, 76, 91, 81, "DE", 23, 91],
+    ["Ghost", "Lurker", 81, 84, 66, 73, "DK", 25, 88],
+  ].map(([playerName, role, aim, gamesense, utility, consistency, nationality, age, potential], i) => ({
     id: `${name.toLowerCase().replace(/\W/g, "")}-${i}`,
     name: String(playerName),
     role: role as Player["role"],
@@ -186,6 +186,8 @@ export const starterTeam = (name: string): Team => ({
     gamesense: Number(gamesense),
     utility: Number(utility),
     consistency: Number(consistency),
+    age: Number(age),
+    potential: Number(potential),
     nationality: String(nationality),
   })),
 });

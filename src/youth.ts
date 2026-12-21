@@ -185,10 +185,13 @@ export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): {
     const coachFactor = academy.coach ? 1 + Math.max(0, academy.coach.trainingBonus) / 100 : 1;
     const progress = (player.developmentProgress ?? 0) + player.developmentRate * ageFactor * coachFactor * .72;
     const gain = Math.floor(progress);
-    const shouldGrow = player[focus] < player.potential && gain > 0;
+    const focusWeight = { aim: .34, gamesense: .28, utility: .16, consistency: .22 }[focus];
+    const currentOverall = player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
+    const focusCeiling = Math.min(99, player[focus] + Math.max(0, (player.potential - currentOverall) / focusWeight));
+    const shouldGrow = player[focus] < focusCeiling && gain > 0;
     if (!shouldGrow) return { ...player, developmentProgress: player[focus] < player.potential ? progress : 0 };
     developed.push(player.id);
-    return { ...player, [focus]: Math.min(player.potential, clamp(player[focus] + gain)), developmentProgress: progress - gain };
+    return { ...player, [focus]: Math.min(focusCeiling, clamp(player[focus] + gain)), developmentProgress: progress - gain };
   });
   const intake = seasonEnd ? createInitialAcademy(academy.intakeSeason + 1) : null;
   const agedMembers = seasonEnd ? members.map(player => ({ ...player, age: player.age + 1 })) : members;

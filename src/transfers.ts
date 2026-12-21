@@ -322,19 +322,21 @@ export function playerOverall(player: Pick<Player,"aim"|"gamesense"|"utility"|"c
   return Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 }
 
-export function estimatePlayerValue(player: Pick<Player,"aim"|"gamesense"|"utility"|"consistency">, age = 22): number {
+export function estimatePlayerValue(player: Pick<Player,"aim"|"gamesense"|"utility"|"consistency">, age = 22, potential = playerOverall(player) + 8): number {
   const overall = playerOverall(player);
   const ageFactor = age <= 20 ? 1.28 : age <= 23 ? 1.15 : age <= 26 ? 1 : .82;
-  return Math.round((18_000 + Math.max(0, overall - 65) ** 2 * 1_250) * ageFactor / 1_000) * 1_000;
+  const potentialPremium = Math.max(0, potential - overall) * 1_500;
+  return Math.round((18_000 + Math.max(0, overall - 65) ** 2 * 1_250 + potentialPremium) * ageFactor / 1_000) * 1_000;
 }
 
 export function createTransferMarket(): MarketPlayer[] {
   return prospects.map(([name, role, aim, gamesense, utility, consistency, age], index) => {
     const player: MarketPlayer = {
-      id: `market-${index + 1}`, name, role, aim, gamesense, utility, consistency,
-      value: estimatePlayerValue({ aim, gamesense, utility, consistency }, age),
-      askingSalary: Math.round((playerOverall({ aim, gamesense, utility, consistency }) * 115 + 1_500) / 100) * 100,
-      contractYears: 2 + index % 3, potential: Math.min(99, playerOverall({ aim, gamesense, utility, consistency }) + (age <= 21 ? 9 : age <= 24 ? 5 : 2)),
+      id: `market-${index + 1}`, name, role, aim, gamesense, utility, consistency, age,
+      potential: Math.min(99, playerOverall({ aim, gamesense, utility, consistency }) + (age <= 21 ? 9 : age <= 24 ? 5 : 2)),
+      value: estimatePlayerValue({ aim, gamesense, utility, consistency }, age, Math.min(99, playerOverall({ aim, gamesense, utility, consistency }) + (age <= 21 ? 9 : age <= 24 ? 5 : 2))),
+      askingSalary: Math.round((playerOverall({ aim, gamesense, utility, consistency }) * 115 + 1_500 + Math.max(0, Math.min(99, playerOverall({ aim, gamesense, utility, consistency }) + (age <= 21 ? 9 : age <= 24 ? 5 : 2)) - playerOverall({ aim, gamesense, utility, consistency })) * 65) / 100) * 100,
+      contractYears: 2 + index % 3,
     };
     return player;
   });
@@ -343,7 +345,7 @@ export function createTransferMarket(): MarketPlayer[] {
 export function createInitialTransferState(team: Team): TransferState {
   const contracts = Object.fromEntries(team.players.map((player, index) => {
     const salary = Math.round((playerOverall(player) * 105 + 1_200) / 100) * 100;
-    return [player.id, { playerId: player.id, salary, years: 2 + index % 2, signingBonus: 0, monthsRemaining: (2 + index % 2) * 12, potential: Math.min(99, playerOverall(player) + 5) } satisfies Contract];
+    return [player.id, { playerId: player.id, salary, years: 2 + index % 2, signingBonus: 0, monthsRemaining: (2 + index % 2) * 12, potential: player.potential ?? Math.min(99, playerOverall(player) + 5) } satisfies Contract];
   }));
   return {
     team,
@@ -374,7 +376,7 @@ export function negotiateTransfer(
   const currentOutgoingSalary = state.contracts[outgoing.id]?.salary ?? 0;
   const monthlyWages = state.finance.monthlyWages - currentOutgoingSalary + offeredSalary;
   if (monthlyWages > state.finance.wageBudget) throw new Error("O orçamento salarial mensal seria ultrapassado.");
-  const player: Player = { id: incoming.id, name: incoming.name, role: incoming.role, aim: incoming.aim, gamesense: incoming.gamesense, utility: incoming.utility, consistency: incoming.consistency };
+  const player: Player = { id: incoming.id, name: incoming.name, role: incoming.role, aim: incoming.aim, gamesense: incoming.gamesense, utility: incoming.utility, consistency: incoming.consistency, age: incoming.age, potential: incoming.potential, nationality: incoming.nationality };
   const contracts = { ...state.contracts };
   delete contracts[outgoing.id];
   contracts[player.id] = { playerId: player.id, salary: offeredSalary, years: contractYears, signingBonus: 0, monthsRemaining: contractYears * 12, potential: incoming.potential };
