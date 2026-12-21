@@ -85,7 +85,7 @@ describe("map geometry and visibility", () => {
   it("blocks movement when the player's hull would overlap a wall before the center reaches it", () => {
     const thinWall = {
       id: "hull-wall",
-      walls: [{ start: { x: 5, y: -100, z: 0 }, end: { x: 5, y: 100, z: 0 }, bottom: 0, top: 100 }],
+      walls: [{ start: { x: 100, y: -100, z: 0 }, end: { x: 100, y: 100, z: 0 }, bottom: 0, top: 100 }],
       floorHeight: () => 0,
     };
     const env = createMapMovementEnvironment(thinWall);
@@ -96,16 +96,16 @@ describe("map geometry and visibility", () => {
     )).toBe(false);
     expect(env.isBlocked?.(
       { x: 0, y: 0, z: 0 },
-      { x: 4, y: 0, z: 0 },
+      { x: 84, y: 0, z: 0 },
     )).toBe(true);
     expect(env.isBlocked?.(
       { x: 0, y: 0, z: 110 },
-      { x: 4, y: 0, z: 110 },
+      { x: 84, y: 0, z: 110 },
     )).toBe(false);
   });
 
   it("prevents a player crossing a wall supplied by map geometry", () => {
-    const env = createMapMovementEnvironment(geometry);
+    const env = createMapMovementEnvironment(geometry, undefined, { radius: 0, height: 0 });
     const state = { ...still, x: 4, vx: 1000, grounded: false };
     const moved = stepMovement(state, { forward: 1 }, 215, undefined, env);
     expect(moved.x).toBe(4);
