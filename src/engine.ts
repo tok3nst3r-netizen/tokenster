@@ -52,7 +52,7 @@ export type RoundLog = {
   weaponDrops: string[];
   tacticalPlan: string;
   midRoundContext?: MidRoundContext;
-  bomb?: { site: "A" | "B"; timerSeconds: 40; plantSeconds: 3.2; outcome: "exploded" | "defused"; defuseSeconds?: 5 | 10; damageByPlayer: Record<string, number> };
+  bomb?: { site: "A" | "B"; timerSeconds: 40; plantSeconds: 3.2; outcome: "exploded" | "defused"; defuseSeconds?: 5 | 10; damageByPlayer: Record<string, number>; eliminatedPlayers?: string[] };
   endRound?: { action: RoundEndAction; salvagedWeapons: string[]; exitKills: number };
 };
 export type MatchCompetition = "regional" | "international";
@@ -74,6 +74,13 @@ export type MatchResult = {
 export const MAPS = ["Ancient", "Anubis", "Cache", "Dust II", "Inferno", "Mirage", "Nuke"];
 
 /** Recompensa individual por eliminações: aplica-se a todos os jogadores, ganhem ou percam a ronda. */
+/** Dano C4 aproximado por distância; armadura reduz a perda de vida para metade. */
+export function calculateBombDamage(distanceMeters: number, hasArmor: boolean): number {
+  const distance = clamp(distanceMeters, 0, 2500);
+  const rawDamage = Math.round(500 * Math.exp(-distance / 500));
+  return Math.round(rawDamage * (hasArmor ? 0.5 : 1));
+}
+
 export function calculateKillBonuses(players: Player[], roundKills: Record<string, number>, roundWeapons: Record<string, string | null>): Record<string, number> {
   return Object.fromEntries(players.map(player => [player.id, (roundKills[player.id] ?? 0) * weaponKillReward(roundWeapons[player.id] ?? "")]));
 }
@@ -301,6 +308,24 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       ...(method === "Desativação" ? { defuseSeconds: hasDefuseKit ? 5 as const : 10 as const } : {}),
       damageByPlayer: {},
     } : undefined;
+    if (bombReport?.outcome === "exploded") {
+      // A explosão pode eliminar jogadores próximos; isso altera sobreviventes e drops.
+      for (const player of allPlayers) {
+        if (killedIds.has(player.id)) continue;
+        const playerInventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
+        const distanceMeters = Math.random() * 1800;
+        const damage = calculateBombDamage(distanceMeters, !!playerInventory?.armor);
+        if (damage > 0) {
+          bombReport.damageByPlayer[player.id] = damage;
+          stats[player.id].bombDamage = (stats[player.id].bombDamage ?? 0) + damage;
+        }
+        if (damage >= 100) {
+          killedIds.add(player.id);
+          stats[player.id].deaths++;
+          (bombReport.eliminatedPlayers ??= []).push(player.id);
+        }
+      }
+    }
     const endRoundContext: RoundEndContext = {
       roundWinner: winner,
       bombPlanted,
@@ -322,22 +347,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const before = killedIds.size;
       registerElimination(home.players, away.players, home.players.map(player => player.aim * 0.65 + player.gamesense * 0.2 + player.consistency * 0.15));
       exitKills = killedIds.size - before;
-    }
-    if (bombReport?.outcome === "exploded") {
-      // Dano C4 aproximado: distância e armadura variam por jogador; a vida reinicia na ronda seguinte.
-      for (const player of allPlayers) {
-        if (killedIds.has(player.id)) continue;
-        const playerInventory = home.players.some(member => member.id === player.id)
-          ? homeInventory[player.id]
-          : awayInventory[player.id];
-        const distanceMeters = 100 + Math.random() * 1700;
-        const rawDamage = Math.round(100 * Math.exp(-distanceMeters / 500));
-        const damage = Math.round(rawDamage * (playerInventory?.armor ? 0.5 : 1));
-        if (damage > 0) {
-          bombReport.damageByPlayer[player.id] = damage;
-          stats[player.id].bombDamage = (stats[player.id].bombDamage ?? 0) + damage;
-        }
-      }
     }
     const homeAlive = home.players.filter(player => !killedIds.has(player.id)).map(player => player.id);
     const awayAlive = away.players.filter(player => !killedIds.has(player.id)).map(player => player.id);

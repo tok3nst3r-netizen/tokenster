@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { calculateKillBonuses, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 describe("simulateMatch", () => {
+  it("models lethal close-range C4 damage and armor mitigation", () => {
+    expect(calculateBombDamage(0, false)).toBe(500);
+    expect(calculateBombDamage(0, true)).toBe(250);
+    expect(calculateBombDamage(1000, false)).toBe(68);
+    expect(calculateBombDamage(1000, true)).toBe(34);
+  });
+
+
   it("awards weapon kill bonuses to players on both teams, including the losing team", () => {
     const home = starterTeam("Home bonus").players;
     const away = starterTeam("Away bonus").players;
