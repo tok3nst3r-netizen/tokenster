@@ -52,6 +52,22 @@ describe("youth academy", () => {
     expect(freeAgent).toMatchObject({ freeAgent: true, age: 17, discoveryMode: "FACEIT", affiliationTeam: "Nexus Academy", potential: prospect.potential, region: prospect.region });
   });
 
+  it("never evicts academy graduates when the market contains a large alumni history", () => {
+    const base = createInitialAcademy();
+    const alumniMarket = Array.from({ length: 35 }, (_, index) => ({
+      ...base.prospects[index % base.prospects.length], id: `protected-alumni-${index}`, alumniId: `alumni-${index}`,
+      freeAgent: true, value: 0, askingSalary: 10_000, contractYears: 1,
+    }));
+    const prospects = Array.from({ length: 12 }, (_, index) => ({
+      ...base.prospects[index % base.prospects.length], id: `protected-graduate-${index}`, age: 17,
+    }));
+    const state = { ...createInitialTransferState(starterTeam("Atlantic Five")), market: alumniMarket };
+    const market = addUnplacedProspectsToFreeAgentMarket(state, prospects);
+    expect(market.market.filter(player => player.academyGraduate)).toHaveLength(12);
+    expect(prospects.every(prospect => market.market.some(player => player.id === prospect.id))).toBe(true);
+    expect(market.market.filter(player => player.alumniId)).toHaveLength(35);
+  });
+
   it("returns every prospect who ages out so the career can place them in free agents", () => {
     const base = createInitialAcademy();
     const senior = { ...base.prospects[0], id: "aging-out-at-season-end", age: 16 };
