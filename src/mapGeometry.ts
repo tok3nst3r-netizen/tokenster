@@ -1,5 +1,7 @@
 import type { MapCollisionGeometry, MapObject, MapTacticalAnchors, MapWall } from "./physics";
 
+export type SerializedFloorPlane = { a: { x: number; y: number; z: number }; b: { x: number; y: number; z: number }; c: { x: number; y: number; z: number } };
+
 export type SerializedMapGeometry = {
   schemaVersion: 1;
   mapName: string;
@@ -11,6 +13,8 @@ export type SerializedMapGeometry = {
   objects: MapObject[];
   tacticalAnchors: MapTacticalAnchors;
   floorRegions: Array<{ minX: number; maxX: number; minY: number; maxY: number; height: number }>;
+  /** Optional triangular walkable surfaces for ramps and sloped connectors. */
+  floorPlanes?: SerializedFloorPlane[];
 };
 
 const finite = (value: number) => Number.isFinite(value);
@@ -48,6 +52,15 @@ export function validateSerializedMapGeometry(data: SerializedMapGeometry): stri
     if (![floor.minX, floor.maxX, floor.minY, floor.maxY, floor.height].every(finite) ||
       floor.minX >= floor.maxX || floor.minY >= floor.maxY) errors.push(`Região de piso ${index} inválida.`);
   }
+  for (const [index, plane] of (data.floorPlanes ?? []).entries()) {
+    if (!isVec3(plane.a) || !isVec3(plane.b) || !isVec3(plane.c)) {
+      errors.push(`Plano de piso ${index} inválido.`);
+      continue;
+    }
+    const area2 = (plane.b.x - plane.a.x) * (plane.c.y - plane.a.y) -
+      (plane.c.x - plane.a.x) * (plane.b.y - plane.a.y);
+    if (Math.abs(area2) < 1e-6) errors.push(`Plano de piso ${index} degenerado.`);
+  }
   return errors;
 }
 
@@ -62,18 +75,29 @@ export function hydrateMapGeometry(data: SerializedMapGeometry): MapCollisionGeo
     objects: data.objects,
     tacticalAnchors: data.tacticalAnchors,
     floorHeight: (x, y, fromZ, toZ) => {
-      const floors = data.floorRegions.filter(region =>
-        x >= region.minX && x <= region.maxX && y >= region.minY && y <= region.maxY
-      );
-      if (!floors.length) return undefined;
+      const heights = data.floorRegions
+        .filter(region => x >= region.minX && x <= region.maxX && y >= region.minY && y <= region.maxY)
+        .map(region => region.height);
+      // Triangular planes represent ramps and other sloped walkable surfaces.
+      for (const plane of data.floorPlanes ?? []) {
+        const denominator = (plane.b.y - plane.c.y) * (plane.a.x - plane.c.x) +
+          (plane.c.x - plane.b.x) * (plane.a.y - plane.c.y);
+        const wa = ((plane.b.y - plane.c.y) * (x - plane.c.x) +
+          (plane.c.x - plane.b.x) * (y - plane.c.y)) / denominator;
+        const wb = ((plane.c.y - plane.a.y) * (x - plane.c.x) +
+          (plane.a.x - plane.c.x) * (y - plane.c.y)) / denominator;
+        const wc = 1 - wa - wb;
+        if (wa >= -1e-6 && wb >= -1e-6 && wc >= -1e-6) {
+          heights.push(wa * plane.a.z + wb * plane.b.z + wc * plane.c.z);
+        }
+      }
+      if (!heights.length) return undefined;
       // Preserve the legacy two-coordinate query for map inspection tools.
-      if (fromZ === undefined || toZ === undefined) return Math.max(...floors.map(region => region.height));
-      // Prefer the highest floor crossed during this tick; otherwise keep the
-      // highest floor at or below the player's current height.
-      const crossed = floors.filter(region => fromZ >= region.height && toZ <= region.height);
-      if (crossed.length) return Math.max(...crossed.map(region => region.height));
-      const below = floors.filter(region => region.height <= fromZ);
-      return below.length ? Math.max(...below.map(region => region.height)) : undefined;
+      if (fromZ === undefined || toZ === undefined) return Math.max(...heights);
+      const crossed = heights.filter(height => fromZ >= height && toZ <= height);
+      if (crossed.length) return Math.max(...crossed);
+      const below = heights.filter(height => height <= fromZ);
+      return below.length ? Math.max(...below) : undefined;
     },
   };
 }
