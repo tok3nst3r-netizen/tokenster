@@ -18,6 +18,15 @@ describe("individual development bonuses", () => {
     expect(ageDevelopmentMultiplier(20)).toBeGreaterThan(ageDevelopmentMultiplier(25));
     expect(ageDevelopmentMultiplier(25)).toBeGreaterThan(ageDevelopmentMultiplier(30));
   });
+  it("awards more match XP to a young player than to an older player", () => {
+    const team = starterTeam("Home");
+    const opponent = starterTeam("Rival");
+    const young = team.players.map(player => ({ ...player, age: 16, potential: 99 }));
+    const veteran = team.players.map(player => ({ ...player, age: 30, potential: 99 }));
+    const youngResult = recordMatchDevelopment(young, opponent, result(young, 1.5), "regional", 1);
+    const veteranResult = recordMatchDevelopment(veteran, opponent, result(veteran, 1.5), "regional", 1);
+    expect(youngResult.bonuses[young[0].id]).toBeGreaterThan(veteranResult.bonuses[veteran[0].id]);
+  });
   it("does not grant attribute growth when overall already exceeds potential", () => {
     const team = starterTeam("Home");
     const capped = team.players.map(player => ({ ...player, aim: 90, gamesense: 90, utility: 90, consistency: 90, potential: 70, age: 16 }));

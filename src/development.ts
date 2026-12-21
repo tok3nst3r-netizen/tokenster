@@ -64,7 +64,7 @@ export function recordMatchDevelopment(
     // Every 100 XP grants one attribute point; the player's role determines the growth focus.
     const availablePoints = Math.floor(record.annualXp / 100);
     const alreadyApplied = Math.floor((record.annualXp - xp) / 100);
-    const growth = Math.min(Math.max(0, availablePoints - alreadyApplied), Math.floor(Math.max(0, (player.potential ?? 95) - overall(player))));
+    const growth = Math.min(Math.max(0, availablePoints - alreadyApplied), growthCapacity(player, focus));
     if (!growth) return player;
     const focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency"> =
       player.role === "AWPer" || player.role === "Entry" ? "aim" :
