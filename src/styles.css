@@ -101,3 +101,15 @@
 .regional-circuit-row strong{color:#d7b36a;text-align:right}
 .regional-circuit-note{display:block;margin-top:12px;line-height:1.5}
 @media(max-width:600px){.regional-circuit{padding:12px}.regional-circuit-head{align-items:flex-start;flex-direction:column}}
+
+
+/* Keyboard navigation and accessible focus across the desktop and web builds. */
+:where(button, input, select, [role="button"], a):focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+:where(button, input, select):disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+::selection { background: rgba(200, 241, 105, .28); color: #f4f8ed; }
