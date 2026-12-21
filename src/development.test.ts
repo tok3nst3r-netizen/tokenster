@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam, type MatchResult } from "./engine";
-import { ageDevelopmentMultiplier, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
+import { ageDevelopmentMultiplier, agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 
 const result = (players: ReturnType<typeof starterTeam>["players"], rating: number, winner: "home" | "away" = "home"): MatchResult => ({
   home: starterTeam("Home"), away: starterTeam("Away"), score: [13, 8], winner, rounds: [], overtimeCount: 0,
@@ -63,6 +63,14 @@ describe("individual development bonuses", () => {
     const awarded = applyAnnualDevelopmentBonus(players, ledger, 1);
     const overall = (player: typeof players[number]) => player.aim + player.gamesense + player.utility + player.consistency;
     expect(overall(awarded[0])).toBeGreaterThanOrEqual(overall(players[0]));
+  });
+
+  it("ages professional players once per season without mutating the original roster", () => {
+    const team = starterTeam("Home");
+    const aged = agePlayersOneYear(team.players);
+    expect(aged[0].age).toBe((team.players[0].age ?? 24) + 1);
+    expect(team.players[0].age).toBe(24);
+    expect(agePlayersOneYear(aged)[0].age).toBe((team.players[0].age ?? 24) + 2);
   });
 
   it("does not grant a seasonal award before five matches", () => {
