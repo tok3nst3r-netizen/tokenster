@@ -31,6 +31,22 @@ describe("CS2 fixed-tick movement foundation", () => {
     expect(state.vz).toBe(0);
   });
 
+  it("keeps a grounded player attached to a gently rising ramp", () => {
+    const rampEnvironment = {
+      groundHeight: (x: number) => x * 0.1,
+    };
+    const onRamp = stepMovement(
+      { ...still, vx: 100, grounded: true },
+      { forward: 1 },
+      215,
+      undefined,
+      rampEnvironment,
+    );
+    expect(onRamp.grounded).toBe(true);
+    expect(onRamp.z).toBeGreaterThan(0);
+    expect(onRamp.z).toBeCloseTo(onRamp.x * 0.1);
+  });
+
   it("respects map collision callback and cancels blocked horizontal movement", () => {
     const next = stepMovement(still, { forward: 1 }, 215, undefined, { isBlocked: () => true });
     expect(next.x).toBe(0);
