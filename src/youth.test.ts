@@ -54,14 +54,15 @@ describe("youth academy", () => {
 
   it("never evicts academy graduates when the market contains a large alumni history", () => {
     const base = createInitialAcademy();
+    const initial = createInitialTransferState(starterTeam("Atlantic Five"));
     const alumniMarket = Array.from({ length: 35 }, (_, index) => ({
-      ...base.prospects[index % base.prospects.length], id: `protected-alumni-${index}`, alumniId: `alumni-${index}`,
-      freeAgent: true, value: 0, askingSalary: 10_000, contractYears: 1,
+      ...initial.market[0], id: `protected-alumni-${index}`, alumniId: `alumni-${index}`,
+      freeAgent: true, value: 0, age: 30,
     }));
     const prospects = Array.from({ length: 12 }, (_, index) => ({
       ...base.prospects[index % base.prospects.length], id: `protected-graduate-${index}`, age: 17,
     }));
-    const state = { ...createInitialTransferState(starterTeam("Atlantic Five")), market: alumniMarket };
+    const state = { ...initial, market: alumniMarket };
     const market = addUnplacedProspectsToFreeAgentMarket(state, prospects);
     expect(market.market.filter(player => player.academyGraduate)).toHaveLength(12);
     expect(prospects.every(prospect => market.market.some(player => player.id === prospect.id))).toBe(true);
