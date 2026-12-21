@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
-describe("simulateMatch", () => {\n  it("detects an opponent behind the defender from individual facing angles", () => {
+describe("simulateMatch", () => {
+  it("detects an opponent behind the defender from individual facing angles", () => {
     const attacker = { x: 10, y: 0, facing: 0, lane: "A" as const };
     const defender = { x: -10, y: 0, facing: 0, lane: "A" as const };
     const result = calculatePositioningAdvantage(attacker, defender);
@@ -17,7 +18,8 @@ describe("simulateMatch", () => {\n  it("detects an opponent behind the defender
     expect(calculatePositioningAdvantage(attacker, defender).isBehind).toBe(false);
   });
 
-\n  it("models weapon-specific damage, hit locations and protective equipment", () => {
+
+  it("models weapon-specific damage, hit locations and protective equipment", () => {
     expect(calculateShotDamage("ak47", "head")).toBe(111);
     expect(calculateShotDamage("awp", "chest")).toBe(115);
     expect(calculateShotDamage("deagle", "legs")).toBe(45);
