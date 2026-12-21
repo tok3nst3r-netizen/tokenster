@@ -57,6 +57,19 @@ describe("youth academy", () => {
     expect(next.prospects).toHaveLength(12);
     expect(room.prospects.filter(player => player.age < 16).every(player => next.prospects.some(candidate => candidate.id === player.id))).toBe(true);
   });
+
+  it("preserves every valid prospect in oversized legacy saves at season rollover", () => {
+    const base = createInitialAcademy();
+    const legacyProspects = Array.from({ length: 14 }, (_, index) => ({
+      ...base.prospects[index % base.prospects.length],
+      id: `legacy-prospect-${index + 1}`,
+      age: 12 + (index % 4),
+    }));
+    const result = advanceAcademyMonth({ ...base, prospects: legacyProspects }, true).academy;
+    expect(result.prospects).toHaveLength(14);
+    expect(legacyProspects.every(player => result.prospects.some(candidate => candidate.id === player.id))).toBe(true);
+  });
+
   it("discovers prospects through in-game Ranked and FACEIT scouting with club status", () => {
     const base = createInitialAcademy();
     const ranked = discoverYouthProspect(base, "Ranked");
