@@ -198,7 +198,7 @@ export type MapCollisionGeometry = {
   objects?: MapObject[];
   /** Tactical landmarks extracted from the same map build as the collision mesh. */
   tacticalAnchors?: MapTacticalAnchors;
-  floorHeight: (x: number, y: number) => number | undefined;
+  floorHeight: (x: number, y: number, fromZ?: number, toZ?: number) => number | undefined;
 };
 export type VisibilityResult = { visible: boolean; blockedBy: "wall" | "smoke" | null; distance: number };
 
