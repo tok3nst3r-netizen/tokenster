@@ -44,6 +44,20 @@ describe("youth academy", () => {
     expect(freeAgent?.alumniId).toBeUndefined();
     expect(addUnplacedProspectsToFreeAgentMarket(market, [{ ...seniorProspect, age: 17 }]).market.filter(player => player.id === seniorProspect.id)).toHaveLength(1);
   });
+  it("returns every prospect who ages out so the career can place them in free agents", () => {
+    const base = createInitialAcademy();
+    const senior = { ...base.prospects[0], id: "aging-out-at-season-end", age: 16 };
+    const legacy = { ...base.prospects[1], id: "legacy-overage-prospect", age: 18 };
+    const rollover = advanceAcademyMonth({ ...base, prospects: [senior, legacy] }, true);
+    expect(rollover.unplacedProspects.map(player => [player.id, player.age])).toEqual([
+      ["aging-out-at-season-end", 17],
+      ["legacy-overage-prospect", 19],
+    ]);
+    expect(rollover.academy.prospects.some(player => player.id === senior.id || player.id === legacy.id)).toBe(false);
+    const market = addUnplacedProspectsToFreeAgentMarket(createInitialTransferState(starterTeam("Atlantic Five")), rollover.unplacedProspects);
+    expect(market.market.filter(player => player.id === senior.id || player.id === legacy.id)).toHaveLength(2);
+  });
+
   it("never discards unsigned prospects when the scouting list is full or a new season starts", () => {
     const base = createInitialAcademy();
     const full = { ...base, prospects: Array.from({ length: 12 }, (_, index) => ({ ...base.prospects[index % base.prospects.length], id: `preserved-${index}`, age: 12 + (index % 5) })) };
