@@ -22,3 +22,11 @@ export function generatePlayerContactReply(playerName: string, message: string, 
   }
   return `${playerName}: Obrigado pela mensagem. Quero conhecer melhor a proposta e perceber se este projeto corresponde aos meus objetivos.`;
 }
+
+export function appendPlayerMessageTranscript(previous: string, message: string, reply: string): string {
+  const combined = `${previous ? `${previous}\\n` : ""}TU: ${message.trim()}\\n${reply}`;
+  if (combined.length <= 12_000) return combined;
+  const trimmed = combined.slice(-12_000);
+  const firstLineBreak = trimmed.indexOf("\\n");
+  return firstLineBreak >= 0 ? trimmed.slice(firstLineBreak + 1) : trimmed;
+}
