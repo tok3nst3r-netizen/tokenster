@@ -31,6 +31,7 @@ export type RoundLog = {
   awaySurvivors: number;
   weaponDrops: string[];
   tacticalPlan: string;
+  bomb?: { site: "A" | "B"; timerSeconds: 40; plantSeconds: 3.2; outcome: "exploded" | "defused"; defuseSeconds?: 5 | 10; damageByPlayer: Record<string, number> };
 };
 export type MatchCompetition = "regional" | "international";
 export type MatchResult = {
@@ -43,7 +44,7 @@ export type MatchResult = {
   overtimeCount: number;
   map: string;
   durationMinutes: number;
-  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number }>;
+  playerStats: Record<string, { kills: number; deaths: number; assists: number; rating: number; bombDamage?: number }>;
   finalEconomy: { home: Record<string, number>; away: Record<string, number> };
   finalInventory: { home: Record<string, PlayerInventory>; away: Record<string, PlayerInventory> };
 };
@@ -97,7 +98,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   const rounds: RoundLog[] = [];
   const allPlayers = [...home.players, ...away.players];
   const stats: MatchResult["playerStats"] = Object.fromEntries(
-    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1 }]),
+    allPlayers.map(p => [p.id, { kills: 0, deaths: 0, assists: 0, rating: 1, bombDamage: 0 }]),
   );
   const strengths = [teamStrength(home), teamStrength(away)];
   const baseDiff = (strengths[0] - strengths[1]) * 0.018 + (home.rating - away.rating) * 0.006;
@@ -192,6 +193,32 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (let i = 0; i < winnerKills; i++) registerElimination(winnerPlayers, loserPlayers, fragWeights);
     const loserFragWeights = loserPlayers.map(player => player.aim * 0.65 + player.gamesense * 0.2 + player.consistency * 0.15);
     for (let i = 0; i < loserKills; i++) registerElimination(loserPlayers, winnerPlayers, loserFragWeights);
+    const ctInventory = homeSide === "CT" ? homeInventory : awayInventory;
+    const hasDefuseKit = Object.values(ctInventory).some(inventory => inventory.utility.includes("kit"));
+    const bombReport: RoundLog["bomb"] = bombPlanted ? {
+      site: choose(["A", "B"] as const, [1, 1]),
+      timerSeconds: 40,
+      plantSeconds: 3.2,
+      outcome: method === "Explosão da bomba" ? "exploded" : "defused",
+      ...(method === "Desativação" ? { defuseSeconds: hasDefuseKit ? 5 as const : 10 as const } : {}),
+      damageByPlayer: {},
+    } : undefined;
+    if (bombReport?.outcome === "exploded") {
+      // Dano C4 aproximado: distância e armadura variam por jogador; a vida reinicia na ronda seguinte.
+      for (const player of allPlayers) {
+        if (killedIds.has(player.id)) continue;
+        const playerInventory = home.players.some(member => member.id === player.id)
+          ? homeInventory[player.id]
+          : awayInventory[player.id];
+        const distanceMeters = 100 + Math.random() * 1700;
+        const rawDamage = Math.round(100 * Math.exp(-distanceMeters / 500));
+        const damage = Math.round(rawDamage * (playerInventory?.armor ? 0.5 : 1));
+        if (damage > 0) {
+          bombReport.damageByPlayer[player.id] = damage;
+          stats[player.id].bombDamage = (stats[player.id].bombDamage ?? 0) + damage;
+        }
+      }
+    }
     const homeAlive = home.players.filter(player => !killedIds.has(player.id)).map(player => player.id);
     const awayAlive = away.players.filter(player => !killedIds.has(player.id)).map(player => player.id);
     const homeResolution = resolveRoundInventory(home.players, homeInventory, homeAlive);
@@ -230,6 +257,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       homeSurvivors: homeAlive.length,
       awaySurvivors: awayAlive.length,
       weaponDrops: [...homeResolution.droppedWeapons, ...awayResolution.droppedWeapons],
+      ...(bombReport ? { bomb: bombReport } : {}),
       tacticalPlan: [roundPlan.approach ? `Início: ${ROUND_APPROACH_LABELS[roundPlan.approach]}` : "", roundPlan.midRoundApproach ? `Meio: ${ROUND_APPROACH_LABELS[roundPlan.midRoundApproach]}` : "", repetitionCount > 0 || midRepetitionCount > 0 ? "Adversário a adaptar-se" : "", roundPlan.buyStrategy ? `Compra ${roundPlan.buyStrategy}` : ""].filter(Boolean).join(" · ") || "Plano base",
     });
     yield { type: "round", log: rounds[rounds.length - 1] };

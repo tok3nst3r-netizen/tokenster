@@ -84,6 +84,28 @@ describe("simulateMatch", () => {
     expect(nextPrompt.value).toMatchObject({ type: "choose", phase: "start", round: 2 });
   });
 
+  it("records bomb site, C4 timer, defuse timing and explosion damage", () => {
+    const results = Array.from({ length: 8 }, (_, index) =>
+      simulateMatch(starterTeam(`Home bomb ${index}`), starterTeam(`Away bomb ${index}`), "Mirage")
+    );
+    const bombRounds = results.flatMap(result => result.rounds).filter(round => round.bomb);
+    expect(bombRounds.length).toBeGreaterThan(0);
+    for (const round of bombRounds) {
+      expect(["A", "B"]).toContain(round.bomb?.site);
+      expect(round.bomb?.timerSeconds).toBe(40);
+      expect(round.bomb?.plantSeconds).toBe(3.2);
+      if (round.bomb?.outcome === "exploded") {
+        expect(Object.values(round.bomb.damageByPlayer).some(damage => damage > 0)).toBe(true);
+      } else {
+        expect([5, 10]).toContain(round.bomb?.defuseSeconds);
+        expect(Object.keys(round.bomb?.damageByPlayer ?? {})).toHaveLength(0);
+      }
+    }
+    const totalBombDamage = results.flatMap(result => Object.values(result.playerStats))
+      .reduce((sum, stats) => sum + (stats.bombDamage ?? 0), 0);
+    expect(totalBombDamage).toBeGreaterThan(0);
+  });
+
   it("applies the selected map route to the individual round and records its call", () => {
     const result = simulateMatch(starterTeam("Home"), starterTeam("Away"), "Mirage", "full", {}, undefined, {
       1: { approach: "mid-control" },
