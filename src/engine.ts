@@ -1,6 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
+import { traceProjectile, type MapObject } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -212,7 +213,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapObjects: MapObject[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -345,6 +346,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
+    // A durabilidade dos objetos persiste entre disparos e rondas da mesma partida.
+    const objectHealth = new Map(mapObjects.map(object => [object.id, object.health ?? Number.POSITIVE_INFINITY]));
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
         .map((player, index) => ({ player, weight: weights[index] }))
@@ -373,7 +376,25 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         stats[killer.id].shotsHit++;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         if (zone === "head") stats[killer.id].headshots++;
-        const damage = calculateShotDamage(weaponId, zone, armorId);
+        const rawDamage = calculateShotDamage(weaponId, zone, armorId);
+        const liveObjects = mapObjects.filter(object => (objectHealth.get(object.id) ?? 0) > 0);
+        const projectile = traceProjectile(
+          { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
+          { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },
+          liveObjects,
+          rawDamage,
+        );
+        for (const impact of projectile.impacts) {
+          const object = mapObjects.find(candidate => candidate.id === impact.objectId);
+          if (object?.destructible && Number.isFinite(objectHealth.get(object.id))) {
+            objectHealth.set(object.id, Math.max(0, (objectHealth.get(object.id) ?? 0) - impact.objectDamage));
+          }
+        }
+        // Um objeto que bloqueia a bala impede o dano no jogador; a penetração
+        // transmite apenas o dano restante depois de atravessar cada cobertura.
+        if (projectile.blocked) continue;
+        const damage = Math.max(0, Math.round(projectile.remainingDamage));
+        if (damage <= 0) continue;
         health -= damage;
         stats[killer.id].damageDealt += damage;
         lethal = health <= 0;
@@ -545,8 +566,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
   };
 }
 
-export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}): MatchResult {
-  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics);
+export function simulateMatch(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, roundPlans: Record<number, RoundPlan> = {}, mapObjects: MapObject[] = []): MatchResult {
+  const flow = simulateMatchFlow(home, away, map, homeStrategy, manualLoadout, tactics, mapObjects);
   let step = flow.next();
   while (!step.done) {
     step = step.value.type === "choose" ? flow.next(roundPlans[step.value.round] ?? {}) : flow.next();
