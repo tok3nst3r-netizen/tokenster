@@ -114,3 +114,71 @@ export function stepMovement(
 export function movementSpeed(state: MovementState): number {
   return Math.hypot(state.vx, state.vy, state.vz);
 }
+
+
+export type Vec3 = { x: number; y: number; z: number };
+export type MapWall = { start: Vec3; end: Vec3; bottom: number; top: number; material?: "concrete" | "metal" | "wood" | "glass" };
+export type SmokeVolume = { center: Vec3; radius: number; bottom: number; top: number; expiresAtTick: number };
+export type MapCollisionGeometry = {
+  id: string;
+  walls: MapWall[];
+  floorHeight: (x: number, y: number) => number | undefined;
+};
+export type VisibilityResult = { visible: boolean; blockedBy: "wall" | "smoke" | null; distance: number };
+
+function cross2D(ax: number, ay: number, bx: number, by: number): number {
+  return ax * by - ay * bx;
+}
+function segmentsIntersect2D(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
+  const rx = b.x - a.x, ry = b.y - a.y;
+  const sx = d.x - c.x, sy = d.y - c.y;
+  const denominator = cross2D(rx, ry, sx, sy);
+  if (Math.abs(denominator) < 1e-9) return false;
+  const qpx = c.x - a.x, qpy = c.y - a.y;
+  const t = cross2D(qpx, qpy, sx, sy) / denominator;
+  const u = cross2D(qpx, qpy, rx, ry) / denominator;
+  return t > 0.0001 && t < 0.9999 && u >= 0 && u <= 1;
+}
+
+/** Testa linha de visão 3D contra paredes verticais fornecidas pela geometria do mapa. */
+export function traceVisibility(
+  from: Vec3,
+  to: Vec3,
+  geometry: Pick<MapCollisionGeometry, "walls">,
+  smokes: SmokeVolume[] = [],
+  currentTick = 0,
+): VisibilityResult {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  for (const wall of geometry.walls) {
+    if (segmentsIntersect2D(from, to, wall.start, wall.end)) {
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const sx = wall.end.x - wall.start.x, sy = wall.end.y - wall.start.y;
+      const denominator = cross2D(dx, dy, sx, sy);
+      const t = Math.abs(denominator) < 1e-9 ? 0 : cross2D(wall.start.x - from.x, wall.start.y - from.y, sx, sy) / denominator;
+      const rayZ = from.z + (to.z - from.z) * t;
+      if (rayZ >= wall.bottom && rayZ <= wall.top) return { visible: false, blockedBy: "wall", distance };
+    }
+  }
+  for (const smoke of smokes) {
+    if (smoke.expiresAtTick <= currentTick) continue;
+    const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const lengthSq = dx * dx + dy * dy + dz * dz;
+    const t = lengthSq === 0 ? 0 : clamp(((smoke.center.x - from.x) * dx + (smoke.center.y - from.y) * dy + (smoke.center.z - from.z) * dz) / lengthSq, 0, 1);
+    const px = from.x + t * dx, py = from.y + t * dy, pz = from.z + t * dz;
+    const insideCylinder = Math.hypot(px - smoke.center.x, py - smoke.center.y) <= smoke.radius && pz >= smoke.bottom && pz <= smoke.top;
+    if (insideCylinder) return { visible: false, blockedBy: "smoke", distance };
+  }
+  return { visible: true, blockedBy: null, distance };
+}
+
+/** Adapta a geometria carregada do mapa aos testes de colisão do integrador de movimento. */
+export function createMapMovementEnvironment(geometry: MapCollisionGeometry): MovementEnvironment {
+  return {
+    groundHeight: geometry.floorHeight,
+    isBlocked: (from, to) => geometry.walls.some(wall =>
+      segmentsIntersect2D(from, to, wall.start, wall.end) &&
+      Math.max(from.z, to.z) >= wall.bottom &&
+      Math.min(from.z, to.z) <= wall.top
+    ),
+  };
+}

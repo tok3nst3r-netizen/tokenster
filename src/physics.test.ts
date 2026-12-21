@@ -42,3 +42,37 @@ describe("CS2 fixed-tick movement foundation", () => {
     expect(movementSpeed({ ...still, vx: 3, vy: 4, vz: 12 })).toBe(13);
   });
 });
+
+
+describe("map geometry and visibility", () => {
+  const geometry = {
+    id: "test-map",
+    walls: [{ start: { x: 5, y: -5, z: 0 }, end: { x: 5, y: 5, z: 0 }, bottom: 0, top: 100 }],
+    floorHeight: () => 0,
+  };
+
+  it("blocks sight when a vertical wall intersects the ray at player height", async () => {
+    const { traceVisibility } = await import("./physics");
+    expect(traceVisibility({ x: 0, y: 0, z: 64 }, { x: 10, y: 0, z: 64 }, geometry).blockedBy).toBe("wall");
+  });
+
+  it("allows sight above a wall when the ray clears its top", async () => {
+    const { traceVisibility } = await import("./physics");
+    expect(traceVisibility({ x: 0, y: 0, z: 120 }, { x: 10, y: 0, z: 120 }, geometry).visible).toBe(true);
+  });
+
+  it("blocks sight through active smoke and ignores expired smoke", async () => {
+    const { traceVisibility } = await import("./physics");
+    const smoke = { center: { x: 5, y: 0, z: 64 }, radius: 3, bottom: 0, top: 120, expiresAtTick: 100 };
+    const from = { x: 0, y: 0, z: 64 }, to = { x: 10, y: 0, z: 64 };
+    expect(traceVisibility(from, to, { walls: [] }, [smoke], 10).blockedBy).toBe("smoke");
+    expect(traceVisibility(from, to, { walls: [] }, [smoke], 100).visible).toBe(true);
+  });
+
+  it("connects map wall geometry to movement collision", () => {
+    const { createMapMovementEnvironment } = require("./physics") as typeof import("./physics");
+    const env = createMapMovementEnvironment(geometry);
+    const moved = stepMovement(still, { forward: 1 }, 215, undefined, env);
+    expect(moved.x).toBeGreaterThan(0);
+  });
+});
