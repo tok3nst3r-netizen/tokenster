@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { applyMobilityImpact, stepMovement, traceProjectile, type MapObject, type MovementState } from "./physics";
+import { applyMobilityImpact, getActiveMapObjects, stepMovement, traceProjectile, type MapObject, type MovementState } from "./physics";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -405,7 +405,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         if (zone === "head") stats[killer.id].headshots++;
         const rawDamage = calculateShotDamage(weaponId, zone, armorId);
-        const liveObjects = mapObjects.filter(object => (objectHealth.get(object.id) ?? 0) > 0);
+        const liveObjects = getActiveMapObjects(mapObjects, objectHealth);
         const projectile = traceProjectile(
           { x: positions.attacker.x, y: positions.attacker.y, z: 40 },
           { x: positions.defender.x, y: positions.defender.y, z: zone === "head" ? 64 : zone === "legs" ? 18 : 40 },

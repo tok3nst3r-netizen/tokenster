@@ -265,6 +265,20 @@ export type MapObject = {
   destructible: boolean;
   health?: number;
 };
+/** Devolve apenas objetos que ainda existem fisicamente no mapa.
+ * A mesma lista deve alimentar balística, colisão e visibilidade para que
+ * coberturas destruídas deixem de bloquear as interações seguintes.
+ */
+export function getActiveMapObjects(
+  objects: MapObject[],
+  healthById?: ReadonlyMap<string, number>,
+): MapObject[] {
+  return objects.filter(object => {
+    const health = healthById?.get(object.id) ?? object.health ?? (object.destructible ? 100 : Number.POSITIVE_INFINITY);
+    return health > 0;
+  });
+}
+
 export type ProjectileImpact = {
   objectId: string;
   material: MapMaterial;
