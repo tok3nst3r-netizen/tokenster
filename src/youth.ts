@@ -135,12 +135,17 @@ export function addUnplacedProspectsToFreeAgentMarket(state: TransferState, pros
 }
 
 export function addGraduatesToFreeAgentMarket(state: TransferState, graduates: YouthPlayer[]): TransferState {
-  const existing = new Set(state.market.flatMap(player => [player.id, player.alumniId].filter((id): id is string => Boolean(id))));
-  const freeAgents: MarketPlayer[] = graduates.filter(player => !existing.has(player.id)).map(player => {
+  const seenIds = new Set(state.market.flatMap(player => [player.id, player.alumniId].filter((id): id is string => Boolean(id))));
+  const uniqueGraduates = graduates.filter(player => {
+    if (seenIds.has(player.id)) return false;
+    seenIds.add(player.id);
+    return true;
+  });
+  const freeAgents: MarketPlayer[] = uniqueGraduates.map(player => {
     const stats = { aim: player.aim, gamesense: player.gamesense, utility: player.utility, consistency: player.consistency };
     const overall = Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
     const askingSalary = Math.round((overall * 115 + 1_500) / 100) * 100;
-    return { id: player.id, alumniId: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
+    return { id: player.id, alumniId: player.id, name: player.name, role: player.role, ...stats, age: player.age, nationality: player.nationality, region: player.region as MarketPlayer["region"], affiliationTeam: player.affiliationTeam ?? null, discoveryMode: player.discoveryMode, generated: true, freeAgent: true, value: 0, askingSalary, contractYears: 1, potential: player.potential };
   });
   const combined = [...state.market, ...freeAgents];
   // Academy graduates and alumni are career assets: neither may be evicted by the regular market cap.
