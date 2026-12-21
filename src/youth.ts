@@ -164,7 +164,7 @@ export function acceptAlumniOffer(academy: AcademyState, alumniId: string, offer
 export function advanceAcademyMonth(academy: AcademyState, seasonEnd = false): { academy: AcademyState; developed: string[] } {
   const agedProspects = academy.prospects.map(player => ({ ...player, age: seasonEnd ? player.age + 1 : player.age, scouting: Math.min(100, player.scouting + 10) })).filter(player => player.age <= 16);
   // Deduplicate legacy/corrupt saves without evicting valid unsigned prospects.
-  const prospects = [...new Map(agedProspects.map(player => [player.id, player])).values()].slice(-12);
+  const prospects = [...new Map(agedProspects.map(player => [player.id, player])).values()];
   const developed: string[] = [];
   const members = academy.members.map(player => {
     const focus = player.focus;
