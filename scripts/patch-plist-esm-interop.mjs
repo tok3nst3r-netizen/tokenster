@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.join(process.cwd(), "node_modules");
-const importPattern = /import\s+plist\s+from\s+['"]plist['"];?/g;
-const replacement = "import * as plist from 'plist';";
+const importPattern = /import\s+([A-Za-z_$][\w$]*)\s+from\s+(['"])plist\2;?/g;
 let patched = 0;
 let inspected = 0;
 
@@ -17,12 +16,12 @@ function visit(directory) {
     if (!entry.isFile() || !filePath.endsWith(".js")) continue;
     inspected++;
     const source = fs.readFileSync(filePath, "utf8");
-    const updated = source.replace(importPattern, replacement);
+    const updated = source.replace(importPattern, (_match, binding) => `import * as ${binding} from 'plist';`);
     if (updated !== source) {
       fs.writeFileSync(filePath, updated);
       patched++;
     }
-    if (/import\s+plist\s+from\s+['"]plist['"]/.test(updated)) {
+    if (/import\s+[A-Za-z_$][\w$]*\s+from\s+(['"])plist\1/.test(updated)) {
       throw new Error(`Unpatched default plist import remains in ${filePath}`);
     }
   }
