@@ -34,3 +34,13 @@ describe("cartografia tática 2D por mapa", () => {
     expect(ancient.attackSpawns.T).not.toEqual(mirage.attackSpawns.T);
   });
 });
+
+
+describe("pisos táticos do Nuke", () => {
+  it("classifies known upper, main and lower callouts independently", async () => {
+    const { getNukeFloor } = await import("./mapData");
+    expect(getNukeFloor(47.3, 52.1)).toBe("upper");
+    expect(getNukeFloor(57.8, 52.8)).toBe("main");
+    expect(getNukeFloor(57.9, 51.4)).toBe("lower");
+  });
+});
