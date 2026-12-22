@@ -205,6 +205,28 @@ describe("simulateMatch", () => {
     expect(continuation.frames.some(frame => frame.message.toLowerCase().includes("decisão do treinador"))).toBe(true);
   });
 
+  it("animates CT retake and save movement after the post-plant decision", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 30 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam("Postplant replay home " + attempt), starterTeam("Postplant replay away " + attempt), "Mirage", "full-eco");
+      flow.next();
+      const opening = nextVisibleDecisionOrRound(flow, { approach: "rush-a" });
+      if (opening.step.done || opening.step.value.type !== "choose" || opening.step.value.phase !== "mid") continue;
+      const afterMid = nextVisibleDecisionOrRound(flow, { midRoundApproach: "late-a" });
+      if (afterMid.step.done || afterMid.step.value.type !== "choose" || afterMid.step.value.phase !== "afterplant") continue;
+      const before = afterMid.frames.at(-1)?.players.filter(player => player.side === "CT") ?? [];
+      const afterChoice = nextVisibleDecisionOrRound(flow, { postPlantAction: "retake" });
+      expect(afterChoice.frames.some(frame => frame.message.includes("CT iniciam a rotação para retake"))).toBe(true);
+      const retakeFrame = afterChoice.frames.find(frame => frame.message.includes("CT iniciam a rotação para retake"));
+      expect(retakeFrame?.players.filter(player => player.side === "CT")).toHaveLength(5);
+      if (before.length === 5 && retakeFrame) {
+        expect(retakeFrame.players.filter(player => player.side === "CT").some((player, index) => Math.hypot(player.x - before[index].x, player.y - before[index].y) > 0.1)).toBe(true);
+      }
+      observed = true;
+    }
+    expect(observed).toBe(true);
+  });
+
   it("offers Retake or Save only after a CT-side plant and records the post-plant choice", () => {
     let observed = false;
     for (let attempt = 0; attempt < 20 && !observed; attempt++) {
