@@ -23,3 +23,37 @@ export const MAP_DATA: Record<string, TacticalMapProfile> = {
   Mirage: { image: "/maps/de_mirage.webp", fit: 0.893, confidence: "high", sites: { A: [56.4, 71.9], B: [26.6, 29.2] }, mid: [54.7, 47.8], attackSpawns: { T: [87.4, 38.0], CT: [33.9, 66.1] }, defendSpawns: { T: [87.4, 38.0], CT: [33.9, 66.1] }, routes: {"A":[[87.4,38],[69.1,63.9],[81.8,57.6],[56.4,71.9]],"B":[[87.4,38],[43.2,35.1],[26.6,29.2]],"mid":[[87.4,38],[68.6,44.3],[54.7,47.8]]} },
   Nuke: { image: "/maps/de_nuke.webp", fit: 0.912, confidence: "high", sites: { A: [57.8, 52.8], B: [57.9, 51.4] }, mid: [57.8, 52.1], attackSpawns: { T: [19.2, 53.7], CT: [89.3, 48.1] }, defendSpawns: { T: [19.2, 53.7], CT: [89.3, 48.1] }, routes: {"A":[[19.2,53.7],[60.9,62.2],[57.1,37.1],[57.8,52.8]],"B":[[19.2,53.7],[60.9,62.2],[69.1,70.9],[62.1,62.6],[57.9,51.4]],"mid":[[19.2,53.7],[60.9,62.2],[47.5,51.8],[57.8,52.1]]} }
 };
+
+
+export type NukeFloor = "lower" | "main" | "upper";
+const NUKE_FLOOR_CALLOUTS: Array<{ x: number; y: number; floor: NukeFloor }> = [
+  { x: 60.9, y: 62.2, floor: "main" }, { x: 47.3, y: 52.1, floor: "upper" },
+  { x: 57.8, y: 52.8, floor: "main" }, { x: 57.9, y: 51.4, floor: "lower" },
+  { x: 19.2, y: 53.7, floor: "main" }, { x: 57.1, y: 37.1, floor: "main" },
+  { x: 89.3, y: 48.1, floor: "main" }, { x: 47.5, y: 51.8, floor: "main" },
+  { x: 49.4, y: 63.1, floor: "upper" }, { x: 62.1, y: 62.6, floor: "lower" },
+  { x: 71.7, y: 66.8, floor: "main" }, { x: 53.4, y: 53.2, floor: "main" },
+  { x: 56.9, y: 44.2, floor: "upper" }, { x: 54.1, y: 55.3, floor: "upper" },
+  { x: 69.1, y: 70.9, floor: "main" }, { x: 65.1, y: 47.1, floor: "lower" },
+  { x: 64.7, y: 46.4, floor: "main" }, { x: 65.1, y: 49.7, floor: "main" },
+  { x: 48.9, y: 57.7, floor: "main" }, { x: 50.8, y: 59.4, floor: "lower" },
+  { x: 63.9, y: 41.3, floor: "main" }, { x: 50.6, y: 45.8, floor: "main" },
+  { x: 58.3, y: 60.1, floor: "lower" }, { x: 54.6, y: 54.4, floor: "upper" },
+  { x: 56.9, y: 63.1, floor: "main" }, { x: 64.2, y: 45.1, floor: "upper" },
+  { x: 46.4, y: 47.9, floor: "main" }, { x: 50.6, y: 41.0, floor: "main" },
+  { x: 66.7, y: 45.8, floor: "upper" },
+];
+
+/** Piso aproximado pelo callout Nuke mais próximo; os dados de origem têm confiança declarada, não são telemetria oficial. */
+export function getNukeFloor(x: number, y: number): NukeFloor {
+  let nearest = NUKE_FLOOR_CALLOUTS[0];
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (const point of NUKE_FLOOR_CALLOUTS) {
+    const distance = Math.hypot(point.x - x, point.y - y);
+    if (distance < nearestDistance) {
+      nearest = point;
+      nearestDistance = distance;
+    }
+  }
+  return nearest.floor;
+}
