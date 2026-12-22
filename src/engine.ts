@@ -636,9 +636,29 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (const [index, duel] of eliminationEvents.entries()) {
       const killer = visualPlayers.find(player => player.id === duel.killerId);
       const victim = visualPlayers.find(player => player.id === duel.victimId);
-      if (killer) { const previousX = killer.x; const previousY = killer.y; killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); updateFacingFromMovement(killer, previousX, previousY); }
-      if (victim) { const previousX = victim.x; const previousY = victim.y; victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); updateFacingFromMovement(victim, previousX, previousY); victim.alive = false; }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 88 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(88 + index * 2), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      // Em vez de teletransportar os intervenientes para o ponto do duelo, reproduz a aproximação em dois passos no radar.
+      for (let movementTick = 1; movementTick <= 2; movementTick++) {
+        const progress = movementTick / 2;
+        for (const [player, target] of [[killer, duel.attacker], [victim, duel.defender]] as const) {
+          if (!player || !player.alive) continue;
+          const previousX = player.x;
+          const previousY = player.y;
+          player.x += (clamp(target.x, 2, 98) - player.x) * progress;
+          player.y += (clamp(target.y, 2, 98) - player.y) * progress;
+          updateFacingFromMovement(player, previousX, previousY);
+        }
+        const movementTime = 86 + index * 2 + movementTick * 0.5;
+        yield { type: "visual", frame: {
+          round: roundNo, elapsedSeconds: movementTime,
+          message: `${killer?.name ?? "Jogador"} e ${victim?.name ?? "adversário"} aproximam-se do confronto`,
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: false })),
+          effects: visibleEffects(movementTime),
+          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
+        } };
+      }
+      if (victim) victim.alive = false;
+      const shotTime = 87.5 + index * 2;
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: visibleEffects(110), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
