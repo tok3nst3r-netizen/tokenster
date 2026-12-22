@@ -38,7 +38,7 @@ export type PostPlantContext = { bombStatus: "planted"; site: "A" | "B"; bombTim
 export type FailedEntryContext = { bombStatus: "not-planted"; bombPossession: boolean; bombLocation: "T-carrier" | "contested" | "CT-controlled"; timeRemainingSeconds: number; siteAttempted: "A" | "B"; tAliveEstimate: number; ctAliveEstimate: number };
 export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boolean; bombOutcome?: "exploded" | "defused"; homeSurvivors: number; awaySurvivors: number; recoverableEnemyWeapons: number; canInterceptExit: boolean };
 
-export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
+export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; facing: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
 export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
@@ -93,6 +93,13 @@ export type TacticalPosition = { x: number; y: number; facing: number; lane: "A"
 const distance2D = (a: TacticalPosition, b: TacticalPosition) => Math.hypot(a.x - b.x, a.y - b.y);
 const bearingDegrees = (from: TacticalPosition, to: TacticalPosition) => (Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI + 360) % 360;
 const angleDifference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+/** Mantém a orientação visual alinhada com o último deslocamento no radar 2D. */
+function updateFacingFromMovement(player: TacticalMapPlayer, previousX: number, previousY: number): void {
+  const dx = player.x - previousX;
+  const dy = player.y - previousY;
+  if (Math.hypot(dx, dy) > 0.02) player.facing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+}
 
 /** Mede surpresa de flanco e exposição com base na geometria e orientação dos jogadores. */
 export function calculatePositioningAdvantage(attacker: TacticalPosition, defender: TacticalPosition): { distance: number; behindAngle: number; isBehind: boolean; surprise: number } {
@@ -296,7 +303,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const playerSide = isHome ? homeSide : awaySide;
       const spawn = playerSide === "T" ? mapProfile.attackSpawns.T : mapProfile.attackSpawns.CT;
       const inventory = isHome ? homeInventory[player.id] : awayInventory[player.id];
-      return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), alive: true, weapon: inventory?.weapon ?? null, armor: inventory?.armor ?? null, utility: [...(inventory?.utility ?? [])] };
+      return { id: player.id, name: player.name, side: playerSide, x: spawn[0], y: clamp(spawn[1] + (index % 5 - 2) * 5, 5, 95), facing: playerSide === "T" ? 270 : 90, alive: true, weapon: inventory?.weapon ?? null, armor: inventory?.armor ?? null, utility: [...(inventory?.utility ?? [])] };
     });
     const tSidePlayers = homeSide === "T" ? home.players : away.players;
     const bombCarrier = choose(tSidePlayers, tSidePlayers.map(player => player.role === "Support" ? 1.5 : 1));
@@ -316,6 +323,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     };
     for (let tick = 1; tick <= 5; tick++) {
       for (const player of visualPlayers) {
+        const previousX = player.x;
+        const previousY = player.y;
         const index = allPlayers.findIndex(member => member.id === player.id);
         if (player.side === "T") {
           // A rota segue pontos de referência próprios do mapa, não uma linha recta genérica.
@@ -334,6 +343,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           player.x += (hold[0] - player.x) * progress;
           player.y += (clamp(hold[1] + spread, 1, 99) - player.y) * progress;
         }
+        updateFacingFromMovement(player, previousX, previousY);
       }
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e início das rotas táticas" : "Avanço por corredores e ocupação de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
     }
@@ -346,6 +356,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (let tick = 1; tick <= 3; tick++) {
       for (const player of visualPlayers) {
         const playerIndex = allPlayers.findIndex(member => member.id === player.id);
+        const previousX = player.x;
+        const previousY = player.y;
         const isT = player.side === "T";
         const isFake = (midApproach ?? "").startsWith("fake");
         const shouldMove = isT || (player.side === "CT" && (midApproach ?? "").startsWith("rotate") && playerIndex % 2 === 0);
@@ -354,6 +366,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         const offset = (playerIndex % 5 - 2) * 2.8;
         player.x += (target[0] + (isT ? -7 : 7) - player.x) * (0.22 + tick * 0.1);
         player.y += (clamp(target[1] + offset, 3, 97) - player.y) * (0.22 + tick * 0.1);
+        updateFacingFromMovement(player, previousX, previousY);
       }
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 40 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
     }
@@ -398,8 +411,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     if (bombPlanted && bombCarrier) {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
       for (let tick = 1; tick <= 3; tick++) {
+        const previousX = carrier.x;
+        const previousY = carrier.y;
         carrier.x += (bombSitePoint[0] - carrier.x) * 0.38;
         carrier.y += (bombSitePoint[1] - carrier.y) * 0.38;
+        updateFacingFromMovement(carrier, previousX, previousY);
         yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 72 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: visibleEffects(72 + tick * 2), bomb: visualBomb() } };
       }
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: `Bomba plantada no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(80), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
@@ -564,8 +580,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (const [index, duel] of eliminationEvents.entries()) {
       const killer = visualPlayers.find(player => player.id === duel.killerId);
       const victim = visualPlayers.find(player => player.id === duel.victimId);
-      if (killer) { killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); }
-      if (victim) { victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); victim.alive = false; }
+      if (killer) { const previousX = killer.x; const previousY = killer.y; killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); updateFacingFromMovement(killer, previousX, previousY); }
+      if (victim) { const previousX = victim.x; const previousY = victim.y; victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); updateFacingFromMovement(victim, previousX, previousY); victim.alive = false; }
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 88 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(88 + index * 2), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {

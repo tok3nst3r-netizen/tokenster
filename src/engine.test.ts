@@ -197,6 +197,8 @@ describe("simulateMatch", () => {
     expect(opening.step.value).toMatchObject({ type: "choose", phase: "mid" });
     expect(opening.frames.length).toBeGreaterThanOrEqual(5);
     expect(opening.frames.every(frame => frame.players.length === 10)).toBe(true);
+    expect(opening.frames.every(frame => frame.players.every(player => Number.isFinite(player.facing) && player.facing >= 0 && player.facing < 360))).toBe(true);
+    expect(opening.frames.some(frame => frame.players.some(player => Math.abs(player.facing) > 0.01))).toBe(true);
     const continuation = nextVisibleDecisionOrRound(flow, { midRoundApproach: "rotate-b" });
     expect(continuation.frames.some(frame => (frame.projectiles?.length ?? 0) > 0)).toBe(true);
     expect(continuation.frames.some(frame => (frame.effects?.length ?? 0) > 0)).toBe(true);
