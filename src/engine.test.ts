@@ -229,6 +229,33 @@ describe("simulateMatch", () => {
     expect(continuation.frames.some(frame => frame.message.toLowerCase().includes("decisão do treinador"))).toBe(true);
   });
 
+  it("animates player approach before each duel instead of teleporting to combat positions", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 30 && !observed; attempt++) {
+      const flow = simulateMatchFlow(starterTeam("Continuous movement home " + attempt), starterTeam("Continuous movement away " + attempt), "Mirage", "full-eco");
+      flow.next();
+      const opening = nextVisibleDecisionOrRound(flow, { approach: "rush-a" });
+      if (opening.step.done || opening.step.value.type !== "choose" || opening.step.value.phase !== "mid") continue;
+      const afterMid = nextVisibleDecisionOrRound(flow, { midRoundApproach: "late-a" });
+      if (afterMid.step.done) continue;
+      let decision = afterMid.step;
+      if (decision.value.type === "choose" && decision.value.phase === "afterplant") {
+        const combat = nextVisibleDecisionOrRound(flow, { postPlantAction: "retake" });
+        const approachFrames = combat.frames.filter(frame => frame.message.includes("aproximam-se do confronto"));
+        if (approachFrames.length >= 2) {
+          const first = approachFrames[0];
+          const second = approachFrames[1];
+          expect(first.players).toHaveLength(10);
+          expect(second.players).toHaveLength(10);
+          expect(first.elapsedSeconds).toBeLessThan(second.elapsedSeconds);
+          expect(first.players.some((player, index) => Math.hypot(player.x - second.players[index].x, player.y - second.players[index].y) > 0.01)).toBe(true);
+          observed = true;
+        }
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
   it("animates CT retake and save movement after the post-plant decision", () => {
     let observed = false;
     for (let attempt = 0; attempt < 30 && !observed; attempt++) {
