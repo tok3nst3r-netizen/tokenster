@@ -1,12 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const root = process.cwd();
-const dependencyRoots = [
-  "node_modules/@electron/osx-sign/dist",
-  "node_modules/@electron/universal/dist",
-  "node_modules/app-builder-lib/dist",
-];
+const root = path.join(process.cwd(), "node_modules");
 const importPattern = /import\s+plist\s+from\s+['"]plist['"];?/g;
 const replacement = "import * as plist from 'plist';";
 let patched = 0;
@@ -33,15 +28,9 @@ function visit(directory) {
   }
 }
 
-for (const relativePath of dependencyRoots) {
-  const directory = path.join(root, relativePath);
-  if (!fs.existsSync(directory)) {
-    throw new Error(`Expected dependency directory not found: ${relativePath}`);
-  }
-  visit(directory);
-}
-
+if (!fs.existsSync(root)) throw new Error("node_modules directory not found; run npm install first.");
+visit(root);
 if (patched === 0) {
   throw new Error("No plist default imports were patched; dependency layout may have changed.");
 }
-console.log(`Patched ${patched} plist imports across ${inspected} Electron dependency files.`);
+console.log(`Patched ${patched} plist imports across ${inspected} dependency files.`);
