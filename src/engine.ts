@@ -114,25 +114,51 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
 export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
-  const baseX = lane === "mid" ? legacy.mid[0] : legacy.sites[lane][0];
-  const baseY = lane === "mid" ? legacy.mid[1] : legacy.sites[lane][1];
-  // Coordenadas abstratas da planta 2D (0–100), não unidades físicas do CS2.
-  const spread = 8;
+  const route = legacy.routes[lane];
+  const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
+  const routeBeforeEnd = route[route.length - 2] ?? legacy.attackSpawns.T;
+  const dx = routeEnd[0] - routeBeforeEnd[0];
+  const dy = routeEnd[1] - routeBeforeEnd[1];
+  const routeLength = Math.hypot(dx, dy) || 1;
+  const directionX = dx / routeLength;
+  const directionY = dy / routeLength;
+  const perpendicularX = -directionY;
+  const perpendicularY = directionX;
+  // O duelo ocorre no último corredor da rota da equipa atacante, não num ponto genérico do site.
+  const spread = 5.5;
   const attackSign = side === "T" ? -1 : 1;
-  const attack: TacticalPosition = { x: baseX + attackSign * spread + (Math.random() - 0.5) * spread * 0.35 * attackerMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * attackerMobility, facing: side === "T" ? 0 : 180, lane };
-  const defence: TacticalPosition = { x: baseX - attackSign * spread + (Math.random() - 0.5) * spread * 0.25 * defenderMobility, y: baseY + (Math.random() - 0.5) * spread * 0.5 * defenderMobility, facing: side === "T" ? 180 : 0, lane };
+  const attackNoise = (Math.random() - 0.5) * 2.2 * attackerMobility;
+  const defenceNoise = (Math.random() - 0.5) * 1.8 * defenderMobility;
+  const attack: TacticalPosition = {
+    x: routeEnd[0] + directionX * attackSign * spread + perpendicularX * attackNoise,
+    y: routeEnd[1] + directionY * attackSign * spread + perpendicularY * attackNoise,
+    facing: 0,
+    lane,
+  };
+  const defence: TacticalPosition = {
+    x: routeEnd[0] - directionX * attackSign * spread + perpendicularX * defenceNoise,
+    y: routeEnd[1] - directionY * attackSign * spread + perpendicularY * defenceNoise,
+    facing: 0,
+    lane,
+  };
+  attack.facing = bearingDegrees(attack, defence);
+  defence.facing = bearingDegrees(defence, attack);
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
   if (positioningError) {
     defence.facing = (defence.facing + (Math.random() < 0.5 ? 90 : -90) + 360) % 360;
-    defence.x += (Math.random() - 0.5) * 18 * defenderMobility;
-    defence.y += (Math.random() - 0.5) * 18 * defenderMobility;
+    defence.x += (Math.random() - 0.5) * 12 * defenderMobility;
+    defence.y += (Math.random() - 0.5) * 12 * defenderMobility;
   }
-  // Lurkers podem chegar por um corredor lateral, procurando o ângulo cego.
+  // Lurkers podem procurar um ângulo lateral no corredor, sem abandonar a rota do mapa.
   if (attacker.role === "Lurker" && Math.random() < 0.42) {
-    attack.x += (side === "T" ? 12 : -12) * attackerMobility;
-    attack.y += (Math.random() < 0.5 ? -18 : 18) * attackerMobility;
+    attack.x += perpendicularX * (side === "T" ? 7 : -7) * attackerMobility;
+    attack.y += perpendicularY * (side === "T" ? 7 : -7) * attackerMobility;
+  }
+  for (const position of [attack, defence]) {
+    position.x = clamp(position.x, 0, 100);
+    position.y = clamp(position.y, 0, 100);
   }
   return { attacker: attack, defender: defence, positioningError };
 }
