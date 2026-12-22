@@ -6,7 +6,7 @@ const dependencyRoots = [
   "node_modules/@electron/osx-sign/dist",
   "node_modules/@electron/universal/dist",
 ];
-const importPattern = /import\\s+plist\\s+from\\s+['"]plist['"];?/g;
+const importPattern = /import\s+plist\s+from\s+['"]plist['"];?/g;
 const replacement = "import * as plist from 'plist';";
 let patched = 0;
 let inspected = 0;
@@ -26,7 +26,7 @@ function visit(directory) {
       fs.writeFileSync(filePath, updated);
       patched++;
     }
-    if (/import\\s+plist\\s+from\\s+['"]plist['"]/.test(updated)) {
+    if (/import\s+plist\s+from\s+['"]plist['"]/.test(updated)) {
       throw new Error(`Unpatched default plist import remains in ${filePath}`);
     }
   }
