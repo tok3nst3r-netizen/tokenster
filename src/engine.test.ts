@@ -214,7 +214,8 @@ describe("simulateMatch", () => {
       if (opening.step.done || opening.step.value.type !== "choose" || opening.step.value.phase !== "mid") continue;
       const afterMid = nextVisibleDecisionOrRound(flow, { midRoundApproach: "late-a" });
       if (afterMid.step.done || afterMid.step.value.type !== "choose" || afterMid.step.value.phase !== "afterplant") continue;
-      const before = afterMid.frames.at(-1)?.players.filter(player => player.side === "CT") ?? [];
+      const lastPlantFrame = afterMid.frames[afterMid.frames.length - 1];
+      const before = lastPlantFrame?.players.filter(player => player.side === "CT") ?? [];
       const afterChoice = nextVisibleDecisionOrRound(flow, { postPlantAction: "retake" });
       expect(afterChoice.frames.some(frame => frame.message.includes("CT iniciam a rotação para retake"))).toBe(true);
       const retakeFrame = afterChoice.frames.find(frame => frame.message.includes("CT iniciam a rotação para retake"));
