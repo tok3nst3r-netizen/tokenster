@@ -5,6 +5,7 @@ const root = process.cwd();
 const dependencyRoots = [
   "node_modules/@electron/osx-sign/dist",
   "node_modules/@electron/universal/dist",
+  "node_modules/app-builder-lib/dist",
 ];
 const importPattern = /import\s+plist\s+from\s+['"]plist['"];?/g;
 const replacement = "import * as plist from 'plist';";
