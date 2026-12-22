@@ -26,6 +26,30 @@ describe("simulateMatch", () => {
     }
   });
 
+  it("orients duel positions along each map's selected approach route", () => {
+    const [attacker, defender] = starterTeam("Route alignment").players;
+    for (const map of MAPS) {
+      for (const lane of ["A", "B", "mid"] as const) {
+        const positions = createDuelPositions(map, "T", lane, attacker, defender);
+        for (const position of [positions.attacker, positions.defender]) {
+          expect(position.x).toBeGreaterThanOrEqual(0);
+          expect(position.x).toBeLessThanOrEqual(100);
+          expect(position.y).toBeGreaterThanOrEqual(0);
+          expect(position.y).toBeLessThanOrEqual(100);
+        }
+        expect(positions.attacker.lane).toBe(lane);
+        expect(positions.defender.lane).toBe(lane);
+        if (!positions.positioningError) {
+          const toDefender = (Math.atan2(positions.defender.y - positions.attacker.y, positions.defender.x - positions.attacker.x) * 180 / Math.PI + 360) % 360;
+          const toAttacker = (Math.atan2(positions.attacker.y - positions.defender.y, positions.attacker.x - positions.defender.x) * 180 / Math.PI + 360) % 360;
+          const difference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+          expect(difference(positions.attacker.facing, toDefender)).toBeLessThan(1);
+          expect(difference(positions.defender.facing, toAttacker)).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
   it("detects an opponent behind the defender from individual facing angles", () => {
     const attacker = { x: 10, y: 0, facing: 0, lane: "A" as const };
     const defender = { x: -10, y: 0, facing: 180, lane: "A" as const };
