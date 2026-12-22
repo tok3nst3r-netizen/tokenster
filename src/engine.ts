@@ -425,9 +425,39 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         : [mapProfile.mid[0], mapProfile.mid[1]];
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: bombPossession ? "Bomba continua com o portador T" : "Bomba largada ou sob disputa", players: visualPlayers.map(player => ({ ...player, carryingBomb: bombPossession && player.id === bombCarrier.id })), effects: visibleEffects(80), bomb: bombPossession ? visualBomb() : { x: droppedPoint[0], y: droppedPoint[1], status: "dropped" } } };
     }
+    const ctAliveEstimate = choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]);
+    const tAliveEstimate = choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]);
     const afterPlantPlan: RoundPlan = bombPlanted
-      ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]), tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), defuseKitAvailable } }) ?? {}
+      ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate, tAliveEstimate, defuseKitAvailable } }) ?? {}
       : homeSide === "T" ? (yield { type: "choose", phase: "failed-entry", round: roundNo, side: "T", score: [...score], context: { bombStatus: "not-planted", bombPossession, bombLocation: failedBombLocation, timeRemainingSeconds: choose([12, 18, 24, 31, 38], [1, 2, 3, 2, 1]), siteAttempted: bombSite, tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]) } }) ?? {} : {};
+    if (bombPlanted) {
+      // A escolha pós-plant altera a movimentação visível dos CT; se o treinador controla T, a equipa CT reage pela leitura de vantagem numérica.
+      const ctAction: "retake" | "save" = homeSide === "CT"
+        ? (afterPlantPlan.postPlantAction === "save" ? "save" : "retake")
+        : (ctAliveEstimate > tAliveEstimate || (ctAliveEstimate === tAliveEstimate && Math.random() < 0.6) ? "retake" : "save");
+      const ctPlayers = visualPlayers.filter(player => player.side === "CT");
+      for (let tick = 1; tick <= 3; tick++) {
+        for (const [index, player] of ctPlayers.entries()) {
+          const previousX = player.x;
+          const previousY = player.y;
+          const spread = (index - 2) * 3.2;
+          const target: [number, number] = ctAction === "retake"
+            ? [clamp(bombSitePoint[0] + (index % 2 ? -5 : 5), 2, 98), clamp(bombSitePoint[1] + spread, 2, 98)]
+            : [clamp(mapProfile.defendSpawns.CT[0] + (index - 2) * 1.8, 2, 98), clamp(mapProfile.defendSpawns.CT[1] + spread, 2, 98)];
+          const progress = 0.2 + tick * 0.16;
+          player.x += (target[0] - player.x) * progress;
+          player.y += (target[1] - player.y) * progress;
+          updateFacingFromMovement(player, previousX, previousY);
+        }
+        yield { type: "visual", frame: {
+          round: roundNo, elapsedSeconds: 81 + tick * 2,
+          message: ctAction === "retake" ? "CT iniciam a rotação para retake" : "CT recuam para preservar equipamento (save)",
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: false })),
+          effects: visibleEffects(81 + tick * 2),
+          bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite },
+        } };
+      }
+    }
     const sideEdge = homeSide === "CT" ? 0.045 : -0.045;
     const homeTactic = homeSide === "T" ? activeTactics.attack : activeTactics.defence;
     const awayTactic = awaySide === "T" ? DEFAULT_TACTICS.attack : DEFAULT_TACTICS.defence;
