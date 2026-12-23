@@ -26,6 +26,31 @@ describe("interpolateRoundVisualFrame", () => {
     expect(middle.message).toBe("move");
   });
 
+  it("interpolates grenade travel, effect expansion and bomb position", () => {
+    const from = {
+      round: 1, elapsedSeconds: 4, message: "utility",
+      players: [],
+      projectiles: [{ id: "smoke-1", ownerId: "p1", kind: "smoke" as const, from: [0, 0] as [number, number], to: [100, 80] as [number, number], progress: 0.2 }],
+      effects: [{ id: "he-1", kind: "he" as const, x: 10, y: 20, radius: 2, remainingSeconds: 1 }],
+      bomb: { x: 5, y: 10, status: "carried" as const, carrierId: "p1" },
+    } as import("./engine").RoundVisualFrame;
+    const to = {
+      round: 1, elapsedSeconds: 5, message: "impact",
+      players: [],
+      projectiles: [{ id: "smoke-1", ownerId: "p1", kind: "smoke" as const, from: [0, 0] as [number, number], to: [100, 80] as [number, number], progress: 0.8 }],
+      effects: [{ id: "he-1", kind: "he" as const, x: 30, y: 40, radius: 8, remainingSeconds: 0.5 }],
+      bomb: { x: 25, y: 30, status: "dropped" as const },
+    } as import("./engine").RoundVisualFrame;
+    const middle = interpolateRoundVisualFrame(from, to, 0.5);
+    expect(middle.projectiles?.[0].progress).toBeCloseTo(0.5);
+    expect(middle.effects?.[0].x).toBe(20);
+    expect(middle.effects?.[0].y).toBe(30);
+    expect(middle.effects?.[0].radius).toBe(5);
+    expect(middle.effects?.[0].remainingSeconds).toBeCloseTo(0.75);
+    expect(middle.bomb?.x).toBe(15);
+    expect(middle.bomb?.y).toBe(20);
+  });
+
   it("clamps interpolation progress and reaches the target frame", () => {
     const from = { round: 1, elapsedSeconds: 0, message: "start", players: [{ id: "p1", x: 0, y: 0, facing: 0 }] } as import("./engine").RoundVisualFrame;
     const to = { round: 1, elapsedSeconds: 1, message: "finish", players: [{ id: "p1", x: 10, y: 10, facing: 90 }] } as import("./engine").RoundVisualFrame;
