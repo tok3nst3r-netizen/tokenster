@@ -18,6 +18,20 @@ describe("annual competitive circuit", () => {
     expect(rules).toContain("bye quando há mais de 8 equipas");
   });
 
+  it("includes low-tier regional events and reserves them for developing teams", () => {
+    const lowerTier = ANNUAL_CIRCUIT_EVENTS.find(event => event.id === "cct-sa-challengers-4")!;
+    const topTier = ANNUAL_CIRCUIT_EVENTS.find(event => event.id === "iem-cologne-major")!;
+    expect(lowerTier.tier).toBe("regional");
+    expect(lowerTier.points).toBeLessThan(topTier.points);
+    const records = Object.fromEntries(Array.from({ length: 10 }, (_, index) => {
+      const teamName = `SA Club ${index + 1}`;
+      return [teamName, { teamName, region: "South America" as const, matches: 10, wins: 10 - index, draws: 0, losses: index, points: 100 - index * 10 }];
+    }));
+    const competition = buildCircuitCompetition(lowerTier, 3, records);
+    expect(competition.participants.length).toBeGreaterThan(0);
+    expect(competition.participants.some(club => club.teamName === "SA Club 1")).toBe(false);
+  });
+
   it("ranks clubs by points, wins, win rate and deterministic name", () => {
     const ranked = rankCircuitClubs({
       a: { teamName: "Beta", region: "Iberia", matches: 10, wins: 6, draws: 0, losses: 4, points: 18 },
