@@ -111,8 +111,10 @@ export function buildCircuitCompetition(
 ): CircuitCompetition {
   if (!Number.isInteger(season) || season < 1) throw new Error("Época do circuito inválida.");
   const ranked = rankCircuitClubs(records).filter(club => club.matches > 0 && (!event.region || club.region === event.region));
-  const cap = event.tier === "major" ? 16 : event.tier === "international" ? 12 : 8;
-  const participants = ranked.slice(0, cap);
+  const cap = event.tier === "major" ? 16 : event.tier === "international" ? 12 : 16;
+  // Development events prioritize the lower half of the regional table so elite clubs do not monopolize entry.
+  const eligible = event.tier === "regional" && ranked.length > cap ? ranked.slice(Math.floor(ranked.length / 2)) : ranked;
+  const participants = eligible.slice(0, cap);
   const fixtures: CircuitFixture[] = [];
   for (let i = 0; i < Math.floor(participants.length / 2); i++) {
     fixtures.push({ id: `${event.id}-s${season}-r1-${i + 1}`, round: 1, homeTeam: participants[i].teamName, awayTeam: participants[participants.length - 1 - i].teamName, status: "scheduled" });
