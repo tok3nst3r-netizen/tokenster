@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
+import { MAP_DATA } from "./mapData";
 
 function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep, import("./engine").MatchResult, import("./engine").RoundPlan | undefined>, plan?: import("./engine").RoundPlan) {
   let step = flow.next(plan);
