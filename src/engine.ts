@@ -309,7 +309,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = [], smokeObscured = false): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = [], smokes: Pick<TacticalEffect, "x" | "y" | "radius" | "remainingSeconds">[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -339,6 +339,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     lane,
   };
   attack.facing = bearingDegrees(attack, defence);
+  const smokeObscured = shotIntersectsSmoke([attack.x, attack.y], [defence.x, defence.y], smokes);
   const expectedEnemyBearing = bearingDegrees(defence, attack);
   defence.facing = (expectedEnemyBearing + (Math.random() - 0.5) * 130 + 360) % 360;
   const perception = evaluateEnemyPerception({
@@ -818,15 +819,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const defenderState = mobilityStates.get(victim.id)!;
       const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
       const activeSmokes = visibleEffects(estimatedShotTime).filter(effect => effect.kind === "smoke");
-      const clearPositions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry);
-      const smokeObscured = shotIntersectsSmoke(
-        [clearPositions.attacker.x, clearPositions.attacker.y],
-        [clearPositions.defender.x, clearPositions.defender.y],
-        activeSmokes,
-      );
-      const positions = smokeObscured
-        ? createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, true)
-        : clearPositions;
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, activeSmokes);
       // A geometria fornecida afeta a perceção e a penetração balística; continua a ser um modelo 2D simplificado.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
