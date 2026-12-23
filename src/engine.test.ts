@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,14 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("precisão conforme movimento", () => {
+  it("reduz a precisão ao correr e melhora ligeiramente ao agachar", () => {
+    expect(movementAccuracyMultiplier("sprinting")).toBeLessThan(movementAccuracyMultiplier("moving"));
+    expect(movementAccuracyMultiplier("moving")).toBeLessThan(movementAccuracyMultiplier("stationary"));
+    expect(movementAccuracyMultiplier("crouched")).toBeGreaterThan(movementAccuracyMultiplier("stationary"));
+  });
+});
 
 describe("disparos através de smoke", () => {
   it("detecta quando a linha de tiro atravessa uma smoke ativa", () => {
