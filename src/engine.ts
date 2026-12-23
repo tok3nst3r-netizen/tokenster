@@ -345,7 +345,6 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency, ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}) },
     enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45, ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}) },
     obstacles,
-    smokeObscured,
   });
   const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
   if (perception.detected) {
