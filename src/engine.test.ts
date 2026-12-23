@@ -550,7 +550,7 @@ describe("simulateMatch", () => {
             step = flow.next({ endRoundAction: "intercept-exit" });
             expect(step.done).toBe(false);
             expect(step.value).toMatchObject({ type: "round", log: { endRound: { action: "intercept-exit" } } });
-            if (step.value.type === "round") {
+            if (!step.done && step.value.type === "round") {
               expect(step.value.log.endRound?.exitKills).toBeGreaterThanOrEqual(0);
               expect(step.value.log.endRound?.exitKills).toBeLessThanOrEqual(1);
             }
