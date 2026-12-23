@@ -603,7 +603,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const ctAliveEstimate = choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]);
     const tAliveEstimate = choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]);
     const afterPlantPlan: RoundPlan = bombPlanted
-      ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate, tAliveEstimate, defuseKitAvailable } }) ?? {}
+      ? homeSide === "CT"
+        ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: "CT", score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate, tAliveEstimate, defuseKitAvailable } }) ?? {}
+        : {}
       : homeSide === "T" ? (yield { type: "choose", phase: "failed-entry", round: roundNo, side: "T", score: [...score], context: { bombStatus: "not-planted", bombPossession, bombLocation: failedBombLocation, timeRemainingSeconds: choose([12, 18, 24, 31, 38], [1, 2, 3, 2, 1]), siteAttempted: bombSite, tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]) } }) ?? {} : {};
     if (bombPlanted) {
       // A escolha pós-plant altera a movimentação visível dos CT; se o treinador controla T, a equipa CT reage pela leitura de vantagem numérica.
