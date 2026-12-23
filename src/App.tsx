@@ -723,7 +723,7 @@ export default function App() {
             const competition = transferState.circuitCompetitions?.[competitionKey];
             const eligibleCount = Object.values(transferState.internationalClubRecords ?? {}).filter(club => !event.region || club.region === event.region).length;
             return <div className="career-record-row" key={competitionKey}>
-              <div><b>{event.name}</b><small>{eligibleCount} equipas elegíveis · {event.region ?? "Internacional"} · {event.points} pontos para o campeão</small></div>
+              <div><b>{event.name}</b><small>{eligibleCount} equipas na base · {event.location ?? event.region ?? "Internacional"} · peso interno {event.points} pts · {event.prizePool ? `${event.prizePool.toLocaleString("en-US")}` : "sem prémio registado"}</small></div>
               {!competition && <button className="market-sign-btn" disabled={eligibleCount < 2} onClick={() => { try { const created = buildCircuitCompetition(event, clock.season, transferState.internationalClubRecords); setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: created } })); setCareerNotice(created.participants.length >= 2 ? `Quadro de ${event.name} criado com ${created.participants.length} equipas.` : "Não existem equipas elegíveis suficientes."); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível abrir o torneio."); } }}>GERAR QUADRO</button>}
               {competition && <strong>{competition.champion ? `CAMPEÃO: ${competition.champion}` : `${competition.fixtures.length} CONFRONTOS POR JOGAR`}</strong>}
               {competition && <div className="circuit-event-details">
@@ -735,12 +735,12 @@ export default function App() {
             </div>;
           })}
           {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
-            <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.format}{event.region ? ` · ${event.region}` : ""}</small><small>Apuramento: {event.qualification}</small></div>
+            <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.startDate ? `${new Date(`${event.startDate}T12:00:00`).toLocaleDateString("pt-PT")} – ${new Date(`${event.endDate}T12:00:00`).toLocaleDateString("pt-PT")}` : `Mês ${event.month}`} · {event.location ?? event.region ?? "Internacional"} · {event.teamCount ?? "—"} equipas · {event.prizePool ? `${event.prizePool.toLocaleString("en-US")}` : "prémio por confirmar"}</small><small>{event.format}</small><small>Apuramento: {event.qualification}</small></div>
             <strong>{event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
           </div>)}
         </article>
         <article className="career-data-card">
-          <span className="eyebrow">REGRAS OFICIAIS DO CIRCUITO</span><h2>Classificação e acesso</h2>
+          <span className="eyebrow">REGRAS DO CIRCUITO · MODELO VRS/HLTV</span><h2>Classificação e acesso</h2><p className="career-empty">Os eventos e dados históricos correspondem ao calendário de 2026. Os pontos apresentados no jogo são uma pontuação interna de época, ponderada pelo nível do evento e pela colocação; não são pontos oficiais publicados pela HLTV ou pela Valve.</p>
           {circuitQualificationRules().map((rule,index)=><div className="career-record-row" key={index}><b>{index+1}.</b><small>{rule}</small></div>)}
         </article>
         <article className="career-data-card career-data-wide">
