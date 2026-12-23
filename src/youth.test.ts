@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
 import { createInitialTransferState, negotiateTransfer } from "./transfers";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, academyDevelopmentPercent, discoverYouthProspect, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, scoutYouthPlayer, signYouthPlayer, youthRecruitmentFee } from "./youth";
 
 describe("youth academy", () => {
   it("graduates academy members after age 21 and keeps an alumni record", () => {
@@ -251,6 +251,26 @@ describe("youth academy", () => {
     expect(event.prize).toBeGreaterThan(0);
     expect(event.academy.reputation).toBeGreaterThan(0);
   });
+  it("awards development progress in academy tournaments with higher rewards at higher tiers", () => {
+    let academy = createInitialAcademy();
+    for (const prospect of [...academy.prospects]) {
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = scoutYouthPlayer(academy, prospect.id);
+      academy = signYouthPlayer(academy, prospect.id);
+    }
+    academy = { ...academy, members: academy.members.map(player => ({ ...player, age: 16, potential: 99, aim: 60, focus: "aim" as const, developmentProgress: 0 })) };
+    expect(academyDevelopmentPercent(academy.members[0])).toBe(0);
+    const local = competeAcademyTournament(academy, "local");
+    expect(local.entryFee).toBe(1000);
+    expect(local.developmentBonus).toBeGreaterThan(0);
+    expect(academyDevelopmentPercent(local.academy.members[0])).toBeGreaterThan(0);
+    const international = competeAcademyTournament(academy, "international");
+    expect(international.entryFee).toBeGreaterThan(local.entryFee);
+    expect(international.prize).toBeGreaterThan(local.prize);
+    expect(international.developmentBonus).toBeGreaterThan(local.developmentBonus);
+  });
+
   it("plays a five-round academy league and resolves playoffs", () => {
     let academy = createInitialAcademy();
     for (const prospect of [...academy.prospects]) { academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = scoutYouthPlayer(academy, prospect.id); academy = signYouthPlayer(academy, prospect.id); }
