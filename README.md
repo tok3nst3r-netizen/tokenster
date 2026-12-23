@@ -59,3 +59,8 @@ A gravação é local ao navegador e dispositivo; ainda não existe sincronizaç
 
 ## Reprodução tática 2D da ronda
 O motor emite quadros cronológicos partilhados com o mapa tático: deslocações de abertura, rotações após ordens do treinador, lançamento e queda de utilitários, efeitos de área, posição/estado da C4 e eliminações. A interface reproduz esses quadros de forma animada e só apresenta a decisão seguinte quando o segmento de jogo termina. A representação atual é assumidamente esquemática; perfis cartográficos fiéis e verificados por mapa continuam a ser uma etapa de desenvolvimento separada.
+
+
+## Career management navigation
+
+The career hub provides dedicated screens for champions, FACEIT prospects, Ranked prospects, players, teams, club finances, career history, and season planning. Season planning includes separate training and individual-player development views. Post-plant retake/save decisions are presented only when the managed team is playing CT.
