@@ -726,7 +726,7 @@ export default function App() {
               {competition && <div className="circuit-event-details">
                 <small>APURADOS: {competition.participants.map(club => club.teamName).join(" · ") || "Nenhuma equipa"}</small>
                 {competition.fixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><b>{fixture.homeTeam}</b><span>VS</span><b>{fixture.awayTeam}</b><button className="market-sign-btn" onClick={() => setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: simulateCircuitFixture(competition, fixture.id) } }))}>SIMULAR BO3</button></div>)}
-                {competition.completedFixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><span>R{fixture.round}</span><b>{fixture.homeTeam}</b><strong>{fixture.score?.[0]}–{fixture.score?.[1]}</strong><b>{fixture.winner}</b></div>)}
+                {competition.completedFixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><span>R{fixture.round}</span><b>{fixture.homeTeam}</b><strong>{fixture.score?.[0]}–{fixture.score?.[1]}</strong><b>{fixture.winner}</b>{fixture.mapScores?.map(map => <small key={map.map}>{map.map} {map.score[0]}–{map.score[1]}</small>)}</div>)}
                 {competition.champion && <small>PONTOS ATRIBUÍDOS: {Object.entries(competition.pointsAwarded).map(([team,points]) => `${team} +${points}`).join(" · ")}</small>}
               </div>}
             </div>;
