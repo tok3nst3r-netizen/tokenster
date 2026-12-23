@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANNUAL_CIRCUIT_EVENTS, buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
+import { ANNUAL_CIRCUIT_EVENTS, applyCircuitPoints, buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
 
 describe("annual competitive circuit", () => {
   it("provides a complete annual calendar with regional, international and major events", () => {
