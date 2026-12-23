@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -35,6 +35,24 @@ describe("precisão por alcance da arma", () => {
     expect(rangeAccuracyMultiplier("awp", 40)).toBeGreaterThan(rangeAccuracyMultiplier("smg", 40));
     expect(rangeAccuracyMultiplier("nova", 20)).toBeLessThan(rangeAccuracyMultiplier("nova", 8));
     expect(rangeAccuracyMultiplier("ak47", 10)).toBe(1);
+  });
+});
+
+describe("recuperação de precisão entre rajadas", () => {
+  it("recupera parte do recuo após uma pausa e mantém penalização residual", () => {
+    const continuousFourth = burstRecoilAccuracyMultiplier("ak47", 3);
+    const controlledFourth = controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.35);
+    expect(controlledFourth).toBeGreaterThan(continuousFourth);
+    expect(controlledFourth).toBeLessThan(1);
+    expect(controlledBurstAccuracyMultiplier("ak47", 0)).toBe(1);
+  });
+
+  it("permite maior recuperação com pausas mais eficazes e limita valores", () => {
+    const partial = controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.6);
+    const stronger = controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.2);
+    expect(stronger).toBeGreaterThan(partial);
+    expect(controlledBurstAccuracyMultiplier("ak47", -1)).toBe(1);
+    expect(controlledBurstAccuracyMultiplier("ak47", 3, 0, 0)).toBeGreaterThan(0);
   });
 });
 
