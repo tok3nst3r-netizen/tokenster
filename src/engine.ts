@@ -2,7 +2,7 @@ import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 import { MAP_DATA } from "./mapData";
-import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction } from "./perception";
+import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction, type PerceptionObstacle, type PerceptionResult } from "./perception";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -256,7 +256,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -291,7 +291,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
   const perception = evaluateEnemyPerception({
     observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency },
     enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45 },
-    lineOfSight: true,
+    obstacles,
   });
   const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
   if (perception.detected) {
@@ -339,7 +339,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     position.x = clamp(position.x, 0, 100);
     position.y = clamp(position.y, 0, 100);
   }
-  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction };
+  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction, perception };
 }
 
 export type HitZone = "head" | "chest" | "stomach" | "legs";
