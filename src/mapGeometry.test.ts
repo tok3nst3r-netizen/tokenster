@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMapGeometryStatus, validateMapGeometryDataset, type MapGeometryDataset } from "./mapGeometry";
+import { getMapGeometryStatus, PLAYABLE_MAP_IDS, validateMapGeometryDataset, type MapGeometryDataset } from "./mapGeometry";
 
 const sample: MapGeometryDataset = {
   map: "Mirage",
@@ -29,8 +29,10 @@ describe("map collision geometry import contract", () => {
   });
 
   it("does not claim real map collision coverage without imported source data", () => {
-    expect(getMapGeometryStatus("Mirage")).toEqual({
-      available: false, status: "unavailable", wallCount: 0,
-    });
+    for (const map of PLAYABLE_MAP_IDS) {
+      expect(getMapGeometryStatus(map)).toEqual({
+        available: false, status: "unavailable", wallCount: 0,
+      });
+    }
   });
 });
