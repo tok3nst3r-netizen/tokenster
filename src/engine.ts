@@ -144,11 +144,16 @@ function updateFacingFromMovement(player: TacticalMapPlayer, previousX: number, 
 }
 
 /** Calcula pontos de apoio por jogador para que a equipa continue a reagir durante os duelos. */
-export function calculateSupportMovementTarget(map: string, side: Side, lane: "A" | "B" | "mid", playerIndex: number): [number, number] {
+export function calculateSupportMovementTarget(map: string, side: Side, lane: "A" | "B" | "mid" | "rotate", playerIndex: number, currentPosition?: [number, number]): [number, number] {
   const profile = MAP_DATA[map] ?? MAP_DATA.Mirage;
+  const resolvedLane: "A" | "B" | "mid" = lane === "rotate"
+    ? currentPosition
+      ? (distance2D({ x: currentPosition[0], y: currentPosition[1] }, { x: profile.sites.A[0], y: profile.sites.A[1] }) <= distance2D({ x: currentPosition[0], y: currentPosition[1] }, { x: profile.sites.B[0], y: profile.sites.B[1] }) ? "A" : "B")
+      : "mid"
+    : lane;
   const anchor = side === "T"
-    ? profile.routes[lane][profile.routes[lane].length - 1] ?? profile.sites[lane === "mid" ? "A" : lane]
-    : lane === "mid" ? profile.mid : profile.sites[lane];
+    ? profile.routes[resolvedLane][profile.routes[resolvedLane].length - 1] ?? profile.sites[resolvedLane === "mid" ? "A" : resolvedLane]
+    : resolvedLane === "mid" ? profile.mid : profile.sites[resolvedLane];
   const slot = ((playerIndex % 5) - 2);
   const spreadX = side === "T" ? -slot * 1.15 : slot * 1.15;
   const spreadY = side === "T" ? Math.abs(slot) * 0.65 : -Math.abs(slot) * 0.65;
@@ -715,7 +720,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         for (const player of visualPlayers) {
           if (!player.alive || duelPlayerIds.has(player.id)) continue;
           const playerIndex = allPlayers.findIndex(member => member.id === player.id);
-          const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex);
+          const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex, [player.x, player.y]);
           const previousX = player.x;
           const previousY = player.y;
           player.x += (targetX - player.x) * 0.12;
