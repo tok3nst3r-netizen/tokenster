@@ -740,7 +740,7 @@ export default function App() {
           })}
           {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
             <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.startDate ? `${new Date(`${event.startDate}T12:00:00`).toLocaleDateString("pt-PT")} – ${new Date(`${event.endDate}T12:00:00`).toLocaleDateString("pt-PT")}` : `Mês ${event.month}`} · {event.location ?? event.region ?? "Internacional"} · {event.teamCount ?? "—"} equipas · {event.prizePool ? `${event.prizePool.toLocaleString("en-US")}` : "prémio por confirmar"}</small><small>{event.format}</small><small>Apuramento: {event.qualification}</small></div>
-            <strong>{event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
+            <strong>{event.eventStatus === "postponed" ? "ADIADO" : event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
           </div>)}
         </article>
         <article className="career-data-card">
