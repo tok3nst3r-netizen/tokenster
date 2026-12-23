@@ -5,38 +5,15 @@ export type DefensiveReaction = "hold-angle" | "reposition" | "retreat" | "rotat
 /** Segmento de obstáculo no plano tático 2D; pode representar paredes e estruturas sólidas. */
 export type PerceptionObstacle = { from: [number, number]; to: [number, number] };
 
-const cross = (a: [number, number], b: [number, number], c: [number, number]) =>
-  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-const onSegment = (a: [number, number], b: [number, number], p: [number, number]) =>
-  p[0] >= Math.min(a[0], b[0]) - 1e-8 && p[0] <= Math.max(a[0], b[0]) + 1e-8
-  && p[1] >= Math.min(a[1], b[1]) - 1e-8 && p[1] <= Math.max(a[1], b[1]) + 1e-8;
+import { intersectSegments2D } from "./geometry";
+
 
 /** Interseção inclusiva: tocar uma parede também interrompe a linha de visão. */
 export function segmentsBlockLineOfSight(
   sightFrom: [number, number], sightTo: [number, number], obstacle: PerceptionObstacle,
 ): boolean {
-  // Broad-phase AABB: evita quatro produtos vetoriais quando os segmentos nem sequer se sobrepõem.
-  const sightMinX = Math.min(sightFrom[0], sightTo[0]);
-  const sightMaxX = Math.max(sightFrom[0], sightTo[0]);
-  const sightMinY = Math.min(sightFrom[1], sightTo[1]);
-  const sightMaxY = Math.max(sightFrom[1], sightTo[1]);
-  const obstacleMinX = Math.min(obstacle.from[0], obstacle.to[0]);
-  const obstacleMaxX = Math.max(obstacle.from[0], obstacle.to[0]);
-  const obstacleMinY = Math.min(obstacle.from[1], obstacle.to[1]);
-  const obstacleMaxY = Math.max(obstacle.from[1], obstacle.to[1]);
-  if (sightMaxX < obstacleMinX - 1e-8 || obstacleMaxX < sightMinX - 1e-8
-    || sightMaxY < obstacleMinY - 1e-8 || obstacleMaxY < sightMinY - 1e-8) return false;
-
-  const a = cross(sightFrom, sightTo, obstacle.from);
-  const b = cross(sightFrom, sightTo, obstacle.to);
-  const c = cross(obstacle.from, obstacle.to, sightFrom);
-  const d = cross(obstacle.from, obstacle.to, sightTo);
-  if (((a > 1e-8 && b < -1e-8) || (a < -1e-8 && b > 1e-8))
-    && ((c > 1e-8 && d < -1e-8) || (c < -1e-8 && d > 1e-8))) return true;
-  return (Math.abs(a) <= 1e-8 && onSegment(sightFrom, sightTo, obstacle.from))
-    || (Math.abs(b) <= 1e-8 && onSegment(sightFrom, sightTo, obstacle.to))
-    || (Math.abs(c) <= 1e-8 && onSegment(obstacle.from, obstacle.to, sightFrom))
-    || (Math.abs(d) <= 1e-8 && onSegment(obstacle.from, obstacle.to, sightTo));
+  // A mesma primitiva é reutilizada pelo cálculo de colisões de granadas.
+  return intersectSegments2D(sightFrom, sightTo, obstacle.from, obstacle.to) !== null;
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
