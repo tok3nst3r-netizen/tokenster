@@ -9,7 +9,7 @@ describe("tactical voice communications", () => {
     expect(inferVoiceCallout("Bomba plantada")?.category).toBe("bomb-planted");
   });
 
-  it("does not invent voice lines for unrelated messages", () => {
+  it("provides a dedicated callout when a player eliminates an opponent", () => {\n    expect(getVoiceCallout("enemy-down").text).toContain("eliminado");\n  });\n\n  it("does not invent voice lines for unrelated messages", () => {
     expect(inferVoiceCallout("Jogador mudou de posição")).toBeNull();
   });
 
