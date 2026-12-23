@@ -33,7 +33,7 @@ describe("individual development bonuses", () => {
     const trained = team.players.map(player => ({ ...player, age: 18, potential: 99 }));
     const target = trained[0];
     let ledger = setPlayerDevelopmentFocus({}, target.id, 1, "consistency");
-    let players = trained;
+    let players: ReturnType<typeof starterTeam>["players"] = trained;
     for (let match = 0; match < 12; match++) {
       const next = recordMatchDevelopment(players, opponent, result(players, 2), "international", 1, ledger);
       players = next.players;
