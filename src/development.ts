@@ -84,7 +84,7 @@ export function recordMatchDevelopment(
     const old = previous[player.id];
     const record: PlayerDevelopmentRecord = old?.season === season
       ? { ...old, competitionXp: { ...old.competitionXp } }
-      : { season, totalXp: old?.totalXp ?? 0, annualXp: 0, competitionXp: {}, matches: 0, bestRating: 0, lastBonus: 0 };
+      : { season, totalXp: old?.totalXp ?? 0, annualXp: 0, competitionXp: {}, matches: 0, bestRating: 0, lastBonus: 0, focus: old?.focus };
     record.totalXp += xp;
     record.annualXp += xp;
     record.competitionXp[competition] = (record.competitionXp[competition] ?? 0) + xp;
