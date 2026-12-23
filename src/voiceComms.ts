@@ -1,9 +1,10 @@
-export type VoiceCalloutCategory = "enemy-spotted" | "enemy-heard" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss";
+export type VoiceCalloutCategory = "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss";
 export type VoiceCallout = { category: VoiceCalloutCategory; text: string; priority: number; cooldownMs: number };
 
 const CALLOUTS: Record<VoiceCalloutCategory, VoiceCallout> = {
   "enemy-spotted": { category: "enemy-spotted", text: "Inimigo avistado!", priority: 5, cooldownMs: 1800 },
   "enemy-heard": { category: "enemy-heard", text: "Ouvi passos. Atenção!", priority: 3, cooldownMs: 2600 },
+  "enemy-down": { category: "enemy-down", text: "Adversário eliminado!", priority: 3, cooldownMs: 1800 },
   flash: { category: "flash", text: "Flash a chegar! Vira!", priority: 5, cooldownMs: 1600 },
   smoke: { category: "smoke", text: "Smoke lançada.", priority: 2, cooldownMs: 2200 },
   grenade: { category: "grenade", text: "Granada! Afasta-te!", priority: 5, cooldownMs: 1700 },
