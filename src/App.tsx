@@ -68,6 +68,7 @@ export default function App() {
   const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
   const [menuTransition, setMenuTransition] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState("A ENTRAR NA ARENA");
+  const [transitionOrigin, setTransitionOrigin] = useState({ x: 0, y: 0 });
   const menuAudioContextRef = useRef<AudioContext | null>(null);
   const menuAmbienceGainRef = useRef<GainNode | null>(null);
   const voiceCooldowns = useRef(new Map<string, number>());
@@ -128,19 +129,22 @@ export default function App() {
     noise.onended = () => { void context.close().catch(() => undefined); };
     void context.resume().catch(() => undefined);
   };
-  const transitionTo = (target: "menu" | "game" | "sound" | "new") => {
+  const transitionTo = (target: "menu" | "game" | "sound" | "new", source?: HTMLElement) => {
     if (menuTransition) return;
+    if (source) { const rect = source.getBoundingClientRect(); setTransitionOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); }
+    else setTransitionOrigin({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
     ensureMenuAmbience();
     setTransitionLabel(target === "game" ? "A ENTRAR NA ARENA" : target === "sound" ? "A AJUSTAR O EQUIPAMENTO" : target === "new" ? "A PREPARAR UMA NOVA ÉPOCA" : "A REGRESSAR AO MENU");
     setMenuTransition(true);
     playMenuTransitionSound();
+    const transitionDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 50 : 1120;
     window.setTimeout(() => {
       if (target === "game") setScreen("game");
       else if (target === "menu") { setScreen("menu"); setSoundSettingsOpen(false); }
       else if (target === "sound") setSoundSettingsOpen(true);
       else { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); }
       setMenuTransition(false);
-    }, 1120);
+    }, transitionDuration);
   };
   useEffect(() => {
     if (screen === "menu") ensureMenuAmbience();
@@ -357,16 +361,16 @@ export default function App() {
         <div className="main-menu-brand"><Crosshair size={34}/><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
         <div className="main-menu-title"><span>CONSTRÓI A TUA DINASTIA</span><h1>O TEU JOGO.<br/><em>A TUA EQUIPA.</em></h1><p>Gere talento. Prepara estratégias. Domina a competição.</p></div>
         <nav className="main-menu-actions" aria-label="Menu principal">
-          <button className="main-menu-primary" disabled={menuTransition} onClick={() => { ensureMenuAmbience(); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) transitionTo("new"); }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
-          <button disabled={!savedCareer || menuTransition} onClick={() => transitionTo("game")}><Activity size={17}/> CARREGAR JOGO GUARDADO <span>→</span></button>
-          <button disabled={menuTransition} onClick={() => transitionTo("sound")}><Shield size={17}/> OPÇÕES DE SOM <span>→</span></button>
+          <button className="main-menu-primary" disabled={menuTransition} onClick={event => { ensureMenuAmbience(); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) transitionTo("new", event.currentTarget); }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
+          <button disabled={!savedCareer || menuTransition} onClick={event => transitionTo("game", event.currentTarget)}><Activity size={17}/> CARREGAR JOGO GUARDADO <span>→</span></button>
+          <button disabled={menuTransition} onClick={event => transitionTo("sound", event.currentTarget)}><Shield size={17}/> OPÇÕES DE SOM <span>→</span></button>
           <button disabled={menuTransition} onClick={() => { const electronWindow = window as Window & { close?: () => void }; electronWindow.close?.(); }}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
         </nav>
         <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>TACTICAL MANAGEMENT EXPERIENCE</span></div>
       </div>
       {soundSettingsOpen && soundPanel}
     </div>}
-    {menuTransition && <div className="combat-transition" aria-hidden="true">
+    {menuTransition && <div className="combat-transition" aria-hidden="true" style={{ ["--impact-x" as string]: `${transitionOrigin.x}px`, ["--impact-y" as string]: `${transitionOrigin.y}px` }}>
       <div className="transition-flash"/><div className="transition-tracer"/><div className="transition-impact"><i/><i/><i/></div>
       <div className="transition-smoke"><span/><span/><span/><span/><span/></div>
       <div className="transition-caption"><b>{transitionLabel}</b><small>CS2 MANAGER // OPERAÇÃO EM CURSO</small></div>
@@ -374,7 +378,7 @@ export default function App() {
     {screen === "game" && <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><button className="subtle-btn menu-return" onClick={() => transitionTo("menu")}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><button className="subtle-btn menu-return" onClick={event => transitionTo("menu", event.currentTarget)}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
