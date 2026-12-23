@@ -1,5 +1,5 @@
-export type SensoryObserver = { x: number; y: number; facing: number; visionRange: number; hearingRange: number; awareness: number; reaction: number };
-export type SensoryEnemy = { x: number; y: number; moving: boolean; sprinting?: boolean; noise?: number; firing?: boolean; usingUtility?: boolean };
+export type SensoryObserver = { x: number; y: number; facing: number; visionRange: number; hearingRange: number; awareness: number; reaction: number; level?: string };
+export type SensoryEnemy = { x: number; y: number; moving: boolean; sprinting?: boolean; noise?: number; firing?: boolean; usingUtility?: boolean; level?: string };
 export type PerceptionResult = { detected: boolean; channel: "visual" | "audio" | "none"; confidence: number; distance: number; bearing: number; estimatedPosition: [number, number] };
 export type DefensiveReaction = "hold-angle" | "reposition" | "retreat" | "rotate" | "investigate";
 /** Segmento de obstáculo no plano tático 2D; pode representar paredes e estruturas sólidas. */
@@ -57,8 +57,9 @@ export function evaluateEnemyPerception(input: {
   const distance = Math.hypot(dx, dy);
   const bearing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
   const inFov = angleDelta(bearing, observer.facing) <= 58;
-  const lineOfSight = input.lineOfSight ?? !(input.obstacles ?? []).some(obstacle =>
-    segmentsBlockLineOfSight([observer.x, observer.y], [enemy.x, enemy.y], obstacle));
+  const sameLevel = observer.level === undefined || enemy.level === undefined || observer.level === enemy.level;
+  const lineOfSight = sameLevel && (input.lineOfSight ?? !(input.obstacles ?? []).some(obstacle =>
+    segmentsBlockLineOfSight([observer.x, observer.y], [enemy.x, enemy.y], obstacle)));
   const visual = lineOfSight && !input.smokeObscured && inFov && distance <= observer.visionRange;
   const noise = clamp(enemy.noise ?? 0, 0, 1)
     + (enemy.moving ? 0.12 : 0)
