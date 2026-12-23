@@ -799,6 +799,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
     const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
+    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
     // A durabilidade é partilhada pela partida e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
@@ -863,7 +864,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         });
         lethal = health <= 0;
       }
-      if (!lethal) return;
+      if (!lethal) {
+        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured });
+        return;
+      }
       stats[killer.id].kills++;
       eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured });
       roundKills[killer.id]++;
@@ -957,6 +961,25 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       if (victim) victim.alive = false;
       const shotTime = 89.5 + index * 2;
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+    }
+    for (const [index, impact] of nonLethalImpactEvents.entries()) {
+      const shotTime = 100 + index * 0.5;
+      const attacker = visualPlayers.find(player => player.id === impact.attackerId);
+      const victim = visualPlayers.find(player => player.id === impact.victimId);
+      const route = [impact.throughSmoke ? "através de smoke" : "", impact.wallsPenetrated > 0 ? `através de ${impact.wallsPenetrated} parede(s)` : ""].filter(Boolean).join(" e ");
+      yield { type: "visual", frame: {
+        round: roundNo, elapsedSeconds: shotTime,
+        message: `${attacker?.name ?? "Jogador"} acerta ${victim?.name ?? "adversário"}: ${impact.damage} de dano não letal${route ? ` (${route})` : ""}`,
+        players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
+        effects: visibleEffects(shotTime),
+        shot: {
+          from: [clamp(impact.attacker.x, 2, 98), clamp(impact.attacker.y, 2, 98)] as [number, number],
+          to: [clamp(impact.defender.x, 2, 98), clamp(impact.defender.y, 2, 98)] as [number, number],
+          weapon: attacker?.weapon ?? "arma", attackerId: impact.attackerId, victimId: impact.victimId,
+          damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke,
+        },
+        bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
+      } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: visibleEffects(110), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
