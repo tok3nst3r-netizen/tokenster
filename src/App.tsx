@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
+import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
 import type { BuyStrategy } from "./economy";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
@@ -101,19 +101,26 @@ export default function App() {
 
   useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
-    const timer = window.setTimeout(() => {
-      const nextIndex = visualIndex + 1;
-      if (nextIndex < visualFrames.length) {
-        setVisualIndex(nextIndex);
-        setVisualFrame(visualFrames[nextIndex]);
-      } else {
-        setVisualPlayback(false);
-        setVisualFrames([]);
-        setRoundPrompt(pendingPrompt.current);
-        pendingPrompt.current = null;
-      }
-    }, 420);
-    return () => window.clearTimeout(timer);
+    const current = visualFrames[visualIndex];
+    const next = visualFrames[visualIndex + 1];
+    if (!current || !next) {
+      setVisualPlayback(false);
+      setVisualFrames([]);
+      setRoundPrompt(pendingPrompt.current);
+      pendingPrompt.current = null;
+      return;
+    }
+    const segmentDuration = Math.max(90, Math.min(420, (next.elapsedSeconds - current.elapsedSeconds) * 180));
+    const startedAt = performance.now();
+    let animationId = 0;
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / segmentDuration);
+      setVisualFrame(interpolateRoundVisualFrame(current, next, progress));
+      if (progress >= 1) setVisualIndex(index => index + 1);
+      else animationId = window.requestAnimationFrame(animate);
+    };
+    animationId = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(animationId);
   }, [visualPlayback, visualFrames, visualIndex]);
 
   const advanceMonth = () => {
