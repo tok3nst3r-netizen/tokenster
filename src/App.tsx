@@ -370,8 +370,8 @@ export default function App() {
       </div>
       {soundSettingsOpen && soundPanel}
     </div>}
-    {menuTransition && <div className="combat-transition" aria-hidden="true" style={{ ["--impact-x" as string]: `${transitionOrigin.x}px`, ["--impact-y" as string]: `${transitionOrigin.y}px` }}>
-      <div className="transition-flash"/><div className="transition-tracer"/><div className="transition-impact"><i/><i/><i/></div>
+    {menuTransition && <div className="combat-transition" aria-hidden="true">
+      <div className="transition-flash" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}/><div className="transition-tracer" style={{ top: `${transitionOrigin.y}px` }}/><div className="transition-impact" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}><i/><i/><i/></div>
       <div className="transition-smoke"><span/><span/><span/><span/><span/></div>
       <div className="transition-caption"><b>{transitionLabel}</b><small>CS2 MANAGER // OPERAÇÃO EM CURSO</small></div>
     </div>}
