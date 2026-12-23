@@ -636,15 +636,21 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     for (const [index, duel] of eliminationEvents.entries()) {
       const killer = visualPlayers.find(player => player.id === duel.killerId);
       const victim = visualPlayers.find(player => player.id === duel.victimId);
-      // Em vez de teletransportar os intervenientes para o ponto do duelo, reproduz a aproximação em dois passos no radar.
+      // Guardar a origem uma única vez: cada quadro interpola a partir do mesmo ponto inicial.
+      const duelMovements = [[killer, duel.attacker], [victim, duel.defender]] as const;
+      const movementStarts = duelMovements.map(([player, target]) => ({
+        player, targetX: clamp(target.x, 2, 98), targetY: clamp(target.y, 2, 98),
+        startX: player?.x ?? 0, startY: player?.y ?? 0,
+      }));
       for (let movementTick = 1; movementTick <= 2; movementTick++) {
         const progress = movementTick / 2;
-        for (const [player, target] of [[killer, duel.attacker], [victim, duel.defender]] as const) {
+        for (const movement of movementStarts) {
+          const { player } = movement;
           if (!player || !player.alive) continue;
           const previousX = player.x;
           const previousY = player.y;
-          player.x += (clamp(target.x, 2, 98) - player.x) * progress;
-          player.y += (clamp(target.y, 2, 98) - player.y) * progress;
+          player.x = movement.startX + (movement.targetX - movement.startX) * progress;
+          player.y = movement.startY + (movement.targetY - movement.startY) * progress;
           updateFacingFromMovement(player, previousX, previousY);
         }
         const movementTime = 86 + index * 2 + movementTick * 0.5;
