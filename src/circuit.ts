@@ -15,6 +15,7 @@ export type CircuitEvent = {
   format: string;
   qualification: string;
   points: number;
+  startDate?: string; endDate?: string; location?: string; prizePool?: number; teamCount?: number; status?: "upcoming" | "completed" | "postponed";
 };
 
 export const ANNUAL_CIRCUIT_EVENTS: CircuitEvent[] = [
@@ -144,7 +145,19 @@ export function simulateCircuitFixture(competition: CircuitCompetition, fixtureI
   if (remaining.length) return { ...competition, fixtures: remaining, completedFixtures };
   const advancing = [...completedFixtures.filter(item => item.round === fixture.round).map(item => item.winner!).filter(Boolean)];
   if (advancing.length === 1) {
-    return { ...competition, fixtures: [], completedFixtures, champion: advancing[0], pointsAwarded: { [advancing[0]]: eventPoints(competition.eventId) } };
+    const winner = advancing[0];
+    const event = ANNUAL_CIRCUIT_EVENTS.find(item => item.id === competition.eventId);
+    const base = event?.points ?? 100;
+    const lastRound = Math.max(1, ...completedFixtures.map(item => item.round));
+    const pointsAwarded: Record<string, number> = { [winner]: base };
+    for (const fixtureResult of completedFixtures) {
+      if (!fixtureResult.winner || fixtureResult.homeTeam === fixtureResult.awayTeam) continue;
+      const loser = fixtureResult.homeTeam === fixtureResult.winner ? fixtureResult.awayTeam : fixtureResult.homeTeam;
+      const roundsFromFinal = lastRound - fixtureResult.round;
+      const multiplier = roundsFromFinal === 0 ? 0.60 : roundsFromFinal === 1 ? 0.35 : roundsFromFinal === 2 ? 0.20 : 0.08;
+      pointsAwarded[loser] = Math.max(pointsAwarded[loser] ?? 0, Math.round(base * multiplier));
+    }
+    return { ...competition, fixtures: [], completedFixtures, champion: winner, pointsAwarded };
   }
   const nextRound = fixture.round + 1;
   const nextFixtures: CircuitFixture[] = [];
