@@ -558,7 +558,7 @@ export function hitZoneWeights(
   };
   const headshotChance = clamp(
     (0.12 + (clamp(aim, 0, 100) - 70) * 0.002 + precisionWeaponBonus) * headshotMovementFactor[movement],
-    0.05,
+    0.08,
     0.3,
   );
   const remaining = 1 - headshotChance;
