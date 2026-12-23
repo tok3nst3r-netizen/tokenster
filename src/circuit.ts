@@ -19,7 +19,7 @@ export const ANNUAL_CIRCUIT_EVENTS: CircuitEvent[] = [
   ...CIRCUIT_REGIONS.map(region => ({ id: `s1-${region.toLowerCase().replace(/[^a-z]+/g,"-")}`, month: 2, name: `${region} League · Split 1`, tier: "regional" as const, region, format: "Liga regional · BO1 + playoffs BO3", qualification: "Inscrição aberta; classificação por pontos e desempates", points: 100 })),
   { id: "spring-masters", month: 5, name: "Spring Masters", tier: "international", format: "12 equipas · grupos + playoff BO3", qualification: "Vagas por coeficiente regional e ranking de clubes", points: 250 },
   { id: "summer-major", month: 7, name: "Summer Major", tier: "major", format: "16 equipas · Swiss BO1/BO3 + playoff BO3", qualification: "Campeões regionais, ranking anual e qualificadores de última oportunidade", points: 500 },
-  ...REGIONS.map(region => ({ id: `s2-${region.toLowerCase().replace(/[^a-z]+/g,"-")}`, month: 9, name: `${region} League · Split 2`, tier: "regional" as const, region, format: "Liga regional · BO1 + playoffs BO3", qualification: "Ranking regional atualizado após o Split 1", points: 100 })),
+  ...CIRCUIT_REGIONS.map(region => ({ id: `s2-${region.toLowerCase().replace(/[^a-z]+/g,"-")}`, month: 9, name: `${region} League · Split 2`, tier: "regional" as const, region, format: "Liga regional · BO1 + playoffs BO3", qualification: "Ranking regional atualizado após o Split 1", points: 100 })),
   { id: "world-finals", month: 12, name: "World Finals", tier: "major", format: "12 equipas · playoff de eliminação dupla BO3", qualification: "12 vagas distribuídas pelo coeficiente regional; melhores clubes elegíveis de cada região", points: 750 },
 ];
 
