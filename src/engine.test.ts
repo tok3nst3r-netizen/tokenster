@@ -116,6 +116,17 @@ describe("simulateMatch", () => {
     }
   });
 
+  it("resolves rotate support toward the nearest bombsite", () => {
+    for (const map of MAPS) {
+      const a = MAP_DATA[map].sites.A;
+      const b = MAP_DATA[map].sites.B;
+      const targetFromA = calculateSupportMovementTarget(map, "CT", "rotate", 0, [a[0], a[1]]);
+      const targetFromB = calculateSupportMovementTarget(map, "CT", "rotate", 1, [b[0], b[1]]);
+      expect(Math.hypot(targetFromA[0] - a[0], targetFromA[1] - a[1])).toBeLessThan(3);
+      expect(Math.hypot(targetFromB[0] - b[0], targetFromB[1] - b[1])).toBeLessThan(3);
+    }
+  });
+
   it("detects an opponent behind the defender from individual facing angles", () => {
     const attacker = { x: 10, y: 0, facing: 0, lane: "A" as const };
     const defender = { x: -10, y: 0, facing: 180, lane: "A" as const };
