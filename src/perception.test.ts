@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseDefensiveReaction, evaluateEnemyPerception, shareTeamIntel } from "./perception";
+import { chooseDefensiveReaction, evaluateEnemyPerception, segmentsBlockLineOfSight, shareTeamIntel } from "./perception";
 
 const observer = { x: 10, y: 10, facing: 0, visionRange: 30, hearingRange: 42, awareness: 75, reaction: 70 };
 
@@ -17,6 +17,17 @@ describe("enemy perception and defensive reactions", () => {
     const throughSmoke = evaluateEnemyPerception({ observer, enemy, lineOfSight: true, smokeObscured: true });
     expect(throughWall.channel).toBe("none");
     expect(throughSmoke.channel).toBe("none");
+  });
+
+  it("raycasts visibility against walls, including endpoints and collinear contact", () => {
+    const wall = { from: [17, 5] as [number, number], to: [17, 15] as [number, number] };
+    const blocked = evaluateEnemyPerception({ observer, enemy: { x: 25, y: 10, moving: false }, obstacles: [wall] });
+    const clear = evaluateEnemyPerception({ observer, enemy: { x: 25, y: 10, moving: false }, obstacles: [] });
+    expect(blocked.channel).toBe("none");
+    expect(clear.channel).toBe("visual");
+    expect(segmentsBlockLineOfSight([10, 10], [25, 10], { from: [17, 10], to: [20, 10] })).toBe(true);
+    expect(segmentsBlockLineOfSight([10, 10], [25, 10], { from: [17, 10], to: [17, 15] })).toBe(true);
+    expect(segmentsBlockLineOfSight([10, 10], [25, 10], { from: [17, 11], to: [17, 15] })).toBe(false);
   });
 
   it("detects loud movement by sound without revealing exact coordinates", () => {
