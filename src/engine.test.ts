@@ -1002,6 +1002,18 @@ describe("recuperação de mobilidade após dano", () => {
     expect(activeMobilityMultiplier(injured, 41)).toBe(1);
   });
 
+  it("reintegra a mobilidade recuperada na precisão dos disparos", () => {
+    const injured = { multiplier: 0.72, untilTick: 40 };
+    const accuracyAtImpact = (tick: number) => calculateEffectiveShotAccuracy(
+      80, 80, "ak47", "stationary", 10, 0, 1, 0,
+      activeMobilityMultiplier(injured, tick),
+    );
+    const healthyAccuracy = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0);
+    expect(accuracyAtImpact(20)).toBeCloseTo(healthyAccuracy * 0.72, 5);
+    expect(accuracyAtImpact(40)).toBeCloseTo(healthyAccuracy * 0.72, 5);
+    expect(accuracyAtImpact(41)).toBeCloseTo(healthyAccuracy, 5);
+  });
+
   it("limita multiplicadores de mobilidade a valores válidos", () => {
     expect(activeMobilityMultiplier({ multiplier: 1.4, untilTick: 10 }, 10)).toBe(1);
     expect(activeMobilityMultiplier({ multiplier: -0.5, untilTick: 10 }, 10)).toBe(0);
