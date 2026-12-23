@@ -459,6 +459,29 @@ export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId:
 
 /** Penalização de precisão por estado de movimento; coeficientes aproximados, não dados oficiais de tick do CS2. */
 export type FiringMovementState = "stationary" | "crouched" | "moving" | "sprinting";
+/** Infere o estado de disparo a partir da ação escolhida e da reação defensiva.
+ * Sem ordem explícita, não presume que todos os atacantes T estejam sempre a correr.
+ */
+export function resolveFiringMovementState(
+  side: Side,
+  defensiveReaction: DefensiveReaction,
+  primaryAction?: PrimaryRoundAction,
+  approach?: RoundApproach,
+): FiringMovementState {
+  if (side === "CT") return defensiveReaction === "hold-angle" ? "stationary" : "moving";
+  if (
+    primaryAction === "rush" ||
+    approach === "rush-mid" || approach === "rush-a" || approach === "rush-b" ||
+    approach === "aggressive-push" || approach === "fast-retake"
+  ) return "sprinting";
+  if (
+    primaryAction === "hold" ||
+    approach === "hold-a" || approach === "hold-b" ||
+    approach === "crossfire-a" || approach === "crossfire-b"
+  ) return "stationary";
+  return "moving";
+}
+
 export function movementAccuracyMultiplier(state: FiringMovementState): number {
   const multipliers: Record<FiringMovementState, number> = {
     stationary: 1,
@@ -999,9 +1022,13 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
             : penetration.wallsPenetrated > 0 ? smokeSuppressionAccuracy(killer.gamesense) : 0;
       // T a atacar em corrida perde precisão; CT a segurar ângulo beneficia de tiro estável.
       // Ferimentos continuam a ser tratados separadamente por mobilityStates.
-      const firingMovement: FiringMovementState = attackerSide === "T"
-        ? "sprinting"
-        : positions.defensiveReaction === "hold-angle" ? "stationary" : "moving";
+      const attackerIsHome = home.players.some(member => member.id === killer.id);
+      const firingMovement = resolveFiringMovementState(
+        attackerSide,
+        positions.defensiveReaction,
+        attackerIsHome ? roundPlan.midRoundPrimaryAction ?? roundPlan.primaryAction : undefined,
+        attackerIsHome ? roundPlan.midRoundApproach ?? roundPlan.approach : undefined,
+      );
       const firingWindowShots = shotsWithinFiringWindow(weaponId);
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
