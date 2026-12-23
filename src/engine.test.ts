@@ -278,6 +278,34 @@ describe("simulateMatch", () => {
     expect(stopped.damageMultiplier).toBe(0);
   });
 
+  it("blocks penetration when a crossed wall has unknown height", () => {
+    const unknownHeightWall = [{
+      from: [5, -2] as [number, number],
+      to: [5, 2] as [number, number],
+      material: "wood" as const,
+      thickness: 0.25,
+    }];
+    const result = resolveShotPenetration([0, 0], [10, 0], 1.5, "awp", unknownHeightWall);
+    expect(result).toEqual({
+      penetrated: false,
+      damageMultiplier: 0,
+      wallsPenetrated: 0,
+      remainingPower: 0,
+    });
+  });
+
+  it("does not charge penetration energy for cover below the shot height", () => {
+    const lowWall = [{
+      from: [5, -2] as [number, number],
+      to: [5, 2] as [number, number],
+      height: 1,
+      material: "concrete" as const,
+      thickness: 10,
+    }];
+    expect(resolveShotPenetration([0, 0], [10, 0], 1.5, "glock", lowWall))
+      .toMatchObject({ penetrated: true, damageMultiplier: 1, wallsPenetrated: 0 });
+  });
+
   it("recognises the weapon IDs actually used by the buy menu", () => {
     const wall = [{ from: [5, -2] as [number, number], to: [5, 2] as [number, number], height: 2, material: "wood" as const }];
     const from: [number, number] = [0, 0];
