@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep, import("./engine").MatchResult, import("./engine").RoundPlan | undefined>, plan?: import("./engine").RoundPlan) {
@@ -94,6 +94,23 @@ describe("simulateMatch", () => {
           const difference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
           expect(difference(positions.attacker.facing, toDefender)).toBeLessThan(1);
           expect(difference(positions.defender.facing, toAttacker)).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it("assigns map-specific support positions for all teammates during a duel", () => {
+    for (const map of MAPS) {
+      for (const side of ["T", "CT"] as const) {
+        for (const lane of ["A", "B", "mid"] as const) {
+          const targets = Array.from({ length: 5 }, (_, index) => calculateSupportMovementTarget(map, side, lane, index));
+          for (const [x, y] of targets) {
+            expect(x).toBeGreaterThanOrEqual(1);
+            expect(x).toBeLessThanOrEqual(99);
+            expect(y).toBeGreaterThanOrEqual(1);
+            expect(y).toBeLessThanOrEqual(99);
+          }
+          expect(new Set(targets.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`)).size).toBeGreaterThan(1);
         }
       }
     }
