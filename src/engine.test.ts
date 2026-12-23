@@ -266,6 +266,39 @@ describe("simulateMatch", () => {
     expect(observed).toBe(true);
   });
 
+  it("keeps every visual frame in strictly increasing round time", () => {
+    let observed = false;
+    for (let attempt = 0; attempt < 30 && !observed; attempt++) {
+      const flow = simulateMatchFlow(
+        starterTeam("Timeline home " + attempt),
+        starterTeam("Timeline away " + attempt),
+        "Mirage",
+        "full-eco",
+      );
+      const elapsed: number[] = [];
+      let step = flow.next();
+      while (!step.done && step.value.type !== "round") {
+        if (step.value.type === "visual") {
+          elapsed.push(step.value.frame.elapsedSeconds);
+          step = flow.next();
+          continue;
+        }
+        const plan: import("./engine").RoundPlan =
+          step.value.phase === "start" ? { approach: "rush-a" } :
+          step.value.phase === "mid" ? { midRoundApproach: "late-a" } :
+          step.value.phase === "afterplant" ? { postPlantAction: "retake" } :
+          step.value.phase === "failed-entry" ? { failedEntryAction: "recover-bomb" } :
+          { endRoundAction: "save-equipment" };
+        step = flow.next(plan);
+      }
+      if (elapsed.length > 0) {
+        expect(elapsed.every((time, index) => index === 0 || time > elapsed[index - 1])).toBe(true);
+        observed = true;
+      }
+    }
+    expect(observed).toBe(true);
+  });
+
   it("animates CT retake and save movement after the post-plant decision", () => {
     let observed = false;
     for (let attempt = 0; attempt < 30 && !observed; attempt++) {
