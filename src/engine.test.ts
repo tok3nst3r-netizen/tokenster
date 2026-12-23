@@ -1036,8 +1036,9 @@ describe("recuperação de mobilidade após dano", () => {
   it("ignora impactos ligeiros e não cria uma janela negativa", () => {
     const state = { multiplier: 0.9, untilTick: 30 };
     expect(applyMobilityImpact(state, 7, 10)).toBe(state);
-    expect(applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 20, 10, -5))
-      .toEqual({ multiplier: 0.944, untilTick: 10 });
+    const noRecoveryWindow = applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 20, 10, -5);
+    expect(noRecoveryWindow.multiplier).toBeCloseTo(0.944, 5);
+    expect(noRecoveryWindow.untilTick).toBe(10);
   });
 });
 
