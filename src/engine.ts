@@ -157,6 +157,27 @@ export function canShotReachTarget(
 }
 
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
+
+/** Verifica se o segmento do disparo atravessa o volume circular de uma smoke ativa. */
+export function shotIntersectsSmoke(
+  from: [number, number], to: [number, number], smokes: Pick<TacticalEffect, "x" | "y" | "radius" | "remainingSeconds">[],
+): boolean {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const lengthSquared = dx * dx + dy * dy;
+  return smokes.some(smoke => {
+    if (smoke.remainingSeconds <= 0 || smoke.radius <= 0) return false;
+    const t = lengthSquared === 0 ? 0 : clamp(((smoke.x - from[0]) * dx + (smoke.y - from[1]) * dy) / lengthSquared, 0, 1);
+    const closestX = from[0] + dx * t;
+    const closestY = from[1] + dy * t;
+    return Math.hypot(smoke.x - closestX, smoke.y - closestY) <= smoke.radius;
+  });
+}
+
+/** Fogo de supressão através de smoke: a leitura tática melhora a precisão, sem a tornar normal. */
+export function smokeSuppressionAccuracy(gamesense: number): number {
+  return clamp(0.08 + clamp(gamesense, 0, 100) * 0.0016, 0.08, 0.24);
+}
 export type RoundVoiceEvent = { category: "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss"; speakerId: string; team: Side };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
 
@@ -288,7 +309,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = [], smokeObscured = false): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -324,6 +345,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency, ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}) },
     enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45, ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}) },
     obstacles,
+    smokeObscured,
   });
   const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
   if (perception.detected) {
@@ -386,6 +408,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
       ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}),
     },
     obstacles,
+    smokeObscured,
   });
   return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction, perception, attackerPerception };
 }
@@ -793,7 +816,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const mobilityFactor = (state: { multiplier: number; untilTick: number }) => state.untilTick >= simulationTick ? state.multiplier : 1;
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry);
+      const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
+      const activeSmokes = visibleEffects(estimatedShotTime).filter(effect => effect.kind === "smoke");
+      const clearPositions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry);
+      const smokeObscured = shotIntersectsSmoke(
+        [clearPositions.attacker.x, clearPositions.attacker.y],
+        [clearPositions.defender.x, clearPositions.defender.y],
+        activeSmokes,
+      );
+      const positions = smokeObscured
+        ? createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, true)
+        : clearPositions;
       // A geometria fornecida afeta a perceção e a penetração balística; continua a ser um modelo 2D simplificado.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
@@ -810,12 +843,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       let lethal = false;
       // Sem contacto visual ou auditivo não há disparo informado. Som permite apenas
       // fogo de supressão impreciso; visão mantém a precisão normal do jogador.
-      const sensoryAccuracyFactor = positions.attackerPerception.channel === "visual" ? 1
-        : positions.attackerPerception.channel === "audio" ? 0.28 : 0;
+      // Smoke não bloqueia fisicamente balas: permite prefire/supressão com precisão baixa.
+      // Paredes penetráveis também permitem wallbang quando existe leitura auditiva/tática.
+      const sensoryAccuracyFactor = smokeObscured
+        ? smokeSuppressionAccuracy(killer.gamesense)
+        : positions.attackerPerception.channel === "visual" ? 1
+          : positions.attackerPerception.channel === "audio" ? 0.28
+            : penetration.wallsPenetrated > 0 ? smokeSuppressionAccuracy(killer.gamesense) : 0;
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.05, 0.97)) continue;
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         const damage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, armorId) * penetration.damageMultiplier));
         if (damage <= 0) continue;
