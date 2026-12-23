@@ -1109,7 +1109,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         return;
       }
       stats[killer.id].kills++;
-      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0 });
+      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0, timeSeconds: estimatedShotTime });
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
