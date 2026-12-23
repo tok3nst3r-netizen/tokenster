@@ -1,7 +1,7 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { MAP_DATA } from "./mapData";
+import { MAP_DATA, getNukeFloor } from "./mapData";
 import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction, type PerceptionObstacle, type PerceptionResult } from "./perception";
 
 export type Side = "CT" | "T";
@@ -289,8 +289,8 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
   const expectedEnemyBearing = bearingDegrees(defence, attack);
   defence.facing = (expectedEnemyBearing + (Math.random() - 0.5) * 130 + 360) % 360;
   const perception = evaluateEnemyPerception({
-    observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency },
-    enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45 },
+    observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency, ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}) },
+    enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45, ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}) },
     obstacles,
   });
   const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
