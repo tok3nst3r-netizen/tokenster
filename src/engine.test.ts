@@ -151,10 +151,10 @@ describe("interpolateRoundVisualFrame", () => {
     const from = { round: 1, elapsedSeconds: 10, message: "approach", players: [] } as import("./engine").RoundVisualFrame;
     const to = {
       round: 1, elapsedSeconds: 11, message: "impacto não letal", players: [],
-      shot: { from: [10, 20] as [number, number], to: [30, 40] as [number, number], weapon: "ak47", attackerId: "t1", victimId: "ct1", damage: 37, wallsPenetrated: 1, throughSmoke: true },
+      shot: { from: [10, 20] as [number, number], to: [30, 40] as [number, number], weapon: "ak47", attackerId: "t1", victimId: "ct1", damage: 37, wallsPenetrated: 1, throughSmoke: true, armorDamage: 18, armorRemaining: 62 },
     } as import("./engine").RoundVisualFrame;
     expect(interpolateRoundVisualFrame(from, to, 0.7).shot).toBeUndefined();
-    expect(interpolateRoundVisualFrame(from, to, 0.9).shot).toMatchObject({ damage: 37, wallsPenetrated: 1, throughSmoke: true, attackerId: "t1", victimId: "ct1" });
+    expect(interpolateRoundVisualFrame(from, to, 0.9).shot).toMatchObject({ damage: 37, wallsPenetrated: 1, throughSmoke: true, armorDamage: 18, armorRemaining: 62, attackerId: "t1", victimId: "ct1" });
   });
 
   it("interpolates grenade travel, effect expansion and bomb position", () => {
