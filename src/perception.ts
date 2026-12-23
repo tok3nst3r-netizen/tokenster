@@ -34,7 +34,9 @@ const angleDelta = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 18
 export function evaluateEnemyPerception(input: {
   observer: SensoryObserver;
   enemy: SensoryEnemy;
-  lineOfSight: boolean;
+  /** Override legado opcional; se omitido, a LOS é calculada a partir dos obstáculos. */
+  lineOfSight?: boolean;
+  obstacles?: PerceptionObstacle[];
   smokeObscured?: boolean;
 }): PerceptionResult {
   const { observer, enemy } = input;
