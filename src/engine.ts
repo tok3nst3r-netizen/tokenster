@@ -41,6 +41,39 @@ export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boole
 export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; facing: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
 export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number; arcHeight?: number };
 
+export type CoordinatedUtilityThrow = { playerId: string; utilityId: string; kind: TacticalProjectile["kind"]; target: [number, number]; delaySeconds: number; purpose: string; comboId: string };
+
+/** Planeia combinações de utilitários, privilegiando lançadores diferentes e funções adequadas. */
+export function buildCoordinatedUtilityPlan(players: Player[], inventories: Record<string, PlayerInventory>, side: Side, site: "A" | "B", sitePoint: [number, number]): CoordinatedUtilityThrow[] {
+  const priority: Array<{ kind: TacticalProjectile["kind"]; purpose: string; delay: number }> = [
+    { kind: "smoke", purpose: "bloquear linhas de visão para a entrada", delay: 0 },
+    { kind: "flash", purpose: "flash de preparação para o entry", delay: 0.65 },
+    { kind: "flash", purpose: "segunda flash para a entrada sincronizada", delay: 1.25 },
+    { kind: "molotov", purpose: "limpar posição defensiva", delay: 1.8 },
+    { kind: "incendiary", purpose: "negar espaço e atrasar rotação", delay: 1.8 },
+    { kind: "he", purpose: "dano de preparação antes do contacto", delay: 2.2 },
+  ];
+  const kindOf = (id: string): TacticalProjectile["kind"] | undefined => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : /(^|[_-])he($|[_-])|grenade/i.test(id) ? "he" : undefined;
+  const remaining = players.map(player => ({ player, items: [...(inventories[player.id]?.utility ?? [])].filter(item => item !== "kit") }));
+  const used = new Set<string>();
+  const result: CoordinatedUtilityThrow[] = [];
+  for (const wanted of priority) {
+    const candidates = remaining.flatMap(entry => entry.items.map((item,index)=>({ ...entry,item,index,kind:kindOf(item) })).filter(item=>item.kind===wanted.kind));
+    if (!candidates.length) continue;
+    const roleScore = (p: Player) => wanted.kind === "smoke" ? (p.role==="Support"?30:p.role==="IGL"?15:0) : wanted.kind==="flash" ? (p.role==="Entry"?30:p.role==="Support"?20:0) : (p.role==="Support"?20:p.role==="Lurker"?10:0);
+    candidates.sort((a,b)=>(roleScore(b.player)+b.player.utility*.15+(used.has(b.player.id)?-100:0))-(roleScore(a.player)+a.player.utility*.15+(used.has(a.player.id)?-100:0)));
+    const selected=candidates[0];
+    const holder=remaining.find(entry=>entry.player.id===selected.player.id)!;
+    holder.items.splice(selected.index,1);
+    used.add(selected.player.id);
+    const offset=result.length, sideOffset=side==="T"?1:-1;
+    result.push({ playerId:selected.player.id, utilityId:selected.item, kind:wanted.kind,
+      target:[clamp(sitePoint[0]+sideOffset*(wanted.kind==="smoke"?5:wanted.kind==="flash"?-3:2),2,98),clamp(sitePoint[1]+(offset-2)*2.5,2,98)],
+      delaySeconds:wanted.delay,purpose:wanted.purpose,comboId:`exec-${site.toLowerCase()}-${side.toLowerCase()}` });
+  }
+  return result;
+}
+
 /** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
 export type TacticalWall = { from: [number, number]; to: [number, number]; height: number };
 
@@ -492,35 +525,38 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombPossession = !bombPlanted ? Math.random() < 0.58 : false;
     const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const bombSitePoint = mapProfile.sites[bombSite];
-    const availableUtilities = [...home.players.map(player => ({ player, inventory: homeInventory[player.id], side: homeSide })), ...away.players.map(player => ({ player, inventory: awayInventory[player.id], side: awaySide }))]
-      .flatMap(entry => entry.inventory.utility.map(utility => ({ ...entry, utility })))
-      .filter(entry => /smoke|flash|he|molotov|incendiary|fire/i.test(entry.utility));
-    const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : "he";
+    const utilityAssignments = [
+      ...buildCoordinatedUtilityPlan(home.players, homeInventory, homeSide, bombSite, bombSitePoint),
+      ...buildCoordinatedUtilityPlan(away.players, awayInventory, awaySide, bombSite, bombSitePoint),
+    ].sort((a, b) => a.delaySeconds - b.delaySeconds);
     const activeEffects: TacticalEffect[] = [];
     const effectStartedAt = new Map<string, number>();
     const visibleEffects = (elapsedSeconds: number) => activeEffects.map(effect => ({ ...effect, remainingSeconds: Math.max(0, effect.remainingSeconds - (elapsedSeconds - (effectStartedAt.get(effect.id) ?? elapsedSeconds))) })).filter(effect => effect.remainingSeconds > 0);
-    for (const [utilityIndex, entry] of availableUtilities.slice(0, 4).entries()) {
-      const owner = visualPlayers.find(player => player.id === entry.player.id);
-      if (!owner) continue;
-      const kind = classifyUtility(entry.utility);
-      const target = [clamp(bombSitePoint[0] + (utilityIndex % 2 ? -7 : 7), 3, 97), clamp(bombSitePoint[1] + (utilityIndex - 1.5) * 5, 3, 97)] as [number, number];
-      const utilityPosition = entry.inventory.utility.indexOf(entry.utility);
-      if (utilityPosition >= 0) entry.inventory.utility.splice(utilityPosition, 1);
-      owner.utility = [...entry.inventory.utility];
+    for (const [utilityIndex, assignment] of utilityAssignments.entries()) {
+      const owner = visualPlayers.find(player => player.id === assignment.playerId);
+      const ownerInventory = home.players.some(player => player.id === assignment.playerId) ? homeInventory : awayInventory;
+      const ownerRecord = [...home.players, ...away.players].find(player => player.id === assignment.playerId);
+      if (!owner || !ownerRecord) continue;
+      const inventory = ownerInventory[assignment.playerId];
+      const utilityPosition = inventory.utility.indexOf(assignment.utilityId);
+      if (utilityPosition >= 0) inventory.utility.splice(utilityPosition, 1);
+      owner.utility = [...inventory.utility];
+      const target = assignment.target;
+      const effectStartTime = 58 + assignment.delaySeconds + utilityIndex * 0.15;
       for (const progress of [0.25, 0.5, 0.75, 1]) {
+        const elapsed = 56 + assignment.delaySeconds + utilityIndex * 0.15 + progress;
         yield { type: "visual", frame: {
-          round: roundNo, elapsedSeconds: 56 + utilityIndex * 3 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
+          round: roundNo, elapsedSeconds: elapsed,
+          message: progress < 1 ? `${ownerRecord.name} lança ${assignment.utilityId} — ${assignment.purpose}` : `${assignment.utilityId} atinge o ponto combinado`,
           players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
-          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y] as [number, number], to: target, progress, arcHeight: 11 }] : [],
-          effects: visibleEffects(56 + utilityIndex * 3 + progress),
-          bomb: visualBomb(),
+          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: assignment.playerId, kind: assignment.kind, from: [owner.x, owner.y] as [number, number], to: target, progress, arcHeight: 11 }] : [],
+          effects: visibleEffects(elapsed), bomb: visualBomb(),
         } };
       }
       const effectId = `r${roundNo}-effect-${utilityIndex}`;
-      const effectStartTime = 58 + utilityIndex * 3;
-      activeEffects.push({ id: effectId, kind, x: target[0], y: target[1], radius: kind === "smoke" ? 9 : kind === "flash" ? 5 : 6, remainingSeconds: kind === "smoke" ? 18 : kind === "flash" ? 1.5 : 7 });
+      activeEffects.push({ id: effectId, kind: assignment.kind, x: target[0], y: target[1], radius: assignment.kind === "smoke" ? 9 : assignment.kind === "flash" ? 5 : 6, remainingSeconds: assignment.kind === "smoke" ? 18 : assignment.kind === "flash" ? 1.5 : 7 });
       effectStartedAt.set(effectId, effectStartTime);
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: effectStartTime, message: `Efeito ${entry.utility} ativo na zona`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), effects: visibleEffects(effectStartTime), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: effectStartTime, message: `${assignment.comboId}: ${assignment.utilityId} ativo — ${assignment.purpose}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), effects: visibleEffects(effectStartTime), bomb: visualBomb() } };
     }
     if (bombPlanted && bombCarrier) {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
