@@ -537,6 +537,15 @@ export function calculateShotAccuracy(aim: number, consistency: number, weaponId
   return clamp(base + (aim - 70) * 0.0022 + (consistency - 70) * 0.0012, 0.18, 0.92);
 }
 
+/** Distribui as zonas atingidas conforme a pontaria; coeficientes heurísticos, não estatísticas oficiais do CS2. */
+export function hitZoneWeights(aim: number, weaponId: string): [number, number, number, number] {
+  const id = weaponId.toLowerCase();
+  const precisionWeaponBonus = /awp|ssg08|scar20|g3sg1/.test(id) ? 0.035 : 0;
+  const headshotChance = clamp(0.12 + (clamp(aim, 0, 100) - 70) * 0.002 + precisionWeaponBonus, 0.08, 0.3);
+  const remaining = 1 - headshotChance;
+  return [headshotChance, remaining * (48 / 84), remaining * (22 / 84), remaining * (14 / 84)];
+}
+
 export function calculateKillBonuses(players: Player[], roundKills: Record<string, number>, roundWeapons: Record<string, string | null>): Record<string, number> {
   return Object.fromEntries(players.map(player => [player.id, (roundKills[player.id] ?? 0) * weaponKillReward(roundWeapons[player.id] ?? "")]));
 }
@@ -958,7 +967,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * controlledBurstAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
-        const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
+        const zone = choose(["head", "chest", "stomach", "legs"] as const, hitZoneWeights(killer.aim, weaponId));
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
         const damage = armored.healthDamage;
