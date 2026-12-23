@@ -98,11 +98,14 @@ export type ShotPenetrationResult = { penetrated: boolean; damageMultiplier: num
 export function resolveShotPenetration(
   from: [number, number], to: [number, number], shotHeight: number, weaponId: string, walls: TacticalWall[],
 ): ShotPenetrationResult {
-  const weaponPower = /awp|ssg08|scar20|g3sg1/i.test(weaponId) ? 3.8
-    : /ak47|m4|m4a1|aug|sg553/i.test(weaponId) ? 2.5
-      : /mp9|mac10|mp7|ump|p90|bizon/i.test(weaponId) ? 1.65
-        : /deagle|revolver/i.test(weaponId) ? 1.45
-          : /nova|xm1014|mag7|sawedoff/i.test(weaponId) ? 0.65 : 1.0;
+  // IDs alinhados com BUY_ITEMS/equipamento da carreira (ex.: "smg", "galil", "famas").
+  // Valores são coeficientes heurísticos de penetração, não dados balísticos oficiais do CS2.
+  const id = weaponId.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const weaponPower = /awp|ssg08|scar20|g3sg1/.test(id) ? 3.8
+    : /ak47|m4|m4a1|aug|sg553|galil|famas|rifle/.test(id) ? 2.5
+      : /smg|mp9|mac10|mp7|ump|p90|bizon/.test(id) ? 1.65
+        : /deagle|revolver/.test(id) ? 1.45
+          : /nova|xm1014|mag7|sawedoff/.test(id) ? 0.65 : 1.0;
   const resistance: Record<WallMaterial, number> = {
     glass: 0.12, wood: 0.28, drywall: 0.42, metal: 0.95, stone: 1.25, concrete: 1.55,
   };
