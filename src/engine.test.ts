@@ -249,6 +249,16 @@ describe("simulateMatch", () => {
           expect(second.players).toHaveLength(10);
           expect(first.elapsedSeconds).toBeLessThan(second.elapsedSeconds);
           expect(first.players.some((player, index) => Math.hypot(player.x - second.players[index].x, player.y - second.players[index].y) > 0.01)).toBe(true);
+          const shotFrame = combat.frames.find(frame => frame.shot);
+          expect(shotFrame).toBeDefined();
+          if (shotFrame?.shot) {
+            const attacker = shotFrame.players.find(player => player.id === shotFrame.shot?.attackerId);
+            const victim = shotFrame.players.find(player => player.id === shotFrame.shot?.victimId);
+            expect(attacker).toBeDefined();
+            expect(victim).toBeDefined();
+            expect(Math.hypot((attacker?.x ?? 0) - shotFrame.shot.from[0], (attacker?.y ?? 0) - shotFrame.shot.from[1])).toBeLessThan(0.001);
+            expect(Math.hypot((victim?.x ?? 0) - shotFrame.shot.to[0], (victim?.y ?? 0) - shotFrame.shot.to[1])).toBeLessThan(0.001);
+          }
           observed = true;
         }
       }
