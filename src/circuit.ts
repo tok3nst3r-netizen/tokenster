@@ -21,10 +21,10 @@ export const ANNUAL_CIRCUIT_EVENTS: CircuitEvent[] = [
   { id: "world-finals", month: 12, name: "World Finals", tier: "major", format: "12 equipas · playoff de eliminação dupla BO3", qualification: "12 vagas distribuídas pelo coeficiente regional; melhores clubes elegíveis de cada região", points: 750 },
 ];
 
-export function getCircuitCalendar(clock: CareerClock): Array<CircuitEvent & { status: "completed" | "current" | "upcoming" }> {
+export function getCircuitCalendar(clock: CareerClock): Array<CircuitEvent & { status: "past" | "current" | "upcoming" }> {
   return ANNUAL_CIRCUIT_EVENTS.map(event => ({
     ...event,
-    status: event.month < clock.month ? "completed" : event.month === clock.month ? "current" : "upcoming",
+    status: event.month < clock.month ? "past" : event.month === clock.month ? "current" : "upcoming",
   }));
 }
 
@@ -32,10 +32,8 @@ export function circuitQualificationRules(): string[] {
   return [
     "Coeficiente regional: 2 vagas base por região; as 2 vagas adicionais são atribuídas às regiões mais fortes.",
     "Ranking de clubes: 3 pontos por vitória, 1 por empate e 0 por derrota em jogos internacionais oficiais.",
-    "Desempates: pontos, vitórias, diferença de mapas, confronto direto e rating competitivo.",
-    "Convites: reservados a campeões de Major e vencedores de eventos internacionais; a vaga passa ao próximo clube elegível se já estiver apurado.",
-    "Qualificador de última oportunidade: disputa as vagas remanescentes entre equipas ainda não apuradas.",
-    "Inscrição e elegibilidade: plantel registado de 5 jogadores; alterações ao plantel ficam bloqueadas durante os playoffs.",
+    "Desempates implementados: pontos, vitórias, taxa de vitórias e nome do clube; a diferença de mapas e o confronto direto ficam reservados para a próxima camada estatística.",
+    "Formato internacional: os melhores cabeças de série recebem bye quando há mais de 8 equipas; restantes disputam a ronda preliminar até à final.",
   ];
 }
 
