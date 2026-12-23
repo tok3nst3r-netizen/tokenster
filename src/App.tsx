@@ -65,7 +65,7 @@ export default function App() {
   const [gameEffectsEnabled, setGameEffectsEnabled] = useState(() => localStorage.getItem("cs2m-effects-enabled") !== "false");
   const [masterVolume, setMasterVolume] = useState(() => Number(localStorage.getItem("cs2m-master-volume") ?? "0.65"));
   const [screen, setScreen] = useState<"menu" | "game">("menu");
-  const [careerSection, setCareerSection] = useState("overview");
+  const [careerSection, setCareerSection] = useState<"overview" | "champions" | "faceit" | "ranked" | "players" | "teams" | "finances" | "history" | "season">("overview");
   const [seasonSubpage, setSeasonSubpage] = useState("training");
   const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
   const [menuTransition, setMenuTransition] = useState(false);
@@ -422,7 +422,7 @@ export default function App() {
     <nav className="career-nav" aria-label="Menu da carreira">
       {[
         ["overview","Visão geral"],["champions","Campeões"],["faceit","FACEIT"],["ranked","Ranked"],["players","Jogadores"],["teams","Equipas"],["finances","Finanças"],["history","Histórico"],["season","Planeamento da temporada"]
-      ].map(([id,label]) => <button key={id} className={careerSection === id ? "career-nav-active" : ""} onClick={() => setCareerSection(id)}>{label}</button>)}
+      ] as const).map(([id,label]) => <button key={id} className={careerSection === id ? "career-nav-active" : ""} onClick={() => setCareerSection(id)}>{label}</button>)}
     </nav>
     {careerSection === "overview" ? <>
     <section className="hero">
