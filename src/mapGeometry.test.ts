@@ -18,6 +18,23 @@ describe("map collision geometry import contract", () => {
     expect(validateMapGeometryDataset(sample)).toEqual({ valid: true, errors: [] });
   });
 
+  it("rejects malformed external payloads without throwing", () => {
+    expect(validateMapGeometryDataset(null).valid).toBe(false);
+    expect(validateMapGeometryDataset({ ...sample, walls: undefined }).valid).toBe(false);
+    expect(validateMapGeometryDataset({
+      ...sample,
+      walls: [{ from: [10], to: [20, 20], height: 2, material: "concrete", thickness: 1 }],
+    }).valid).toBe(false);
+    expect(() => getMapCollisionWallsFromDataset(
+      "Mirage",
+      { ...sample, source: null } as unknown as MapGeometryDataset,
+    )).not.toThrow();
+    expect(getMapCollisionWallsFromDataset(
+      "Mirage",
+      { ...sample, source: null } as unknown as MapGeometryDataset,
+    )).toEqual([]);
+  });
+
   it("rejects incomplete provenance and invalid physical dimensions", () => {
     const invalid: MapGeometryDataset = {
       ...sample, source: "", sourceLicense: "",
