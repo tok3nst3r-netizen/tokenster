@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getVoiceCallout, inferVoiceCallout } from "./voiceComms";
+import { getPlayerVoiceProfile, getVoiceCallout, inferVoiceCallout } from "./voiceComms";
 
 describe("tactical voice communications", () => {
   it("maps combat events to distinct short callouts", () => {
@@ -11,6 +11,17 @@ describe("tactical voice communications", () => {
 
   it("does not invent voice lines for unrelated messages", () => {
     expect(inferVoiceCallout("Jogador mudou de posição")).toBeNull();
+  });
+
+  it("assigns stable but distinct voice profiles to individual players", () => {
+    const first = getPlayerVoiceProfile("player-1", ["Voice A", "Voice B"]);
+    const repeated = getPlayerVoiceProfile("player-1", ["Voice A", "Voice B"]);
+    const second = getPlayerVoiceProfile("player-2", ["Voice A", "Voice B"]);
+    expect(first).toEqual(repeated);
+    expect(first).not.toEqual(second);
+    expect(first.voiceName).toBeTruthy();
+    expect(first.pitch).toBeGreaterThanOrEqual(0.82);
+    expect(first.pitch).toBeLessThan(1.19);
   });
 
   it("defines cooldowns and priorities for voice traffic", () => {
