@@ -106,7 +106,8 @@ export default function App() {
       menuAudioContextRef.current = context;
       menuAmbienceGainRef.current = master;
     }
-    menuAmbienceGainRef.current.gain.setTargetAtTime(masterVolume * 0.075, context.currentTime, 0.18);
+    const ambienceGain = menuAmbienceGainRef.current;
+    if (ambienceGain) ambienceGain.gain.setTargetAtTime(masterVolume * 0.075, context.currentTime, 0.18);
     void context.resume().catch(() => undefined);
   };
   const playMenuTransitionSound = () => {
