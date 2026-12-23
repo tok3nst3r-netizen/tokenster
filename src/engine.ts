@@ -820,6 +820,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
       const activeSmokes = visibleEffects(estimatedShotTime).filter(effect => effect.kind === "smoke");
       const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, activeSmokes);
+      const smokeObscured = shotIntersectsSmoke([positions.attacker.x, positions.attacker.y], [positions.defender.x, positions.defender.y], activeSmokes);
       // A geometria fornecida afeta a perceção e a penetração balística; continua a ser um modelo 2D simplificado.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
