@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam } from "./engine";
-import { REGIONS } from "./transfers";
+import { REGIONS, type TransferState } from "./transfers";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, getContractStatus, regionalInfluenceLevel, regionalInternationalSlots, simulateRegionalInternationalSeason, buildInternationalTournament, resolveInternationalFixture, simulateInternationalTournamentMatch, recordRegionalClubMatch, createInitialTransferState, createTransferMarket, estimatePlayerValue, generateYouthClass, negotiateTransfer, renewContract } from "./transfers";
 
 describe("transfer market", () => {
@@ -194,7 +194,7 @@ describe("transfer market", () => {
       teamName: `Club ${index + 1}`, region: REGIONS[index % REGIONS.length], matches: 3, wins: 3 - Math.floor(index / 4), draws: 0, losses: Math.floor(index / 4), points: (3 - Math.floor(index / 4)) * 3,
     }]));
     const results = REGIONS.map((region, index) => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: index < 2 ? 3 : 2, influenceChange: 0 }));
-    let career = { ...createInitialTransferState(starterTeam("Atlantic Five")), internationalTournament: buildInternationalTournament(4, records, results) };
+    let career: TransferState = { ...createInitialTransferState(starterTeam("Atlantic Five")), internationalTournament: buildInternationalTournament(4, records, results) };
     for (let match = 0; match < 11 && career.internationalTournament?.openingFixtures.length; match++) {
       const fixture = career.internationalTournament.openingFixtures[0];
       career = simulateInternationalTournamentMatch(career, fixture.id);
