@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
@@ -135,6 +135,19 @@ describe("simulateMatch", () => {
       expect(position.x).toBeLessThanOrEqual(100);
       expect(position.y).toBeGreaterThanOrEqual(0);
       expect(position.y).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("turns uncertain audio contact into an actual defensive reposition", () => {
+    const [attacker, defender] = starterTeam("Audio reaction").players;
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const positions = createDuelPositions("Mirage", "CT", "A", attacker, defender);
+      expect(positions.defensiveReaction).toBe("reposition");
+      expect(Number.isFinite(positions.defender.x)).toBe(true);
+      expect(Number.isFinite(positions.defender.y)).toBe(true);
+    } finally {
+      random.mockRestore();
     }
   });
 
