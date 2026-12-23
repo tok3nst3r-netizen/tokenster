@@ -2,7 +2,7 @@ import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 import { MAP_DATA } from "./mapData";
-import { evaluateEnemyPerception, chooseDefensiveReaction } from "./perception";
+import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction } from "./perception";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -256,7 +256,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -294,7 +294,34 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     lineOfSight: true,
   });
   const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
-  if (perception.detected && (reaction === "hold-angle" || reaction === "reposition" || reaction === "investigate")) defence.facing = perception.bearing;
+  if (perception.detected) {
+    const bearingRadians = perception.bearing * Math.PI / 180;
+    const movement = clamp(1.2 + (1 - perception.confidence) * 3.2, 1.2, 3.8) * defenderMobility;
+    if (reaction === "hold-angle") {
+      defence.facing = perception.bearing;
+    } else if (reaction === "reposition") {
+      const lateral = defender.gamesense >= attacker.gamesense ? 1 : -1;
+      defence.x += -Math.sin(bearingRadians) * movement * lateral;
+      defence.y += Math.cos(bearingRadians) * movement * lateral;
+      defence.facing = perception.bearing;
+    } else if (reaction === "retreat") {
+      defence.x -= Math.cos(bearingRadians) * movement;
+      defence.y -= Math.sin(bearingRadians) * movement;
+      defence.facing = perception.bearing;
+    } else if (reaction === "investigate") {
+      const estimatedBearing = bearingDegrees(defence, { x: perception.estimatedPosition[0], y: perception.estimatedPosition[1], facing: 0, lane });
+      defence.x += Math.cos(estimatedBearing * Math.PI / 180) * movement * 0.65;
+      defence.y += Math.sin(estimatedBearing * Math.PI / 180) * movement * 0.65;
+      defence.facing = estimatedBearing;
+    } else {
+      const defenderSide: Side = side === "T" ? "CT" : "T";
+      const target = calculateSupportMovementTarget(map, defenderSide, "rotate", 0, [defence.x, defence.y]);
+      const targetBearing = bearingDegrees(defence, { x: target[0], y: target[1], facing: 0, lane });
+      defence.x += Math.cos(targetBearing * Math.PI / 180) * movement;
+      defence.y += Math.sin(targetBearing * Math.PI / 180) * movement;
+      defence.facing = targetBearing;
+    }
+  }
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
@@ -312,7 +339,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     position.x = clamp(position.x, 0, 100);
     position.y = clamp(position.y, 0, 100);
   }
-  return { attacker: attack, defender: defence, positioningError };
+  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction };
 }
 
 export type HitZone = "head" | "chest" | "stomach" | "legs";
