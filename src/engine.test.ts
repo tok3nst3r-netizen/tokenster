@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, rangeAccuracyMultiplier, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,15 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("precisão por alcance da arma", () => {
+  it("penaliza distâncias superiores ao alcance efetivo de cada categoria", () => {
+    expect(rangeAccuracyMultiplier("ak47", 40)).toBeLessThan(rangeAccuracyMultiplier("ak47", 20));
+    expect(rangeAccuracyMultiplier("awp", 40)).toBeGreaterThan(rangeAccuracyMultiplier("smg", 40));
+    expect(rangeAccuracyMultiplier("nova", 20)).toBeLessThan(rangeAccuracyMultiplier("nova", 8));
+    expect(rangeAccuracyMultiplier("ak47", 10)).toBe(1);
+  });
+});
 
 describe("recuo acumulado em rajada", () => {
   it("reduz progressivamente a precisão e aplica limites por categoria de arma", () => {
