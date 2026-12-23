@@ -928,7 +928,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         : positions.defensiveReaction === "hold-angle" ? "stationary" : "moving";
       const movementFactor = movementAccuracyMultiplier(firingMovement);
       const rangeFactor = rangeAccuracyMultiplier(weaponId, positioning.distance);
-      const firingWindowShots = shotsWithinFiringWindow(weaponId);\n      for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
+      const firingWindowShots = shotsWithinFiringWindow(weaponId);
+      for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * burstRecoilAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
