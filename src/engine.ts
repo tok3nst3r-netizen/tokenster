@@ -479,6 +479,17 @@ export function burstRecoilAccuracyMultiplier(weaponId: string, consecutiveShotI
   return clamp(1 - Math.max(0, consecutiveShotIndex) * step, 0.42, 1);
 }
 
+/** Penalização de precisão por distância, com alcances efetivos aproximados por categoria. */
+export function rangeAccuracyMultiplier(weaponId: string, distance: number): number {
+  const id = weaponId.toLowerCase();
+  const effectiveRange = /awp|ssg08|scar20|g3sg1/.test(id) ? 48
+    : /ak47|m4|aug|sg553|galil|famas|rifle/.test(id) ? 30
+      : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 18
+        : /nova|xm1014|mag7|sawedoff/.test(id) ? 10 : 20;
+  const excess = Math.max(0, distance - effectiveRange);
+  return clamp(1 - excess / (effectiveRange * 1.8), 0.35, 1);
+}
+
 /** Probabilidade por disparo, influenciada pela pontaria, consistência e arma. */
 export function calculateShotAccuracy(aim: number, consistency: number, weaponId: string): number {
   const base = WEAPON_DAMAGE[weaponId]?.accuracy ?? WEAPON_DAMAGE.glock.accuracy;
@@ -900,10 +911,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         ? "sprinting"
         : positions.defensiveReaction === "hold-angle" ? "stationary" : "moving";
       const movementFactor = movementAccuracyMultiplier(firingMovement);
+      const rangeFactor = rangeAccuracyMultiplier(weaponId, positioning.distance);
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * burstRecoilAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * burstRecoilAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
