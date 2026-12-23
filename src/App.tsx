@@ -66,19 +66,87 @@ export default function App() {
   const [masterVolume, setMasterVolume] = useState(() => Number(localStorage.getItem("cs2m-master-volume") ?? "0.65"));
   const [screen, setScreen] = useState<"menu" | "game">("menu");
   const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
+  const [menuTransition, setMenuTransition] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState("A ENTRAR NA ARENA");
   const menuMusicRef = useRef<HTMLAudioElement | null>(null);
+  const menuAudioContextRef = useRef<AudioContext | null>(null);
+  const menuAmbienceGainRef = useRef<GainNode | null>(null);
   const voiceCooldowns = useRef(new Map<string, number>());
   useEffect(() => {
     localStorage.setItem("cs2m-voice-enabled", String(voiceCommsEnabled));
     localStorage.setItem("cs2m-effects-enabled", String(gameEffectsEnabled));
     localStorage.setItem("cs2m-master-volume", String(masterVolume));
   }, [voiceCommsEnabled, gameEffectsEnabled, masterVolume]);
+  const ensureMenuAmbience = () => {
+    if (typeof window === "undefined" || screen !== "menu" || masterVolume <= 0) return;
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    let context = menuAudioContextRef.current;
+    if (!context) {
+      context = new AudioContextClass();
+      const master = context.createGain();
+      master.gain.value = masterVolume * 0.075;
+      master.connect(context.destination);
+      const low = context.createOscillator();
+      low.type = "sine"; low.frequency.value = 46;
+      const mid = context.createOscillator();
+      mid.type = "triangle"; mid.frequency.value = 69.3;
+      const lowGain = context.createGain(); lowGain.gain.value = 0.72;
+      const midGain = context.createGain(); midGain.gain.value = 0.16;
+      low.connect(lowGain); lowGain.connect(master);
+      mid.connect(midGain); midGain.connect(master);
+      const lfo = context.createOscillator(); lfo.frequency.value = 0.075;
+      const lfoGain = context.createGain(); lfoGain.gain.value = 0.012;
+      lfo.connect(lfoGain); lfoGain.connect(master.gain);
+      low.start(); mid.start(); lfo.start();
+      menuAudioContextRef.current = context;
+      menuAmbienceGainRef.current = master;
+    }
+    menuAmbienceGainRef.current.gain.setTargetAtTime(masterVolume * 0.075, context.currentTime, 0.18);
+    void context.resume().catch(() => undefined);
+  };
+  const playMenuTransitionSound = () => {
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass || masterVolume <= 0) return;
+    const context = menuAudioContextRef.current ?? new AudioContextClass();
+    menuAudioContextRef.current = context;
+    const master = context.createGain(); master.gain.value = masterVolume * 0.42; master.connect(context.destination);
+    const shot = context.createOscillator(); const shotGain = context.createGain();
+    shot.type = "sawtooth"; shot.frequency.setValueAtTime(145, context.currentTime); shot.frequency.exponentialRampToValueAtTime(38, context.currentTime + 0.16);
+    shotGain.gain.setValueAtTime(0.0001, context.currentTime); shotGain.gain.exponentialRampToValueAtTime(0.34, context.currentTime + 0.008); shotGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.19);
+    shot.connect(shotGain); shotGain.connect(master); shot.start(); shot.stop(context.currentTime + 0.2);
+    const length = Math.floor(context.sampleRate * 0.72);
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const noise = context.createBufferSource(); noise.buffer = buffer;
+    const filter = context.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.setValueAtTime(1800, context.currentTime); filter.frequency.exponentialRampToValueAtTime(240, context.currentTime + 0.62);
+    const smokeGain = context.createGain(); smokeGain.gain.setValueAtTime(0.0001, context.currentTime + 0.12); smokeGain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.24); smokeGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.72);
+    noise.connect(filter); filter.connect(smokeGain); smokeGain.connect(master); noise.start(context.currentTime + 0.12); noise.stop(context.currentTime + 0.73);
+    noise.onended = () => { void context.close(); if (menuAudioContextRef.current === context) menuAudioContextRef.current = null; };
+    void context.resume().catch(() => undefined);
+  };
+  const transitionTo = (target: "menu" | "game" | "sound" | "new") => {
+    if (menuTransition) return;
+    ensureMenuAmbience();
+    setTransitionLabel(target === "game" ? "A ENTRAR NA ARENA" : target === "sound" ? "A AJUSTAR O EQUIPAMENTO" : target === "new" ? "A PREPARAR UMA NOVA ÉPOCA" : "A REGRESSAR AO MENU");
+    setMenuTransition(true);
+    playMenuTransitionSound();
+    window.setTimeout(() => {
+      if (target === "game") setScreen("game");
+      else if (target === "menu") { setScreen("menu"); setSoundSettingsOpen(false); }
+      else if (target === "sound") setSoundSettingsOpen(true);
+      else { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); }
+      setMenuTransition(false);
+    }, 1120);
+  };
   useEffect(() => {
-    const music = menuMusicRef.current;
-    if (!music) return;
-    music.volume = masterVolume;
-    if (screen === "menu" && masterVolume > 0) void music.play().catch(() => undefined);
-    else { music.pause(); if (screen !== "menu") music.currentTime = 0; }
+    if (screen === "menu") ensureMenuAmbience();
+    else {
+      const context = menuAudioContextRef.current;
+      if (context && context.state !== "closed") void context.close().catch(() => undefined);
+      menuAudioContextRef.current = null; menuAmbienceGainRef.current = null;
+    }
   }, [screen, masterVolume]);
   const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
@@ -275,32 +343,36 @@ export default function App() {
       <label className="volume-control"><span>VOLUME GERAL <b>{Math.round(masterVolume * 100)}%</b></span><input type="range" min="0" max="1" step="0.01" value={masterVolume} onChange={event => setMasterVolume(Number(event.target.value))}/></label>
       <label className="sound-toggle"><span><b>Comunicações de voz dos jogadores</b><small>Chamadas táticas faladas durante as rondas</small></span><input type="checkbox" checked={voiceCommsEnabled} onChange={event => setVoiceCommsEnabled(event.target.checked)}/></label>
       <label className="sound-toggle"><span><b>Efeitos sonoros do jogo</b><small>Alertas sonoros de granadas, flashes e acontecimentos</small></span><input type="checkbox" checked={gameEffectsEnabled} onChange={event => setGameEffectsEnabled(event.target.checked)}/></label>
-      <p className="sound-note">As definições ficam guardadas neste dispositivo. A música do menu usa uma faixa externa licenciada quando disponibilizada.</p>
+      <p className="sound-note">Ambiente original de tensão gerado localmente. As definições ficam guardadas neste dispositivo.</p>
       <button className="play-btn sound-back" onClick={() => setSoundSettingsOpen(false)}>VOLTAR</button>
     </section>
   </div>;
 
   return <>
-    <audio ref={menuMusicRef} src="/audio/menu-theme-licensed.mp3" loop preload="none" aria-label="Música do menu principal"/>
     {screen === "menu" && <div className="main-menu-screen">
-      <div className="main-menu-grain"/>
+      <div className="main-menu-grain"/><div className="menu-scanline"/>
       <div className="main-menu-content">
         <div className="main-menu-brand"><Crosshair size={34}/><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
         <div className="main-menu-title"><span>CONSTRÓI A TUA DINASTIA</span><h1>O TEU JOGO.<br/><em>A TUA EQUIPA.</em></h1><p>Gere talento. Prepara estratégias. Domina a competição.</p></div>
         <nav className="main-menu-actions" aria-label="Menu principal">
-          <button className="main-menu-primary" onClick={() => { void menuMusicRef.current?.play().catch(() => undefined); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); } }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
-          <button disabled={!savedCareer} onClick={() => { setScreen("game"); }}><Activity size={17}/> CARREGAR JOGO GUARDADO</button>
-          <button onClick={() => { void menuMusicRef.current?.play().catch(() => undefined); setSoundSettingsOpen(true); }}><Shield size={17}/> OPÇÕES DE SOM</button>
-          <button onClick={() => window.close()}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
+          <button className="main-menu-primary" disabled={menuTransition} onClick={() => { ensureMenuAmbience(); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) transitionTo("new"); }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
+          <button disabled={!savedCareer || menuTransition} onClick={() => transitionTo("game")}><Activity size={17}/> CARREGAR JOGO GUARDADO <span>→</span></button>
+          <button disabled={menuTransition} onClick={() => transitionTo("sound")}><Shield size={17}/> OPÇÕES DE SOM <span>→</span></button>
+          <button disabled={menuTransition} onClick={() => { const electronWindow = window as Window & { close?: () => void }; electronWindow.close?.(); }}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
         </nav>
-        <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>COUNTER-STRIKE MANAGEMENT EXPERIENCE</span></div>
+        <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>TACTICAL MANAGEMENT EXPERIENCE</span></div>
       </div>
       {soundSettingsOpen && soundPanel}
+    </div>}
+    {menuTransition && <div className="combat-transition" aria-hidden="true">
+      <div className="transition-flash"/><div className="transition-tracer"/><div className="transition-impact"><i/><i/><i/></div>
+      <div className="transition-smoke"><span/><span/><span/><span/><span/></div>
+      <div className="transition-caption"><b>{transitionLabel}</b><small>CS2 MANAGER // OPERAÇÃO EM CURSO</small></div>
     </div>}
     {screen === "game" && <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><button className="subtle-btn menu-return" onClick={() => { setSoundSettingsOpen(false); setScreen("menu"); }}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><button className="subtle-btn menu-return" onClick={() => transitionTo("menu")}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
