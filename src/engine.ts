@@ -457,6 +457,18 @@ export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId:
   return { healthDamage: Math.max(0, Math.round(baseDamage - absorbed)), armorDamage: absorbed };
 }
 
+/** Penalização de precisão por estado de movimento; coeficientes aproximados, não dados oficiais de tick do CS2. */
+export type FiringMovementState = "stationary" | "crouched" | "moving" | "sprinting";
+export function movementAccuracyMultiplier(state: FiringMovementState): number {
+  const multipliers: Record<FiringMovementState, number> = {
+    stationary: 1,
+    crouched: 1.06,
+    moving: 0.8,
+    sprinting: 0.58,
+  };
+  return multipliers[state];
+}
+
 /** Probabilidade por disparo, influenciada pela pontaria, consistência e arma. */
 export function calculateShotAccuracy(aim: number, consistency: number, weaponId: string): number {
   const base = WEAPON_DAMAGE[weaponId]?.accuracy ?? WEAPON_DAMAGE.glock.accuracy;
@@ -872,10 +884,16 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         : positions.attackerPerception.channel === "visual" ? 1
           : positions.attackerPerception.channel === "audio" ? 0.28
             : penetration.wallsPenetrated > 0 ? smokeSuppressionAccuracy(killer.gamesense) : 0;
+      // T a atacar em corrida perde precisão; CT a segurar ângulo beneficia de tiro estável.
+      // Ferimentos continuam a ser tratados separadamente por mobilityStates.
+      const firingMovement: FiringMovementState = attackerSide === "T"
+        ? "sprinting"
+        : positions.defensiveReaction === "hold-angle" ? "stationary" : "moving";
+      const movementFactor = movementAccuracyMultiplier(firingMovement);
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
