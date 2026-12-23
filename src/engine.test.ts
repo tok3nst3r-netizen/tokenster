@@ -213,7 +213,10 @@ describe("simulateMatch", () => {
       const blocked = createDuelPositions("Mirage", "CT", "A", attacker, defender, 1, 1, [wall]);
       expect(clear.perception.channel).toBe("visual");
       expect(blocked.perception.channel).toBe("audio");
+      expect(clear.attackerPerception.channel).toBe("visual");
+      expect(blocked.attackerPerception.channel).toBe("audio");
       expect(blocked.perception.confidence).toBeLessThan(clear.perception.confidence);
+      expect(blocked.attackerPerception.confidence).toBeLessThan(clear.attackerPerception.confidence);
     } finally {
       random.mockRestore();
     }
