@@ -98,18 +98,29 @@ export type TacticalWall = { from: [number, number]; to: [number, number]; heigh
 export function canGrenadeClearWalls(from: [number, number], to: [number, number], arcHeight: number, walls: TacticalWall[]): boolean {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
+  const pathLengthSquared = dx * dx + dy * dy;
+  const heightAt = (travel: number) => Math.max(0, 4 * Math.max(0, arcHeight) * travel * (1 - travel));
   for (const wall of walls) {
     const wx = wall.to[0] - wall.from[0];
     const wy = wall.to[1] - wall.from[1];
-    const denominator = dx * wy - dy * wx;
-    if (Math.abs(denominator) < 1e-8) continue;
     const ox = wall.from[0] - from[0];
     const oy = wall.from[1] - from[1];
+    const denominator = dx * wy - dy * wx;
+    const crossOffset = ox * dy - oy * dx;
+    if (Math.abs(denominator) < 1e-8) {
+      // Segmentos paralelos só colidem se forem colineares e partilharem algum troço.
+      if (Math.abs(crossOffset) >= 1e-8 || pathLengthSquared < 1e-8) continue;
+      const start = (ox * dx + oy * dy) / pathLengthSquared;
+      const end = start + (wx * dx + wy * dy) / pathLengthSquared;
+      const overlapStart = Math.max(0, Math.min(start, end));
+      const overlapEnd = Math.min(1, Math.max(start, end));
+      if (overlapStart <= overlapEnd && Math.min(heightAt(overlapStart), heightAt(overlapEnd)) <= Math.max(0, wall.height)) return false;
+      continue;
+    }
     const travel = (ox * wy - oy * wx) / denominator;
-    const alongWall = (ox * dy - oy * dx) / denominator;
+    const alongWall = crossOffset / denominator;
     if (travel < 0 || travel > 1 || alongWall < 0 || alongWall > 1) continue;
-    const heightAtWall = Math.max(0, 4 * Math.max(0, arcHeight) * travel * (1 - travel));
-    if (heightAtWall <= Math.max(0, wall.height)) return false;
+    if (heightAt(travel) <= Math.max(0, wall.height)) return false;
   }
   return true;
 }
