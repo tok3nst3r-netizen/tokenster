@@ -92,6 +92,18 @@ describe("shot wall clearance", () => {
   });
 });
 
+describe("ângulo de penetração balística", () => {
+  it("consome mais energia num impacto oblíquo do que num impacto perpendicular", () => {
+    const wall = { from: [5, -50] as [number, number], to: [5, 50] as [number, number], height: 2, material: "wood" as const, thickness: 1 };
+    const perpendicular = resolveShotPenetration([0, 0], [10, 0], 1, "ak47", [wall]);
+    const oblique = resolveShotPenetration([0, 0], [10, 9], 1, "ak47", [wall]);
+    expect(perpendicular.penetrated).toBe(true);
+    expect(oblique.penetrated).toBe(true);
+    expect(oblique.remainingPower).toBeLessThan(perpendicular.remainingPower);
+    expect(oblique.damageMultiplier).toBeLessThan(perpendicular.damageMultiplier);
+  });
+});
+
 describe("grenade wall clearance", () => {
   const wall = { from: [5, -5] as [number, number], to: [5, 5] as [number, number], height: 4 };
 
