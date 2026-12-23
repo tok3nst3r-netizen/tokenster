@@ -179,7 +179,7 @@ export function smokeSuppressionAccuracy(gamesense: number): number {
   return clamp(0.08 + clamp(gamesense, 0, 100) * 0.0016, 0.08, 0.24);
 }
 export type RoundVoiceEvent = { category: "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss"; speakerId: string; team: Side };
-export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string; damage?: number; wallsPenetrated?: number; throughSmoke?: boolean }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
 
 /** Interpolates consecutive simulation snapshots for smooth 2D replay rendering. */
 export function interpolateRoundVisualFrame(from: RoundVisualFrame, to: RoundVisualFrame, progress: number): RoundVisualFrame {
@@ -799,7 +799,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
-    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition }[] = [];
+    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
     // A durabilidade é partilhada pela partida e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
@@ -833,6 +833,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       );
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
+      let totalDamage = 0;
       let lethal = false;
       // Sem contacto visual ou auditivo não há disparo informado. Som permite apenas
       // fogo de supressão impreciso; visão mantém a precisão normal do jogador.
@@ -854,6 +855,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         if (zone === "head") stats[killer.id].headshots++;
         health -= damage;
         stats[killer.id].damageDealt += damage;
+        totalDamage += damage;
         simulationTick++;
         const severity = clamp(damage / 100, 0, 1);
         if (severity >= 0.08) mobilityStates.set(victim.id, {
@@ -864,7 +866,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }
       if (!lethal) return;
       stats[killer.id].kills++;
-      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender });
+      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured });
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
@@ -955,7 +957,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }
       if (victim) victim.alive = false;
       const shotTime = 89.5 + index * 2;
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: visibleEffects(110), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
