@@ -507,6 +507,29 @@ export function controlledBurstAccuracyMultiplier(
   return clamp(1 - retainedRecoil - positionInBurst * step, 0.42, 1);
 }
 
+/** Probabilidade final de acerto por disparo, reunindo atributos, movimento, alcance, rajada e informação sensorial. Coeficientes heurísticos, não balística oficial do CS2. */
+export function calculateEffectiveShotAccuracy(
+  aim: number,
+  consistency: number,
+  weaponId: string,
+  movement: FiringMovementState,
+  distance: number,
+  shotIndex: number,
+  sensoryAccuracyFactor = 1,
+  surpriseAccuracyBonus = 0,
+): number {
+  const baseAccuracy = calculateShotAccuracy(aim, consistency, weaponId);
+  const movementFactor = movementAccuracyMultiplier(movement);
+  const rangeFactor = rangeAccuracyMultiplier(weaponId, distance);
+  const burstFactor = controlledBurstAccuracyMultiplier(weaponId, shotIndex, 3, 0.35, consistency);
+  return clamp(
+    (baseAccuracy * movementFactor * rangeFactor * burstFactor + surpriseAccuracyBonus)
+      * clamp(sensoryAccuracyFactor, 0, 1),
+    0.02,
+    0.97,
+  );
+}
+
 /** Intervalo aproximado entre disparos por família de arma (ms); abstração leve, não cadência oficial por arma. */
 export function weaponFireIntervalMs(weaponId: string): number {
   const id = weaponId.toLowerCase();
@@ -985,7 +1008,16 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * controlledBurstAccuracyMultiplier(weaponId, shot, 3, 0.35, killer.consistency) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
+            Math.random() > calculateEffectiveShotAccuracy(
+              killer.aim,
+              killer.consistency,
+              weaponId,
+              firingMovement,
+              positioning.distance,
+              shot,
+              sensoryAccuracyFactor,
+              surpriseAccuracyBonus,
+            )) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, hitZoneWeights(killer.aim, weaponId, firingMovement));
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
