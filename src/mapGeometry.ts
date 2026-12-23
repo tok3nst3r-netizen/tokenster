@@ -65,21 +65,27 @@ export function validateMapGeometryDataset(dataset: unknown): MapGeometryValidat
     errors.push("A complete dataset must contain collision segments.");
   }
 
-  candidate.walls.forEach((entry, index) => {
+  for (let index = 0; index < candidate.walls.length; index++) {
+    // Array holes are malformed imports too; Array.forEach would silently skip them.
+    if (!(index in candidate.walls)) {
+      errors.push(`Wall ${index}: missing wall entry.`);
+      continue;
+    }
+    const entry: unknown = candidate.walls[index];
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
       errors.push(`Wall ${index}: wall entry must be an object.`);
-      return;
+      continue;
     }
     const wall = entry as MapGeometryDataset["walls"][number];
     if (!Array.isArray(wall.from) || wall.from.length !== 2 ||
         !Array.isArray(wall.to) || wall.to.length !== 2) {
       errors.push(`Wall ${index}: endpoints must each contain two coordinates.`);
-      return;
+      continue;
     }
-    const values = [...wall.from, ...wall.to, wall.height, wall.thickness];
+    const values: unknown[] = [...wall.from, ...wall.to, wall.height, wall.thickness];
     if (!values.every(value => typeof value === "number" && Number.isFinite(value))) {
       errors.push(`Wall ${index}: coordinates, height and thickness must be finite numbers.`);
-      return;
+      continue;
     }
     if ([...wall.from, ...wall.to].some(value => value < 0 || value > 100)) {
       errors.push(`Wall ${index}: coordinates must be within 0..100.`);
@@ -90,7 +96,7 @@ export function validateMapGeometryDataset(dataset: unknown): MapGeometryValidat
     if (wall.height <= 0) errors.push(`Wall ${index}: height must be positive.`);
     if (wall.thickness <= 0) errors.push(`Wall ${index}: thickness must be positive.`);
     if (!MATERIALS.includes(wall.material)) errors.push(`Wall ${index}: unsupported material.`);
-  });
+  }
   return { valid: errors.length === 0, errors };
 }
 
