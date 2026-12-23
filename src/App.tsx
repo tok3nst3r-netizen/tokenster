@@ -61,8 +61,25 @@ export default function App() {
   const [visualFrames, setVisualFrames] = useState<RoundVisualFrame[]>([]);
   const [visualIndex, setVisualIndex] = useState(0);
   const [visualPlayback, setVisualPlayback] = useState(false);
-  const [voiceCommsEnabled, setVoiceCommsEnabled] = useState(false);
+  const [voiceCommsEnabled, setVoiceCommsEnabled] = useState(() => localStorage.getItem("cs2m-voice-enabled") !== "false");
+  const [gameEffectsEnabled, setGameEffectsEnabled] = useState(() => localStorage.getItem("cs2m-effects-enabled") !== "false");
+  const [masterVolume, setMasterVolume] = useState(() => Number(localStorage.getItem("cs2m-master-volume") ?? "0.65"));
+  const [screen, setScreen] = useState<"menu" | "game">("menu");
+  const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
+  const menuMusicRef = useRef<HTMLAudioElement | null>(null);
   const voiceCooldowns = useRef(new Map<string, number>());
+  useEffect(() => {
+    localStorage.setItem("cs2m-voice-enabled", String(voiceCommsEnabled));
+    localStorage.setItem("cs2m-effects-enabled", String(gameEffectsEnabled));
+    localStorage.setItem("cs2m-master-volume", String(masterVolume));
+  }, [voiceCommsEnabled, gameEffectsEnabled, masterVolume]);
+  useEffect(() => {
+    const music = menuMusicRef.current;
+    if (!music) return;
+    music.volume = masterVolume;
+    if (screen === "menu" && masterVolume > 0) void music.play().catch(() => undefined);
+    else { music.pause(); if (screen !== "menu") music.currentTime = 0; }
+  }, [screen, masterVolume]);
   const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
@@ -107,11 +124,30 @@ export default function App() {
     const event = visualFrame.voiceEvent;
     const callout = event ? getVoiceCallout(event.category) : inferVoiceCallout(visualFrame.message);
     if (callout) playVoiceCallout(callout, {
-      enabled: true, volume: 0.72, language: "pt-PT",
+      enabled: true, volume: masterVolume, language: "pt-PT",
       speakerId: event?.speakerId ?? "team-default",
       cooldowns: voiceCooldowns.current,
     });
-  }, [visualFrame?.message, visualFrame?.voiceEvent, voiceCommsEnabled]);
+  }, [visualFrame?.message, visualFrame?.voiceEvent, voiceCommsEnabled, masterVolume]);
+  useEffect(() => {
+    const event = visualFrame?.voiceEvent;
+    if (!gameEffectsEnabled || !event || masterVolume <= 0 || typeof window === "undefined") return;
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    const frequencies: Record<string, number> = { flash: 880, smoke: 330, grenade: 145, "bomb-planted": 520, "enemy-down": 660 };
+    oscillator.frequency.value = frequencies[event.category] ?? 440;
+    oscillator.type = event.category === "grenade" ? "sawtooth" : "sine";
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, masterVolume * 0.12), now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    oscillator.connect(gain); gain.connect(context.destination);
+    oscillator.start(now); oscillator.stop(now + 0.19);
+    oscillator.onended = () => { void context.close(); };
+  }, [visualFrame?.voiceEvent, gameEffectsEnabled, masterVolume]);
   useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
     const current = visualFrames[visualIndex];
@@ -233,10 +269,38 @@ export default function App() {
     }
   };
 
-  return <main className="shell">
+    const soundPanel = <div className="sound-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSoundSettingsOpen(false); }}>
+    <section className="sound-modal" role="dialog" aria-modal="true" aria-labelledby="sound-modal-title">
+      <div className="sound-modal-head"><div><span className="eyebrow">CONFIGURAÇÃO</span><h2 id="sound-modal-title">Som e áudio</h2></div><button className="sound-close" aria-label="Fechar opções de som" onClick={() => setSoundSettingsOpen(false)}>×</button></div>
+      <label className="volume-control"><span>VOLUME GERAL <b>{Math.round(masterVolume * 100)}%</b></span><input type="range" min="0" max="1" step="0.01" value={masterVolume} onChange={event => setMasterVolume(Number(event.target.value))}/></label>
+      <label className="sound-toggle"><span><b>Comunicações de voz dos jogadores</b><small>Chamadas táticas faladas durante as rondas</small></span><input type="checkbox" checked={voiceCommsEnabled} onChange={event => setVoiceCommsEnabled(event.target.checked)}/></label>
+      <label className="sound-toggle"><span><b>Efeitos sonoros do jogo</b><small>Alertas sonoros de granadas, flashes e acontecimentos</small></span><input type="checkbox" checked={gameEffectsEnabled} onChange={event => setGameEffectsEnabled(event.target.checked)}/></label>
+      <p className="sound-note">As definições ficam guardadas neste dispositivo. A música do menu usa uma faixa externa licenciada quando disponibilizada.</p>
+      <button className="play-btn sound-back" onClick={() => setSoundSettingsOpen(false)}>VOLTAR</button>
+    </section>
+  </div>;
+
+  return <>
+    <audio ref={menuMusicRef} src="/audio/menu-theme-licensed.mp3" loop preload="none" aria-label="Música do menu principal"/>
+    {screen === "menu" && <div className="main-menu-screen">
+      <div className="main-menu-grain"/>
+      <div className="main-menu-content">
+        <div className="main-menu-brand"><Crosshair size={34}/><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
+        <div className="main-menu-title"><span>CONSTRÓI A TUA DINASTIA</span><h1>O TEU JOGO.<br/><em>A TUA EQUIPA.</em></h1><p>Gere talento. Prepara estratégias. Domina a competição.</p></div>
+        <nav className="main-menu-actions" aria-label="Menu principal">
+          <button className="main-menu-primary" onClick={() => { if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); } }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
+          <button disabled={!savedCareer} onClick={() => setScreen("game")}><Activity size={17}/> CARREGAR JOGO GUARDADO</button>
+          <button onClick={() => setSoundSettingsOpen(true)}><Shield size={17}/> OPÇÕES DE SOM</button>
+          <button onClick={() => window.close()}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
+        </nav>
+        <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>COUNTER-STRIKE MANAGEMENT EXPERIENCE</span></div>
+      </div>
+      {soundSettingsOpen && soundPanel}
+    </div>}
+    {screen === "game" && <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><button className="subtle-btn menu-return" onClick={() => { setSoundSettingsOpen(false); setScreen("menu"); }}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
     <section className="hero">
@@ -512,5 +576,7 @@ export default function App() {
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
     <footer><span>CS2 MANAGER <b>2.13.1</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
-  </main>;
+    {soundSettingsOpen && soundPanel}
+  </main>}
+  </>;
 }
