@@ -3,7 +3,7 @@ import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy
 import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
 import type { BuyStrategy } from "./economy";
-import { circuitQualificationRules, getCircuitCalendar, rankCircuitClubs } from "./circuit";
+import { buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
@@ -715,6 +715,22 @@ export default function App() {
         <article className="career-data-card career-data-wide">
           <span className="eyebrow">CALENDÁRIO COMPETITIVO · ÉPOCA {clock.season}</span><h2>Circuito anual</h2>
           <p className="career-empty">Temporada organizada em etapas regionais, eventos internacionais e Majors. Os eventos passados ficam no calendário; o mês atual fica destacado.</p>
+          {getCircuitCalendar(clock).filter(event => event.status === "current").map(event => {
+            const competitionKey = `${clock.season}-${event.id}`;
+            const competition = transferState.circuitCompetitions?.[competitionKey];
+            const eligibleCount = Object.values(transferState.internationalClubRecords ?? {}).filter(club => !event.region || club.region === event.region).length;
+            return <div className="career-record-row" key={competitionKey}>
+              <div><b>{event.name}</b><small>{eligibleCount} equipas elegíveis · {event.region ?? "Internacional"} · {event.points} pontos para o campeão</small></div>
+              {!competition && <button className="market-sign-btn" disabled={eligibleCount < 2} onClick={() => { try { const created = buildCircuitCompetition(event, clock.season, transferState.internationalClubRecords); setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: created } })); setCareerNotice(created.participants.length >= 2 ? `Quadro de ${event.name} criado com ${created.participants.length} equipas.` : "Não existem equipas elegíveis suficientes."); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível abrir o torneio."); } }}>GERAR QUADRO</button>}
+              {competition && <strong>{competition.champion ? `CAMPEÃO: ${competition.champion}` : `${competition.fixtures.length} CONFRONTOS POR JOGAR`}</strong>}
+              {competition && <div className="circuit-event-details">
+                <small>APURADOS: {competition.participants.map(club => club.teamName).join(" · ") || "Nenhuma equipa"}</small>
+                {competition.fixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><b>{fixture.homeTeam}</b><span>VS</span><b>{fixture.awayTeam}</b><button className="market-sign-btn" onClick={() => setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: simulateCircuitFixture(competition, fixture.id) } }))}>SIMULAR BO3</button></div>)}
+                {competition.completedFixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><span>R{fixture.round}</span><b>{fixture.homeTeam}</b><strong>{fixture.score?.[0]}–{fixture.score?.[1]}</strong><b>{fixture.winner}</b></div>)}
+                {competition.champion && <small>PONTOS ATRIBUÍDOS: {Object.entries(competition.pointsAwarded).map(([team,points]) => `${team} +${points}`).join(" · ")}</small>}
+              </div>}
+            </div>;
+          })}
           {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
             <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.format}{event.region ? ` · ${event.region}` : ""}</small><small>Apuramento: {event.qualification}</small></div>
             <strong>{event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
