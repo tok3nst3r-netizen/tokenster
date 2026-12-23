@@ -6,7 +6,7 @@ export type DefensiveReaction = "hold-angle" | "reposition" | "retreat" | "rotat
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const angleDelta = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-/** Avalia visão e som sem conceder informação perfeita à equipa defensora. A LOS é fornecida pelo motor de mapa. */
+/** Avalia visão e som sem conceder informação perfeita à equipa defensora. A LOS é recebida como entrada; no duelo atual é uma aproximação, não um raycast completo do mapa. */
 export function evaluateEnemyPerception(input: {
   observer: SensoryObserver;
   enemy: SensoryEnemy;
