@@ -90,7 +90,39 @@ export function buildCoordinatedUtilityPlan(players: Player[], inventories: Reco
 }
 
 /** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
-export type TacticalWall = TacticalObstacle & { height: number };
+export type WallMaterial = "wood" | "drywall" | "glass" | "metal" | "concrete" | "stone";
+export type TacticalWall = TacticalObstacle & { height: number; material?: WallMaterial; thickness?: number };
+export type ShotPenetrationResult = { penetrated: boolean; damageMultiplier: number; wallsPenetrated: number; remainingPower: number };
+
+/** Resolve penetração sequencial: cada superfície consome energia conforme material e espessura. */
+export function resolveShotPenetration(
+  from: [number, number], to: [number, number], shotHeight: number, weaponId: string, walls: TacticalWall[],
+): ShotPenetrationResult {
+  const weaponPower = /awp|ssg08|scar20|g3sg1/i.test(weaponId) ? 3.8
+    : /ak47|m4|m4a1|aug|sg553/i.test(weaponId) ? 2.5
+      : /mp9|mac10|mp7|ump|p90|bizon/i.test(weaponId) ? 1.65
+        : /deagle|revolver/i.test(weaponId) ? 1.45
+          : /nova|xm1014|mag7|sawedoff/i.test(weaponId) ? 0.65 : 1.0;
+  const resistance: Record<WallMaterial, number> = {
+    glass: 0.12, wood: 0.28, drywall: 0.42, metal: 0.95, stone: 1.25, concrete: 1.55,
+  };
+  const crossings = walls.flatMap(wall => {
+    const hit = intersectSegments2D(from, to, wall.from, wall.to);
+    if (!hit || wall.height < shotHeight) return [];
+    return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2 }];
+  }).sort((a, b) => a.t - b.t);
+  let remainingPower = weaponPower;
+  let wallsPenetrated = 0;
+  for (const { wall } of crossings) {
+    const material = wall.material ?? "concrete";
+    const cost = resistance[material] * Math.max(0.25, wall.thickness ?? 1);
+    if (remainingPower <= cost) return { penetrated: false, damageMultiplier: 0, wallsPenetrated, remainingPower: 0 };
+    remainingPower -= cost;
+    wallsPenetrated++;
+  }
+  const damageMultiplier = crossings.length === 0 ? 1 : clamp(0.35 + 0.65 * remainingPower / weaponPower, 0.2, 0.95);
+  return { penetrated: true, damageMultiplier, wallsPenetrated, remainingPower };
+}
 
 /**
  * Verifica se o arco de uma granada ultrapassa todos os segmentos de parede atravessados.
@@ -418,7 +450,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapGeometry: TacticalWall[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -737,7 +769,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const mobilityFactor = (state: { multiplier: number; untilTick: number }) => state.untilTick >= simulationTick ? state.multiplier : 1;
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState));
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry);
       // O duelo é resolvido por atributos, posicionamento e contexto tático; o mapa 2D representa o resultado.
       // Não há reconstrução de colisões, balística ou física 3D do motor original.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
@@ -748,9 +780,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       let lethal = false;
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
-        if (Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
+        if (!penetration.penetrated || Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
-        const damage = calculateShotDamage(weaponId, zone, armorId);
+        const damage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, armorId) * penetration.damageMultiplier));
         if (damage <= 0) continue;
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
