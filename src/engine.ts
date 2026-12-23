@@ -491,10 +491,13 @@ export function controlledBurstAccuracyMultiplier(
   shotIndex: number,
   burstSize = 3,
   recoveryRetention = 0.35,
+  consistency = 70,
 ): number {
   if (shotIndex < 0) return 1;
   const size = Math.max(1, Math.floor(burstSize));
-  const retention = clamp(recoveryRetention, 0, 1);
+  // Consistência elevada reduz o recuo residual após a pausa entre rajadas.
+  const consistencyAdjustedRetention = clamp(recoveryRetention - (clamp(consistency, 0, 100) - 70) * 0.003, 0.18, 0.58);
+  const retention = clamp(consistencyAdjustedRetention, 0, 1);
   const step = weaponRecoilStep(weaponId);
   const burstNumber = Math.floor(shotIndex / size);
   const positionInBurst = shotIndex % size;
@@ -966,7 +969,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * controlledBurstAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * controlledBurstAccuracyMultiplier(weaponId, shot, 3, 0.35, killer.consistency) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, hitZoneWeights(killer.aim, weaponId));
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
