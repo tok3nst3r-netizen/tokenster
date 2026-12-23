@@ -465,6 +465,23 @@ export type TemporaryMobilityState = { multiplier: number; untilTick: number };
 export function activeMobilityMultiplier(state: TemporaryMobilityState, currentTick: number): number {
   return state.untilTick >= currentTick ? clamp(state.multiplier, 0, 1) : 1;
 }
+/** Atualiza a penalização temporária após um impacto, renovando a recuperação sem acumular estados expirados. */
+export function applyMobilityImpact(
+  state: TemporaryMobilityState,
+  damage: number,
+  currentTick: number,
+  recoveryTicks = 36,
+): TemporaryMobilityState {
+  const severity = clamp(Math.max(0, damage) / 100, 0, 1);
+  if (severity < 0.08) return state;
+  return {
+    multiplier: Math.min(
+      activeMobilityMultiplier(state, currentTick),
+      clamp(1 - severity * 0.28, 0.62, 0.96),
+    ),
+    untilTick: Math.max(state.untilTick, currentTick + Math.max(0, recoveryTicks)),
+  };
+}
 /** Infere o estado de disparo a partir da ação escolhida e da reação defensiva.
  * Sem ordem explícita, não presume que todos os atacantes T estejam sempre a correr.
  */
@@ -1067,11 +1084,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         health -= damage;
         stats[killer.id].damageDealt += damage;
         totalDamage += damage;
-        const severity = clamp(damage / 100, 0, 1);
-        if (severity >= 0.08) mobilityStates.set(victim.id, {
-          multiplier: Math.min(mobilityFactor(mobilityStates.get(victim.id)!), clamp(1 - severity * 0.28, 0.62, 0.96)),
-          untilTick: Math.max(mobilityStates.get(victim.id)!.untilTick, simulationTick + 36),
-        });
+        mobilityStates.set(
+          victim.id,
+          applyMobilityImpact(mobilityStates.get(victim.id)!, damage, simulationTick),
+        );
         lethal = health <= 0;
       }
       if (!lethal) {
