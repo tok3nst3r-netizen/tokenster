@@ -30,6 +30,14 @@ describe("enemy perception and defensive reactions", () => {
     expect(segmentsBlockLineOfSight([10, 10], [25, 10], { from: [17, 11], to: [17, 15] })).toBe(false);
   });
 
+  it("blocks visual perception between different vertical levels", () => {
+    const result = evaluateEnemyPerception({
+      observer: { ...observer, level: "upper" },
+      enemy: { x: 25, y: 10, moving: true, level: "lower" },
+    });
+    expect(result.channel).toBe("audio");
+    expect(result.estimatedPosition).not.toEqual([25, 10]);
+  });
   it("detects loud movement by sound without revealing exact coordinates", () => {
     const result = evaluateEnemyPerception({ observer, enemy: { x: 25, y: 10, moving: true, sprinting: true }, lineOfSight: false });
     expect(result.channel).toBe("audio");
