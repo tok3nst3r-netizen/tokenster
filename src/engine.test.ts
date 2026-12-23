@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,31 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("coordinated team utility", () => {
+  const players = starterTeam("Utility coordination").players;
+  const inventory = Object.fromEntries(players.map((player, index) => [player.id, {
+    weapon: "rifle", armor: "vest", utility: index === 0 ? ["smoke"] : index === 1 ? ["flash"] : index === 2 ? ["flash"] : index === 3 ? ["molotov"] : ["he"],
+  }]));
+  it("assigns smoke, paired flashes and damage utility to different teammates", () => {
+    const plan = buildCoordinatedUtilityPlan(players, inventory, "T", "A", [70, 30]);
+    expect(plan.map(item => item.kind)).toEqual(["smoke", "flash", "flash", "molotov", "he"]);
+    expect(new Set(plan.map(item => item.playerId)).size).toBe(5);
+    expect(plan[0].purpose).toContain("bloquear");
+    expect(plan[1].delaySeconds).toBeLessThan(plan[2].delaySeconds);
+    expect(plan.every(item => item.comboId === "exec-a-t")).toBe(true);
+  });
+  it("allows an individual player to use their utility without a full team combo", () => {
+    const solo = { [players[0].id]: { weapon: "rifle", armor: "vest", utility: ["smoke", "flash"] } };
+    const plan = buildCoordinatedUtilityPlan([players[0]], solo, "CT", "B", [40, 60]);
+    expect(plan).toHaveLength(2);
+    expect(plan.every(item => item.playerId === players[0].id)).toBe(true);
+  });
+  it("does not schedule utility a team does not own", () => {
+    const empty = Object.fromEntries(players.map(player => [player.id, { weapon: null, armor: null, utility: [] }]));
+    expect(buildCoordinatedUtilityPlan(players, empty, "T", "B", [50, 50])).toEqual([]);
+  });
+});
 
 describe("grenade wall clearance", () => {
   const wall = { from: [5, -5] as [number, number], to: [5, 5] as [number, number], height: 4 };
