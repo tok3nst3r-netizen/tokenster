@@ -1,4 +1,4 @@
-import type { WallMaterial } from "./engine";
+import type { TacticalWall, WallMaterial } from "./engine";
 
 export const PLAYABLE_MAP_IDS = [
   "Ancient", "Anubis", "Cache", "Dust II", "Inferno", "Mirage", "Nuke",
@@ -57,6 +57,20 @@ export function validateMapGeometryDataset(dataset: MapGeometryDataset): MapGeom
     if (!MATERIALS.includes(wall.material)) errors.push(`Wall ${index}: unsupported material.`);
   });
   return { valid: errors.length === 0, errors };
+}
+
+/** Returns only validated, sourced collision walls for the selected map. */
+export function getMapCollisionWalls(map: string): TacticalWall[] {
+  if (!PLAYABLE_MAP_IDS.includes(map as PlayableMapId)) return [];
+  const dataset = MAP_GEOMETRY[map as PlayableMapId];
+  if (!dataset || !validateMapGeometryDataset(dataset).valid) return [];
+  return dataset.walls.map(wall => ({
+    from: [...wall.from] as [number, number],
+    to: [...wall.to] as [number, number],
+    height: wall.height,
+    material: wall.material,
+    thickness: wall.thickness,
+  }));
 }
 
 /** No per-map collision mesh is marked available until its source has been validated. */
