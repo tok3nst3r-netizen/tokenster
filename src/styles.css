@@ -195,3 +195,16 @@
 .career-neutral{color:#e0b87d!important}
 @media(max-width:720px){.career-data-grid{grid-template-columns:1fr}.career-data-wide{grid-column:auto}.career-workspace{padding:14px}.career-workspace-head{align-items:flex-start;flex-direction:column}.career-workspace-head .subtle-btn{width:100%}}
 @media(max-width:480px){.career-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.career-nav button{min-width:0;padding:10px 7px;font-size:8px}.career-record-row{align-items:flex-start;flex-direction:column}.career-record-row strong{text-align:left}}
+
+
+/* Interactive career directories and compact training controls. */
+.career-record-button{width:100%;text-align:left;background:transparent;border:0;border-top:1px solid #26323d;border-radius:0;color:inherit;cursor:pointer;font:inherit}
+.career-record-button:hover{background:#15232d;box-shadow:inset 3px 0 #b9e66a}
+.career-record-button:focus-visible,.career-player-link:focus-visible{outline:2px solid #b9e66a;outline-offset:-2px}
+.career-training-row{align-items:center;gap:14px}
+.career-player-link{display:grid;gap:4px;min-width:0;flex:1;padding:3px 0;text-align:left;background:transparent;border:0;color:#e7eef4;cursor:pointer}
+.career-player-link b{font-size:11px}
+.career-player-link small{color:#8595a4;font:8px 'DM Mono';line-height:1.45}
+.career-focus-control{display:grid;gap:5px;flex-shrink:0;color:#93a5b3;font:8px 'DM Mono';letter-spacing:.5px}
+.career-focus-control select{min-width:116px;padding:8px;background:#17232e;border:1px solid #354555;border-radius:4px;color:#eaf1f7;font:9px 'DM Mono'}
+@media(max-width:480px){.career-training-row{align-items:stretch}.career-focus-control{width:100%}.career-focus-control select{width:100%}}
