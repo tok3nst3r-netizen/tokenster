@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -99,6 +99,28 @@ describe("precisão conforme movimento", () => {
     expect(movementAccuracyMultiplier("sprinting")).toBeLessThan(movementAccuracyMultiplier("moving"));
     expect(movementAccuracyMultiplier("moving")).toBeLessThan(movementAccuracyMultiplier("stationary"));
     expect(movementAccuracyMultiplier("crouched")).toBeGreaterThan(movementAccuracyMultiplier("stationary"));
+  });
+});
+
+describe("precisão efetiva integrada no combate", () => {
+  it("combina movimento, alcance, rajada e informação sensorial", () => {
+    const stationary = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0);
+    const moving = calculateEffectiveShotAccuracy(80, 80, "ak47", "moving", 10, 0);
+    const sprinting = calculateEffectiveShotAccuracy(80, 80, "ak47", "sprinting", 10, 0);
+    const longRange = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 45, 0);
+    const audioOnly = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0, 0.28);
+    expect(stationary).toBeGreaterThan(moving);
+    expect(moving).toBeGreaterThan(sprinting);
+    expect(stationary).toBeGreaterThan(longRange);
+    expect(stationary).toBeGreaterThan(audioOnly);
+  });
+
+  it("mantém limites e recompensa consistência na recuperação de rajadas", () => {
+    const low = calculateEffectiveShotAccuracy(50, 40, "ak47", "moving", 30, 6);
+    const high = calculateEffectiveShotAccuracy(50, 95, "ak47", "moving", 30, 6);
+    expect(high).toBeGreaterThan(low);
+    expect(calculateEffectiveShotAccuracy(100, 100, "awp", "stationary", 0, 0)).toBeLessThanOrEqual(0.97);
+    expect(calculateEffectiveShotAccuracy(0, 0, "ak47", "sprinting", 100, 20, 0)).toBe(0.02);
   });
 });
 
