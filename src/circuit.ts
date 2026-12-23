@@ -60,7 +60,7 @@ export function getCircuitCalendar(clock: CircuitClock): Array<CircuitEvent & { 
   return ANNUAL_CIRCUIT_EVENTS.map(event => ({
     ...event,
     status: event.month < clock.month ? "past" : event.month === clock.month ? "current" : "upcoming",
-  }));
+  })).sort((a, b) => a.month - b.month || (a.startDate ?? "").localeCompare(b.startDate ?? "") || a.name.localeCompare(b.name));
 }
 
 export function circuitQualificationRules(): string[] {
