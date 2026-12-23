@@ -437,7 +437,7 @@ export function calculateShotDamage(weaponId: string, zone: HitZone, armorId: st
 
 /** Aplica absorção e desgaste do colete/capacete ao longo da ronda. */
 export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId: string | null, armorPoints: number): { healthDamage: number; armorDamage: number } {
-  const protectsZone = armorId === "kevlar" || armorId === "helmet" && zone === "head" || armorId === "helmet" && zone !== "head";
+  const protectsZone = armorId === "helmet" || armorId === "kevlar" && zone !== "head";
   if (!protectsZone || armorPoints <= 0) return { healthDamage: Math.max(0, Math.round(baseDamage)), armorDamage: 0 };
   const absorbed = Math.min(Math.max(0, armorPoints), Math.max(0, baseDamage) * 0.5);
   return { healthDamage: Math.max(0, Math.round(baseDamage - absorbed)), armorDamage: absorbed };
@@ -806,6 +806,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
+    const armorDurability = new Map(allPlayers.map(player => {
+      const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
+      return [player.id, inventory?.armor ? 100 : 0] as const;
+    }));
     const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
     const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
     // A durabilidade é partilhada pela partida e atualizada em cada impacto.
@@ -858,8 +862,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
-        const damage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, armorId) * penetration.damageMultiplier));
+        const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
+        const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
+        const damage = armored.healthDamage;
         if (damage <= 0) continue;
+        if (armored.armorDamage > 0) armorDurability.set(victim.id, Math.max(0, (armorDurability.get(victim.id) ?? 0) - armored.armorDamage));
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
         health -= damage;
