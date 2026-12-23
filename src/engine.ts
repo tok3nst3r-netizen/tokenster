@@ -39,7 +39,7 @@ export type FailedEntryContext = { bombStatus: "not-planted"; bombPossession: bo
 export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boolean; bombOutcome?: "exploded" | "defused"; homeSurvivors: number; awaySurvivors: number; recoverableEnemyWeapons: number; canInterceptExit: boolean };
 
 export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; facing: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
-export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
+export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number; arcHeight?: number };
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
 
@@ -148,7 +148,7 @@ export function calculateSupportMovementTarget(map: string, side: Side, lane: "A
   const profile = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const resolvedLane: "A" | "B" | "mid" = lane === "rotate"
     ? currentPosition
-      ? (distance2D({ x: currentPosition[0], y: currentPosition[1] }, { x: profile.sites.A[0], y: profile.sites.A[1] }) <= distance2D({ x: currentPosition[0], y: currentPosition[1] }, { x: profile.sites.B[0], y: profile.sites.B[1] }) ? "A" : "B")
+      ? (Math.hypot(currentPosition[0] - profile.sites.A[0], currentPosition[1] - profile.sites.A[1]) <= Math.hypot(currentPosition[0] - profile.sites.B[0], currentPosition[1] - profile.sites.B[1]) ? "A" : "B")
       : "mid"
     : lane;
   const anchor = side === "T"
@@ -485,7 +485,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         yield { type: "visual", frame: {
           round: roundNo, elapsedSeconds: 56 + utilityIndex * 3 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
           players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
-          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y] as [number, number], to: target, progress }] : [],
+          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y] as [number, number], to: target, progress, arcHeight: 11 }] : [],
           effects: visibleEffects(56 + utilityIndex * 3 + progress),
           bomb: visualBomb(),
         } };
