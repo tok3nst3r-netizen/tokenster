@@ -15,6 +15,18 @@ const onSegment = (a: [number, number], b: [number, number], p: [number, number]
 export function segmentsBlockLineOfSight(
   sightFrom: [number, number], sightTo: [number, number], obstacle: PerceptionObstacle,
 ): boolean {
+  // Broad-phase AABB: evita quatro produtos vetoriais quando os segmentos nem sequer se sobrepõem.
+  const sightMinX = Math.min(sightFrom[0], sightTo[0]);
+  const sightMaxX = Math.max(sightFrom[0], sightTo[0]);
+  const sightMinY = Math.min(sightFrom[1], sightTo[1]);
+  const sightMaxY = Math.max(sightFrom[1], sightTo[1]);
+  const obstacleMinX = Math.min(obstacle.from[0], obstacle.to[0]);
+  const obstacleMaxX = Math.max(obstacle.from[0], obstacle.to[0]);
+  const obstacleMinY = Math.min(obstacle.from[1], obstacle.to[1]);
+  const obstacleMaxY = Math.max(obstacle.from[1], obstacle.to[1]);
+  if (sightMaxX < obstacleMinX - 1e-8 || obstacleMaxX < sightMinX - 1e-8
+    || sightMaxY < obstacleMinY - 1e-8 || obstacleMaxY < sightMinY - 1e-8) return false;
+
   const a = cross(sightFrom, sightTo, obstacle.from);
   const b = cross(sightFrom, sightTo, obstacle.to);
   const c = cross(obstacle.from, obstacle.to, sightFrom);
