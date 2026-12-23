@@ -28,7 +28,12 @@ describe("map collision geometry import contract", () => {
     expect(result.errors.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("passes only validated collision walls to the match engine", () => {\n    expect(getMapCollisionWalls("Mirage")).toEqual([]);\n    expect(getMapCollisionWalls("not-a-map")).toEqual([]);\n  });\n\n  it("does not claim real map collision coverage without imported source data", () => {
+  it("passes only validated collision walls to the match engine", () => {
+    expect(getMapCollisionWalls("Mirage")).toEqual([]);
+    expect(getMapCollisionWalls("not-a-map")).toEqual([]);
+  });
+
+  it("does not claim real map collision coverage without imported source data", () => {
     for (const map of PLAYABLE_MAP_IDS) {
       expect(getMapGeometryStatus(map)).toEqual({
         available: false, status: "unavailable", wallCount: 0,
