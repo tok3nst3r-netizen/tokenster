@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, resolveShotPenetration, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -261,6 +261,30 @@ describe("simulateMatch", () => {
     expect(calculatePositioningAdvantage(attacker, defender).isBehind).toBe(false);
   });
 
+
+
+  it("reduces bullet damage through penetrable materials and stops shots at resistant walls", () => {
+    const from: [number, number] = [0, 0];
+    const to: [number, number] = [10, 0];
+    const wood = [{ from: [5, -2] as [number, number], to: [5, 2] as [number, number], height: 2, material: "wood" as const, thickness: 1 }];
+    const concrete = [{ ...wood[0], material: "concrete" as const, thickness: 2 }];
+    const rifle = resolveShotPenetration(from, to, 1.5, "ak47", wood);
+    const stopped = resolveShotPenetration(from, to, 1.5, "glock", concrete);
+    expect(rifle.penetrated).toBe(true);
+    expect(rifle.wallsPenetrated).toBe(1);
+    expect(rifle.damageMultiplier).toBeLessThan(1);
+    expect(rifle.damageMultiplier).toBeGreaterThan(0.35);
+    expect(stopped.penetrated).toBe(false);
+    expect(stopped.damageMultiplier).toBe(0);
+  });
+
+  it("accumulates energy loss across multiple penetrated surfaces", () => {
+    const walls = [2, 5].map(x => ({ from: [x, -2] as [number, number], to: [x, 2] as [number, number], height: 2, material: "wood" as const }));
+    const result = resolveShotPenetration([0, 0], [10, 0], 1.5, "ak47", walls);
+    expect(result.penetrated).toBe(true);
+    expect(result.wallsPenetrated).toBe(2);
+    expect(result.damageMultiplier).toBeLessThan(resolveShotPenetration([0, 0], [10, 0], 1.5, "ak47", [walls[0]]).damageMultiplier);
+  });
 
   it("models weapon-specific damage, hit locations and protective equipment", () => {
     expect(calculateShotDamage("ak47", "head")).toBe(111);
