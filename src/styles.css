@@ -208,3 +208,45 @@
 .career-focus-control{display:grid;gap:5px;flex-shrink:0;color:#93a5b3;font:8px 'DM Mono';letter-spacing:.5px}
 .career-focus-control select{min-width:116px;padding:8px;background:#17232e;border:1px solid #354555;border-radius:4px;color:#eaf1f7;font:9px 'DM Mono'}
 @media(max-width:480px){.career-training-row{align-items:stretch}.career-focus-control{width:100%}.career-focus-control select{width:100%}}
+
+
+.academy-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.academy-event-actions .market-sign-btn {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.academy-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.academy-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted, #9aa4b2);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+.academy-progress-label b {
+  color: var(--accent, #e5b64b);
+  font-variant-numeric: tabular-nums;
+}
+.academy-progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255,255,255,.09);
+}
+.academy-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d99a32, #f3d37a);
+  transition: width .25s ease;
+}
