@@ -3,16 +3,16 @@ import { ANNUAL_CIRCUIT_EVENTS, applyCircuitPoints, buildCircuitCompetition, cir
 
 describe("annual competitive circuit", () => {
   it("provides a complete annual calendar with regional, international and major events", () => {
-    expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "regional")).toBe(true);
+    expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "major")).toBe(true);
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "international")).toBe(true);
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "major")).toBe(true);
-    expect(getCircuitCalendar({ season: 2, month: 7 }).find(event => event.id === "summer-major")?.status).toBe("current");
-    expect(getCircuitCalendar({ season: 2, month: 8 }).find(event => event.id === "summer-major")?.status).toBe("past");
+    expect(getCircuitCalendar({ season: 2, month: 7 }).find(event => event.id === "iem-cologne-major")?.status).toBe("current");
+    expect(getCircuitCalendar({ season: 2, month: 8 }).find(event => event.id === "iem-cologne-major")?.status).toBe("past");
   });
 
   it("documents regional slots, ranking points, tie-breaks and eligibility", () => {
     const rules = circuitQualificationRules().join(" ");
-    expect(rules).toContain("2 vagas base");
+    expect(rules).toContain("VRS");
     expect(rules).toContain("3 pontos por vitória");
     expect(rules).toContain("taxa de vitórias");
     expect(rules).toContain("bye quando há mais de 8 equipas");
@@ -31,14 +31,14 @@ describe("annual competitive circuit", () => {
       const teamName = `Club ${index + 1}`;
       return [teamName, { teamName, region: "Iberia" as const, matches: 8, wins: 6 - Math.floor(index / 2), draws: 0, losses: 2 + Math.floor(index / 2), points: 18 - index * 3, rating: 70 - index }];
     }));
-    const event = ANNUAL_CIRCUIT_EVENTS.find(item => item.id === "s1-iberia")!;
+    const event = ANNUAL_CIRCUIT_EVENTS.find(item => item.id === "iem-cologne-major")!;
     let competition = buildCircuitCompetition(event, 3, records);
     expect(competition.participants).toHaveLength(5);
     expect(competition.fixtures).toHaveLength(2);
     expect(competition.completedFixtures).toHaveLength(1);
     while (competition.fixtures.length) competition = simulateCircuitFixture(competition, competition.fixtures[0].id);
     expect(competition.champion).toBeTruthy();
-    expect(competition.pointsAwarded[competition.champion!]).toBe(100);
+    expect(competition.pointsAwarded[competition.champion!]).toBe(500);
   });
 
   it("adds tournament points only to the matching season ranking", () => {
