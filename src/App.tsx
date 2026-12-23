@@ -3,6 +3,7 @@ import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy
 import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
 import type { BuyStrategy } from "./economy";
+import { circuitQualificationRules, getCircuitCalendar, rankCircuitClubs } from "./circuit";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
@@ -65,7 +66,7 @@ export default function App() {
   const [gameEffectsEnabled, setGameEffectsEnabled] = useState(() => localStorage.getItem("cs2m-effects-enabled") !== "false");
   const [masterVolume, setMasterVolume] = useState(() => Number(localStorage.getItem("cs2m-master-volume") ?? "0.65"));
   const [screen, setScreen] = useState<"menu" | "game">("menu");
-  const [careerSection, setCareerSection] = useState<"overview" | "champions" | "faceit" | "ranked" | "players" | "teams" | "finances" | "history" | "season">("overview");
+  const [careerSection, setCareerSection] = useState<"overview" | "champions" | "faceit" | "ranked" | "players" | "teams" | "finances" | "history" | "season" | "circuit">("overview");
   const [seasonSubpage, setSeasonSubpage] = useState("training");
   const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
   const [menuTransition, setMenuTransition] = useState(false);
@@ -428,7 +429,7 @@ export default function App() {
 
     <nav className="career-nav" aria-label="Menu da carreira">
       {([
-        ["overview","Visão geral"],["champions","Campeões"],["faceit","FACEIT"],["ranked","Ranked"],["players","Jogadores"],["teams","Equipas"],["finances","Finanças"],["history","Histórico"],["season","Planeamento da temporada"]
+        ["overview","Visão geral"],["champions","Campeões"],["faceit","FACEIT"],["ranked","Ranked"],["players","Jogadores"],["teams","Equipas"],["finances","Finanças"],["history","Histórico"],["season","Planeamento da temporada"],["circuit","Circuito de torneios"]
       ] as const).map(([id,label]) => <button key={id} className={careerSection === id ? "career-nav-active" : ""} onClick={() => setCareerSection(id)}>{label}</button>)}
     </nav>
     {careerSection === "overview" ? <>
@@ -707,9 +708,28 @@ export default function App() {
 
     </> : <section className="career-workspace">
       <div className="career-workspace-head">
-        <div><span className="eyebrow">CENTRO DE GESTÃO · ÉPOCA {clock.season} / MÊS {clock.month}</span><h1>{({champions:"Campeões",faceit:"FACEIT",ranked:"Ranked",players:"Jogadores",teams:"Equipas",finances:"Finanças",history:"Histórico",season:"Planeamento da temporada"})[careerSection]}</h1></div>
+        <div><span className="eyebrow">CENTRO DE GESTÃO · ÉPOCA {clock.season} / MÊS {clock.month}</span><h1>{({champions:"Campeões",faceit:"FACEIT",ranked:"Ranked",players:"Jogadores",teams:"Equipas",finances:"Finanças",history:"Histórico",season:"Planeamento da temporada",circuit:"Circuito de torneios"})[careerSection]}</h1></div>
         <button className="subtle-btn" onClick={() => setCareerSection("overview")}>← VISÃO GERAL</button>
       </div>
+      {careerSection === "circuit" && <div className="career-data-grid">
+        <article className="career-data-card career-data-wide">
+          <span className="eyebrow">CALENDÁRIO COMPETITIVO · ÉPOCA {clock.season}</span><h2>Circuito anual</h2>
+          <p className="career-empty">Temporada organizada em etapas regionais, eventos internacionais e Majors. Os eventos passados ficam no calendário; o mês atual fica destacado.</p>
+          {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
+            <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.format}{event.region ? ` · ${event.region}` : ""}</small><small>Apuramento: {event.qualification}</small></div>
+            <strong>{event.status === "completed" ? "CONCLUÍDO" : event.status === "current" ? "EM CURSO" : "POR DISPUTAR"}</strong>
+          </div>)}
+        </article>
+        <article className="career-data-card">
+          <span className="eyebrow">REGRAS OFICIAIS DO CIRCUITO</span><h2>Classificação e acesso</h2>
+          {circuitQualificationRules().map((rule,index)=><div className="career-record-row" key={index}><b>{index+1}.</b><small>{rule}</small></div>)}
+        </article>
+        <article className="career-data-card career-data-wide">
+          <span className="eyebrow">RANKING DE CLUBES · ÉPOCA ATUAL</span><h2>Classificação internacional</h2>
+          {rankCircuitClubs(transferState.internationalSeasonClubRecords).map((club,index)=><div className="career-record-row" key={club.teamName}><div><b>#{index+1} · {club.teamName}</b><small>{club.region} · {club.matches} jogos · {club.wins}V / {club.draws}E / {club.losses}D</small></div><strong>{club.points} PTS</strong></div>)}
+          {!Object.keys(transferState.internationalSeasonClubRecords ?? {}).length && <p className="career-empty">O ranking será preenchido pelos resultados dos encontros internacionais oficiais desta época.</p>}
+        </article>
+      </div>}
       {careerSection === "champions" && <div className="career-data-grid"><article className="career-data-card career-data-wide"><span className="eyebrow">PALMARÉS DA ORGANIZAÇÃO</span><h2>Campeões por temporada · {championRecords.length}</h2>{championRecords.slice().sort((a,b)=>b.season-a.season).map(record=><div className="career-record-row" key={record.season}><div><b>{record.teamName}</b><small>Época {record.season} · {record.region ?? "Região não registada"}</small></div><strong>CAMPEÃO</strong></div>)}{!championRecords.length && <p className="career-empty">Ainda não existe um campeão internacional registado. Os vencedores serão arquivados automaticamente no fim de cada torneio.</p>}</article><article className="career-data-card"><span className="eyebrow">PRÉMIOS DO ÚLTIMO TORNEIO</span><h2>Distribuição financeira</h2>{(transferState.internationalTournament?.prizeAwards ?? []).map(award=><div className="career-record-row" key={award.teamName}><b>{award.teamName}</b><strong>$ {award.amount.toLocaleString("en-US")}</strong></div>)}{!transferState.internationalTournament?.prizeAwards?.length && <p className="career-empty">Os prémios serão apresentados após a final.</p>}</article></div>}
       {careerSection === "faceit" && <div className="career-data-card"><h2>Lista FACEIT · {faceitProspects.length}</h2><input className="career-search" value={faceitFilter} onChange={event=>setFaceitFilter(event.target.value)} placeholder="Pesquisar jogador..."/>{faceitProspects.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"prospect"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.age} anos · {player.region} · {player.affiliationTeam ? "Ligação: "+player.affiliationTeam : "Independente"} · Scouting {player.scouting}%</small></div><strong>OVR {playerOverallLabel(player)} · POT {player.potential} ↗</strong></button>)}</div>}
       {careerSection === "ranked" && <div className="career-data-card"><h2>Lista Ranked · {rankedProspects.length}</h2><input className="career-search" value={rankedFilter} onChange={event=>setRankedFilter(event.target.value)} placeholder="Pesquisar jogador..."/>{rankedProspects.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"prospect"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.age} anos · {player.region} · {player.affiliationTeam ? "Ligação: "+player.affiliationTeam : "Independente"} · Scouting {player.scouting}%</small></div><strong>OVR {playerOverallLabel(player)} · POT {player.potential} ↗</strong></button>)}</div>}
