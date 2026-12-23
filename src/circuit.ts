@@ -69,6 +69,8 @@ export function circuitQualificationRules(): string[] {
     "Ranking de clubes: 3 pontos por vitória, 1 por empate e 0 por derrota em jogos internacionais oficiais.",
     "Desempates implementados: pontos, vitórias, taxa de vitórias e nome do clube; a diferença de mapas e o confronto direto ficam reservados para a próxima camada estatística.",
     "Formato internacional: os melhores cabeças de série recebem bye quando há mais de 8 equipas; restantes disputam a ronda preliminar até à final.",
+    "Eventos regionais de desenvolvimento têm pontuação e prémios inferiores, qualificadores abertos e prioridade para equipas abaixo do topo do ranking regional.",
+    "Os resultados em eventos regionais ajudam a subir no ranking e podem desbloquear convites ou qualificadores de eventos internacionais; não garantem convites diretos para Majors.",
   ];
 }
 
