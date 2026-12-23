@@ -3,9 +3,9 @@ export type SensoryEnemy = { x: number; y: number; moving: boolean; sprinting?: 
 export type PerceptionResult = { detected: boolean; channel: "visual" | "audio" | "none"; confidence: number; distance: number; bearing: number; estimatedPosition: [number, number] };
 export type DefensiveReaction = "hold-angle" | "reposition" | "retreat" | "rotate" | "investigate";
 /** Segmento de obstáculo no plano tático 2D; pode representar paredes e estruturas sólidas. */
-export type PerceptionObstacle = { from: [number, number]; to: [number, number] };
+export type PerceptionObstacle = Pick<TacticalObstacle, "from" | "to">;
 
-import { intersectSegments2D } from "./geometry";
+import { segmentBlockedByObstacles, type TacticalObstacle } from "./geometry";
 
 
 /** Interseção inclusiva: tocar uma parede também interrompe a linha de visão. */
@@ -13,7 +13,7 @@ export function segmentsBlockLineOfSight(
   sightFrom: [number, number], sightTo: [number, number], obstacle: PerceptionObstacle,
 ): boolean {
   // A mesma primitiva é reutilizada pelo cálculo de colisões de granadas.
-  return intersectSegments2D(sightFrom, sightTo, obstacle.from, obstacle.to) !== null;
+  return segmentBlockedByObstacles(sightFrom, sightTo, [obstacle]);
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
@@ -35,8 +35,9 @@ export function evaluateEnemyPerception(input: {
   const bearing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
   const inFov = angleDelta(bearing, observer.facing) <= 58;
   const sameLevel = observer.level === undefined || enemy.level === undefined || observer.level === enemy.level;
-  const lineOfSight = sameLevel && (input.lineOfSight ?? !(input.obstacles ?? []).some(obstacle =>
-    segmentsBlockLineOfSight([observer.x, observer.y], [enemy.x, enemy.y], obstacle)));
+  const lineOfSight = sameLevel && (input.lineOfSight ?? !segmentBlockedByObstacles(
+    [observer.x, observer.y], [enemy.x, enemy.y], input.obstacles ?? [],
+  ));
   const visual = lineOfSight && !input.smokeObscured && inFov && distance <= observer.visionRange;
   const noise = clamp(enemy.noise ?? 0, 0, 1)
     + (enemy.moving ? 0.12 : 0)
