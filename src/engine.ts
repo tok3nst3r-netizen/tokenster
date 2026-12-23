@@ -479,6 +479,22 @@ export function burstRecoilAccuracyMultiplier(weaponId: string, consecutiveShotI
   return clamp(1 - Math.max(0, consecutiveShotIndex) * step, 0.42, 1);
 }
 
+/** Intervalo aproximado entre disparos por família de arma (ms); abstração leve, não cadência oficial por arma. */
+export function weaponFireIntervalMs(weaponId: string): number {
+  const id = weaponId.toLowerCase();
+  return /awp|ssg08|scar20|g3sg1/.test(id) ? 950
+    : /nova|xm1014|mag7|sawedoff/.test(id) ? 650
+      : /deagle|revolver/.test(id) ? 380
+        : /glock|usp|p250|five.?seven|tec.?9|cz75/.test(id) ? 180
+          : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 95 : 105;
+}
+
+/** Número máximo de tiros que cabem na janela do duelo, respeitando a cadência estimada. */
+export function shotsWithinFiringWindow(weaponId: string, windowMs = 1100, maxShots = 12): number {
+  if (windowMs <= 0 || maxShots <= 0) return 0;
+  return Math.min(maxShots, Math.floor(windowMs / weaponFireIntervalMs(weaponId)) + 1);
+}
+
 /** Penalização de precisão por distância, com alcances efetivos aproximados por categoria. */
 export function rangeAccuracyMultiplier(weaponId: string, distance: number): number {
   const id = weaponId.toLowerCase();
@@ -912,7 +928,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         : positions.defensiveReaction === "hold-angle" ? "stationary" : "moving";
       const movementFactor = movementAccuracyMultiplier(firingMovement);
       const rangeFactor = rangeAccuracyMultiplier(weaponId, positioning.distance);
-      for (let shot = 0; shot < 12 && !lethal; shot++) {
+      const firingWindowShots = shotsWithinFiringWindow(weaponId);\n      for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * burstRecoilAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
