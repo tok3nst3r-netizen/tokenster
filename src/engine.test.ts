@@ -62,7 +62,7 @@ describe("shot wall clearance", () => {
 
   it("treats a wall without height as fully opaque", () => {
     expect(canShotReachTarget([0, 0], [10, 0], 20, [
-      { from: [5, -5], to: [5, 5], height: undefined },
+      { from: [5, -5], to: [5, 5] },
     ])).toBe(false);
   });
 });
