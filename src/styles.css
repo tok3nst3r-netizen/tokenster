@@ -144,9 +144,9 @@
 .sound-modal{animation:sound-panel-in .28s cubic-bezier(.2,.8,.2,1) both}
 @keyframes sound-panel-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 .combat-transition{position:fixed;inset:0;z-index:1000;overflow:hidden;pointer-events:all;background:radial-gradient(ellipse at 50% 50%,rgba(27,39,47,.88),rgba(3,6,10,.98) 72%);animation:transition-darken 1.12s ease both}
-.transition-flash{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 18px 8px #fff,0 0 70px 28px #d9e8ef;transform:translate(-50%,-50%);animation:muzzle-flash .18s ease-out both}
-.transition-tracer{position:absolute;left:-15vw;top:50%;width:130vw;height:2px;transform:translateY(-50%) rotate(-7deg);transform-origin:left;background:linear-gradient(90deg,transparent 0%,#fff 42%,#ffe4a0 49%,#fff 51%,rgba(255,195,95,.65) 56%,transparent 100%);box-shadow:0 0 12px 3px rgba(255,208,125,.65);animation:tracer-shot .28s cubic-bezier(.1,.8,.2,1) both}
-.transition-impact{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%)}
+.transition-flash{position:absolute;left:var(--impact-x,50%);top:var(--impact-y,50%);width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 18px 8px #fff,0 0 70px 28px #d9e8ef;transform:translate(-50%,-50%);animation:muzzle-flash .18s ease-out both}
+.transition-tracer{position:absolute;left:-15vw;top:var(--impact-y,50%);width:130vw;height:2px;transform:translateY(-50%) rotate(-7deg);transform-origin:left;background:linear-gradient(90deg,transparent 0%,#fff 42%,#ffe4a0 49%,#fff 51%,rgba(255,195,95,.65) 56%,transparent 100%);box-shadow:0 0 12px 3px rgba(255,208,125,.65);animation:tracer-shot .28s cubic-bezier(.1,.8,.2,1) both}
+.transition-impact{position:absolute;left:var(--impact-x,50%);top:var(--impact-y,50%);width:10px;height:10px;transform:translate(-50%,-50%)}
 .transition-impact i{position:absolute;left:50%;top:50%;width:2px;height:30px;background:linear-gradient(#fff,#e9a85d,transparent);transform-origin:50% 0;animation:spark-burst .42s ease-out both}
 .transition-impact i:nth-child(2){transform:rotate(120deg);animation-delay:.025s}.transition-impact i:nth-child(3){transform:rotate(240deg);animation-delay:.05s}
 .transition-smoke{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;filter:blur(15px);opacity:0;animation:smoke-fill .92s .16s ease-out both}
