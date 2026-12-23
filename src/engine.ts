@@ -469,14 +469,39 @@ export function movementAccuracyMultiplier(state: FiringMovementState): number {
   return multipliers[state];
 }
 
-/** Penalização acumulada de precisão durante rajadas; aproximação genérica, não reproduz padrões de spray oficiais. */
-export function burstRecoilAccuracyMultiplier(weaponId: string, consecutiveShotIndex: number): number {
+function weaponRecoilStep(weaponId: string): number {
   const id = weaponId.toLowerCase();
-  const step = /awp|ssg08|scar20|g3sg1/.test(id) ? 0.045
+  return /awp|ssg08|scar20|g3sg1/.test(id) ? 0.045
     : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 0.032
       : /deagle|revolver|glock|usp/.test(id) ? 0.075
         : /nova|xm1014|mag7|sawedoff/.test(id) ? 0.04 : 0.055;
-  return clamp(1 - Math.max(0, consecutiveShotIndex) * step, 0.42, 1);
+}
+
+/** Penalização acumulada sem pausa entre disparos; aproximação genérica de spray. */
+export function burstRecoilAccuracyMultiplier(weaponId: string, consecutiveShotIndex: number): number {
+  return clamp(1 - Math.max(0, consecutiveShotIndex) * weaponRecoilStep(weaponId), 0.42, 1);
+}
+
+/** Precisão em rajadas curtas: parte do recuo é recuperada entre rajadas.
+ * recoveryRetention representa a fração de recuo que permanece após a pausa.
+ * Não reproduz padrões oficiais nem tempos exatos de recuperação do CS2.
+ */
+export function controlledBurstAccuracyMultiplier(
+  weaponId: string,
+  shotIndex: number,
+  burstSize = 3,
+  recoveryRetention = 0.35,
+): number {
+  if (shotIndex < 0) return 1;
+  const size = Math.max(1, Math.floor(burstSize));
+  const retention = clamp(recoveryRetention, 0, 1);
+  const step = weaponRecoilStep(weaponId);
+  const burstNumber = Math.floor(shotIndex / size);
+  const positionInBurst = shotIndex % size;
+  const retainedRecoil = retention === 1
+    ? step * size * burstNumber
+    : step * size * retention * (1 - Math.pow(retention, burstNumber)) / (1 - retention);
+  return clamp(1 - retainedRecoil - positionInBurst * step, 0.42, 1);
 }
 
 /** Intervalo aproximado entre disparos por família de arma (ms); abstração leve, não cadência oficial por arma. */
@@ -932,7 +957,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
-            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * burstRecoilAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) * movementFactor * rangeFactor * controlledBurstAccuracyMultiplier(weaponId, shot) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.02, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
