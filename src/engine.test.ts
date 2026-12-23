@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, resolveShotPenetration, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,19 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("disparos através de smoke", () => {
+  it("detecta quando a linha de tiro atravessa uma smoke ativa", () => {
+    expect(shotIntersectsSmoke([0, 0], [20, 0], [{ x: 10, y: 1, radius: 2, remainingSeconds: 8 }])).toBe(true);
+    expect(shotIntersectsSmoke([0, 0], [20, 0], [{ x: 10, y: 4, radius: 2, remainingSeconds: 8 }])).toBe(false);
+  });
+
+  it("ignora smokes expiradas e limita a precisão do fogo de supressão", () => {
+    expect(shotIntersectsSmoke([0, 0], [20, 0], [{ x: 10, y: 0, radius: 9, remainingSeconds: 0 }])).toBe(false);
+    expect(smokeSuppressionAccuracy(100)).toBeGreaterThan(smokeSuppressionAccuracy(20));
+    expect(smokeSuppressionAccuracy(100)).toBeLessThanOrEqual(0.24);
+  });
+});
 
 describe("coordinated team utility", () => {
   const players = starterTeam("Utility coordination").players;
