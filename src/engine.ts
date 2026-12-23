@@ -193,7 +193,7 @@ export function smokeSuppressionAccuracy(gamesense: number): number {
   return clamp(0.08 + clamp(gamesense, 0, 100) * 0.0016, 0.08, 0.24);
 }
 export type RoundVoiceEvent = { category: "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss"; speakerId: string; team: Side };
-export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string; damage?: number; wallsPenetrated?: number; throughSmoke?: boolean }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string; damage?: number; wallsPenetrated?: number; throughSmoke?: boolean; armorDamage?: number; armorRemaining?: number }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
 
 /** Interpolates consecutive simulation snapshots for smooth 2D replay rendering. */
 export function interpolateRoundVisualFrame(from: RoundVisualFrame, to: RoundVisualFrame, progress: number): RoundVisualFrame {
@@ -824,8 +824,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
       return [player.id, inventory?.armor ? 100 : 0] as const;
     }));
-    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
-    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
+    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number }[] = [];
+    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number }[] = [];
     // A durabilidade é partilhada pela equipa durante esta ronda e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
@@ -861,6 +861,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let totalDamage = 0;
+      let totalArmorDamage = 0;
       let lethal = false;
       // Sem contacto visual ou auditivo não há disparo informado. Som permite apenas
       // fogo de supressão impreciso; visão mantém a precisão normal do jogador.
@@ -880,7 +881,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
         const damage = armored.healthDamage;
         if (damage <= 0) continue;
-        if (armored.armorDamage > 0) armorDurability.set(victim.id, Math.max(0, (armorDurability.get(victim.id) ?? 0) - armored.armorDamage));
+        if (armored.armorDamage > 0) {
+          armorDurability.set(victim.id, Math.max(0, (armorDurability.get(victim.id) ?? 0) - armored.armorDamage));
+          totalArmorDamage += armored.armorDamage;
+        }
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
         health -= damage;
@@ -895,11 +899,11 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         lethal = health <= 0;
       }
       if (!lethal) {
-        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured });
+        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0 });
         return;
       }
       stats[killer.id].kills++;
-      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured });
+      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0 });
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
@@ -990,7 +994,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }
       if (victim) victim.alive = false;
       const shotTime = 89.5 + index * 2;
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke, armorDamage: duel.armorDamage, armorRemaining: duel.armorRemaining }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
     }
     for (const [index, impact] of nonLethalImpactEvents.entries()) {
       const shotTime = 100 + index * 0.5;
@@ -1006,7 +1010,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           from: [clamp(impact.attacker.x, 2, 98), clamp(impact.attacker.y, 2, 98)] as [number, number],
           to: [clamp(impact.defender.x, 2, 98), clamp(impact.defender.y, 2, 98)] as [number, number],
           weapon: attacker?.weapon ?? "arma", attackerId: impact.attackerId, victimId: impact.victimId,
-          damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke,
+          damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke, armorDamage: impact.armorDamage, armorRemaining: impact.armorRemaining,
         },
         bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
       } };
