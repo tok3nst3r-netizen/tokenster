@@ -288,7 +288,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -371,7 +371,23 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     position.x = clamp(position.x, 0, 100);
     position.y = clamp(position.y, 0, 100);
   }
-  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction, perception };
+  // O atacante também precisa de informação sensorial própria; não recebe automaticamente
+  // a informação do defensor. Obstáculos e pisos verticais são avaliados nos dois sentidos.
+  const attackerPerception = evaluateEnemyPerception({
+    observer: {
+      x: attack.x, y: attack.y, facing: attack.facing,
+      visionRange: 24, hearingRange: 38,
+      awareness: attacker.gamesense, reaction: attacker.consistency,
+      ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}),
+    },
+    enemy: {
+      x: defence.x, y: defence.y, moving: true, sprinting: side !== "T",
+      noise: side === "CT" ? 0.8 : 0.45,
+      ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}),
+    },
+    obstacles,
+  });
+  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction, perception, attackerPerception };
 }
 
 export type HitZone = "head" | "chest" | "stomach" | "legs";
@@ -792,9 +808,14 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let lethal = false;
+      // Sem contacto visual ou auditivo não há disparo informado. Som permite apenas
+      // fogo de supressão impreciso; visão mantém a precisão normal do jogador.
+      const sensoryAccuracyFactor = positions.attackerPerception.channel === "visual" ? 1
+        : positions.attackerPerception.channel === "audio" ? 0.28 : 0;
       for (let shot = 0; shot < 12 && !lethal; shot++) {
         stats[killer.id].shotsFired++;
-        if (!penetration.penetrated || Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
+        if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
+            Math.random() > clamp((calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus) * sensoryAccuracyFactor, 0.05, 0.97)) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
         const damage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, armorId) * penetration.damageMultiplier));
         if (damage <= 0) continue;
