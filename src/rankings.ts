@@ -1,5 +1,5 @@
 import type { MatchResult, Player, Team } from "./engine";
-import type { CircuitClubRecord, CircuitCompetition } from "./circuit";
+import { ANNUAL_CIRCUIT_EVENTS, type CircuitClubRecord, type CircuitCompetition } from "./circuit";
 
 export type HLTVPlayerMetrics = {
   playerId: string; name: string; role: Player["role"]; teamName: string;
@@ -64,10 +64,7 @@ export function rankHLTVTeams(records: Record<string,CircuitClubRecord>|undefine
   }).sort((a,b)=>b.rankScore-a.rankScore||b.points-a.points||a.teamName.localeCompare(b.teamName));
 }
 function eventPointsFor(eventId:string):number {
-  if(eventId.includes("world-finals")) return 750;
-  if(eventId.includes("summer-major")) return 500;
-  if(eventId.includes("spring-masters")) return 250;
-  return 100;
+  return ANNUAL_CIRCUIT_EVENTS.find(event => event.id === eventId)?.points ?? 0;
 }
 
 export function currentTeamPlayerEntries(team:Team, academy:Player[]=[]):Array<{player:Player;teamName:string}> {
