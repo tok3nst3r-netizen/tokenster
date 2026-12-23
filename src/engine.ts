@@ -40,6 +40,32 @@ export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boole
 
 export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; facing: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
 export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number; arcHeight?: number };
+
+/** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
+export type TacticalWall = { from: [number, number]; to: [number, number]; height: number };
+
+/**
+ * Verifica se o arco de uma granada ultrapassa todos os segmentos de parede atravessados.
+ * arcHeight representa a altura máxima do arco; a altura no ponto de cruzamento segue uma parábola.
+ */
+export function canGrenadeClearWalls(from: [number, number], to: [number, number], arcHeight: number, walls: TacticalWall[]): boolean {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  for (const wall of walls) {
+    const wx = wall.to[0] - wall.from[0];
+    const wy = wall.to[1] - wall.from[1];
+    const denominator = dx * wy - dy * wx;
+    if (Math.abs(denominator) < 1e-8) continue;
+    const ox = wall.from[0] - from[0];
+    const oy = wall.from[1] - from[1];
+    const travel = (ox * wy - oy * wx) / denominator;
+    const alongWall = (ox * dy - oy * dx) / denominator;
+    if (travel < 0 || travel > 1 || alongWall < 0 || alongWall > 1) continue;
+    const heightAtWall = Math.max(0, 4 * Math.max(0, arcHeight) * travel * (1 - travel));
+    if (heightAtWall <= Math.max(0, wall.height)) return false;
+  }
+  return true;
+}
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
 
