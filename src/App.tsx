@@ -3,7 +3,7 @@ import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy
 import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
 import type { BuyStrategy } from "./economy";
-import { buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
+import { applyCircuitPoints, buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
@@ -742,7 +742,7 @@ export default function App() {
         </article>
         <article className="career-data-card career-data-wide">
           <span className="eyebrow">RANKING DE CLUBES · ÉPOCA ATUAL</span><h2>Classificação internacional</h2>
-          {rankCircuitClubs(transferState.internationalSeasonClubRecords).map((club,index)=><div className="career-record-row" key={club.teamName}><div><b>#{index+1} · {club.teamName}</b><small>{club.region} · {club.matches} jogos · {club.wins}V / {club.draws}E / {club.losses}D</small></div><strong>{club.points} PTS</strong></div>)}
+          {rankCircuitClubs(applyCircuitPoints(transferState.internationalSeasonClubRecords, transferState.circuitCompetitions, clock.season)).map((club,index)=><div className="career-record-row" key={club.teamName}><div><b>#{index+1} · {club.teamName}</b><small>{club.region} · {club.matches} jogos · {club.wins}V / {club.draws}E / {club.losses}D</small></div><strong>{club.points} PTS</strong></div>)}
           {!Object.keys(transferState.internationalSeasonClubRecords ?? {}).length && <p className="career-empty">O ranking será preenchido pelos resultados dos encontros internacionais oficiais desta época.</p>}
         </article>
       </div>}
