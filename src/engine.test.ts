@@ -42,6 +42,9 @@ describe("distribuição de zonas atingidas", () => {
     expect(hitZoneWeights(0, "ak47")[0]).toBeGreaterThanOrEqual(0.08);
     expect(hitZoneWeights(100, "ak47")[0]).toBeLessThanOrEqual(0.3);
     expect(hitZoneWeights(100, "ak47").every(weight => weight >= 0)).toBe(true);
+    expect(hitZoneWeights(80, "ak47", "moving")[0]).toBeLessThan(hitZoneWeights(80, "ak47", "stationary")[0]);
+    expect(hitZoneWeights(80, "ak47", "sprinting")[0]).toBeLessThan(hitZoneWeights(80, "ak47", "moving")[0]);
+    expect(hitZoneWeights(80, "ak47", "crouched")[0]).toBeGreaterThan(hitZoneWeights(80, "ak47", "stationary")[0]);
   });
 });
 
