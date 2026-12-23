@@ -131,6 +131,13 @@ describe("precisão efetiva integrada no combate", () => {
     expect(stationary).toBeGreaterThan(audioOnly);
   });
 
+  it("reduz a precisão enquanto o atacante recupera mobilidade após dano", () => {
+    const healthy = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0);
+    const injured = calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0, 1, 0, 0.72);
+    expect(injured).toBeCloseTo(healthy * 0.72, 5);
+    expect(calculateEffectiveShotAccuracy(80, 80, "ak47", "stationary", 10, 0, 1, 0, 1.4)).toBeCloseTo(healthy, 5);
+  });
+
   it("mantém limites e recompensa consistência na recuperação de rajadas", () => {
     const low = calculateEffectiveShotAccuracy(50, 40, "ak47", "moving", 30, 6);
     const high = calculateEffectiveShotAccuracy(50, 95, "ak47", "moving", 30, 6);
