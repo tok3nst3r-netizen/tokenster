@@ -78,10 +78,12 @@ export function buildCircuitCompetition(
   const cap = event.tier === "major" ? 16 : event.tier === "international" ? 12 : 8;
   const participants = ranked.slice(0, cap);
   const fixtures: CircuitFixture[] = [];
-  for (let i = 0; i + 1 < participants.length; i += 2) {
-    fixtures.push({ id: `${event.id}-s${season}-r1-${i / 2 + 1}`, round: 1, homeTeam: participants[i].teamName, awayTeam: participants[participants.length - 1 - i], status: "scheduled" });
+  for (let i = 0; i < Math.floor(participants.length / 2); i++) {
+    fixtures.push({ id: `${event.id}-s${season}-r1-${i + 1}`, round: 1, homeTeam: participants[i].teamName, awayTeam: participants[participants.length - 1 - i].teamName, status: "scheduled" });
   }
-  return { eventId: event.id, season, participants, fixtures, completedFixtures: [], pointsAwarded: {} };
+  const byeClub = participants.length % 2 ? participants[Math.floor(participants.length / 2)] : undefined;
+  const completedFixtures: CircuitFixture[] = byeClub ? [{ id: `${event.id}-s${season}-r1-bye`, round: 1, homeTeam: byeClub.teamName, awayTeam: byeClub.teamName, status: "completed", winner: byeClub.teamName, score: [0, 0] }] : [];
+  return { eventId: event.id, season, participants, fixtures, completedFixtures, pointsAwarded: {}, ...(participants.length === 1 ? { champion: participants[0].teamName, pointsAwarded: { [participants[0].teamName]: event.points } } : {}) };
 }
 
 export function simulateCircuitFixture(competition: CircuitCompetition, fixtureId: string): CircuitCompetition {
