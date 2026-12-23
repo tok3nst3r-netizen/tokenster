@@ -55,8 +55,9 @@ export function getPlayerVoiceProfile(speakerId: string, availableVoiceNames: st
 export function playVoiceCallout(callout: VoiceCallout, options: VoicePlaybackOptions): boolean {
   if (!options.enabled || typeof window === "undefined" || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return false;
   const now = Date.now();
-  if (now - (options.cooldowns.get(callout.category) ?? 0) < callout.cooldownMs) return false;
-  options.cooldowns.set(callout.category, now);
+  const cooldownKey = `${options.speakerId ?? "team-default"}:${callout.category}`;
+  if (now - (options.cooldowns.get(cooldownKey) ?? 0) < callout.cooldownMs) return false;
+  options.cooldowns.set(cooldownKey, now);
   const utterance = new SpeechSynthesisUtterance(callout.text);
   utterance.lang = options.language ?? "pt-PT";
   utterance.volume = Math.max(0, Math.min(1, options.volume));
