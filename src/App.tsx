@@ -70,6 +70,7 @@ export default function App() {
   const [transitionLabel, setTransitionLabel] = useState("A ENTRAR NA ARENA");
   const [transitionOrigin, setTransitionOrigin] = useState({ x: 0, y: 0 });
   const menuAudioContextRef = useRef<AudioContext | null>(null);
+  const effectsAudioContextRef = useRef<AudioContext | null>(null);
   const menuAmbienceGainRef = useRef<GainNode | null>(null);
   const voiceCooldowns = useRef(new Map<string, number>());
   useEffect(() => {
@@ -113,21 +114,43 @@ export default function App() {
   const playMenuTransitionSound = () => {
     const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass || masterVolume <= 0) return;
-    const context = new AudioContextClass();
-    const master = context.createGain(); master.gain.value = masterVolume * 0.42; master.connect(context.destination);
-    const shot = context.createOscillator(); const shotGain = context.createGain();
-    shot.type = "sawtooth"; shot.frequency.setValueAtTime(145, context.currentTime); shot.frequency.exponentialRampToValueAtTime(38, context.currentTime + 0.16);
-    shotGain.gain.setValueAtTime(0.0001, context.currentTime); shotGain.gain.exponentialRampToValueAtTime(0.34, context.currentTime + 0.008); shotGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.19);
-    shot.connect(shotGain); shotGain.connect(master); shot.start(); shot.stop(context.currentTime + 0.2);
-    const length = Math.floor(context.sampleRate * 0.72);
+    let context = menuAudioContextRef.current;
+    if (!context || context.state === "closed") {
+      context = new AudioContextClass();
+      menuAudioContextRef.current = context;
+    }
+    const now = context.currentTime;
+    const shot = context.createOscillator();
+    const shotGain = context.createGain();
+    const output = context.createGain();
+    output.gain.value = masterVolume * 0.32;
+    output.connect(context.destination);
+    shot.type = "sawtooth";
+    shot.frequency.setValueAtTime(145, now);
+    shot.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    shotGain.gain.setValueAtTime(0.0001, now);
+    shotGain.gain.exponentialRampToValueAtTime(0.28, now + 0.008);
+    shotGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+    shot.connect(shotGain); shotGain.connect(output);
+    shot.start(now); shot.stop(now + 0.18);
+    // Short, low-cost noise burst: 0.24 s instead of allocating a long ambience buffer.
+    const length = Math.floor(context.sampleRate * 0.24);
     const buffer = context.createBuffer(1, length, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
-    const noise = context.createBufferSource(); noise.buffer = buffer;
-    const filter = context.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.setValueAtTime(1800, context.currentTime); filter.frequency.exponentialRampToValueAtTime(240, context.currentTime + 0.62);
-    const smokeGain = context.createGain(); smokeGain.gain.setValueAtTime(0.0001, context.currentTime + 0.12); smokeGain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.24); smokeGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.72);
-    noise.connect(filter); filter.connect(smokeGain); smokeGain.connect(master); noise.start(context.currentTime + 0.12); noise.stop(context.currentTime + 0.73);
-    noise.onended = () => { void context.close().catch(() => undefined); };
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const noise = context.createBufferSource();
+    noise.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1500, now);
+    filter.frequency.exponentialRampToValueAtTime(260, now + 0.23);
+    const smokeGain = context.createGain();
+    smokeGain.gain.setValueAtTime(0.0001, now + 0.07);
+    smokeGain.gain.exponentialRampToValueAtTime(0.12, now + 0.11);
+    smokeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    noise.connect(filter); filter.connect(smokeGain); smokeGain.connect(output);
+    noise.start(now + 0.06); noise.stop(now + 0.25);
+    noise.onended = () => { output.disconnect(); };
     void context.resume().catch(() => undefined);
   };
   const transitionTo = (target: "menu" | "game" | "sound" | "new", source?: HTMLElement) => {
@@ -155,6 +178,13 @@ export default function App() {
       menuAudioContextRef.current = null; menuAmbienceGainRef.current = null;
     }
   }, [screen, masterVolume]);
+  useEffect(() => () => {
+    const menuContext = menuAudioContextRef.current;
+    const effectsContext = effectsAudioContextRef.current;
+    if (menuContext && menuContext.state !== "closed") void menuContext.close().catch(() => undefined);
+    if (effectsContext && effectsContext.state !== "closed") void effectsContext.close().catch(() => undefined);
+  }, []);
+
   const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
@@ -209,7 +239,11 @@ export default function App() {
     if (!gameEffectsEnabled || !event || masterVolume <= 0 || typeof window === "undefined") return;
     const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
-    const context = new AudioContextClass();
+    let context = effectsAudioContextRef.current;
+    if (!context || context.state === "closed") {
+      context = new AudioContextClass();
+      effectsAudioContextRef.current = context;
+    }
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const now = context.currentTime;
@@ -221,7 +255,7 @@ export default function App() {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
     oscillator.connect(gain); gain.connect(context.destination);
     oscillator.start(now); oscillator.stop(now + 0.19);
-    oscillator.onended = () => { void context.close(); };
+
   }, [visualFrame?.voiceEvent, gameEffectsEnabled, masterVolume]);
   useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
