@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,23 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("grenade wall clearance", () => {
+  const wall = { from: [5, -5] as [number, number], to: [5, 5] as [number, number], height: 4 };
+
+  it("allows a high grenade arc to pass over a wall", () => {
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 8, [wall])).toBe(true);
+  });
+
+  it("blocks a low grenade arc at a wall", () => {
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 3, [wall])).toBe(false);
+  });
+
+  it("does not collide with walls the throw path does not cross", () => {
+    const distantWall = { from: [5, 8] as [number, number], to: [5, 12] as [number, number], height: 20 };
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 2, [distantWall])).toBe(true);
+  });
+});
 
 describe("interpolateRoundVisualFrame", () => {
   it("smoothly interpolates player coordinates and the shortest facing rotation", () => {
