@@ -1019,6 +1019,13 @@ describe("recuperação de mobilidade após dano", () => {
     expect(activeMobilityMultiplier({ multiplier: -0.5, untilTick: 10 }, 10)).toBe(0);
   });
 
+  it("mede a recuperação em segundos simulados, não em quantidade de disparos", () => {
+    const afterImpact = applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 40, 90);
+    expect(activeMobilityMultiplier(afterImpact, 92)).toBeCloseTo(0.888, 3);
+    expect(activeMobilityMultiplier(afterImpact, 126)).toBeCloseTo(0.888, 3);
+    expect(activeMobilityMultiplier(afterImpact, 127)).toBe(1);
+  });
+
   it("acumula impactos e prolonga a recuperação sem recuperar de estados expirados", () => {
     const firstImpact = applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 30, 10);
     expect(firstImpact.multiplier).toBeCloseTo(0.916, 3);
