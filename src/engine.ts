@@ -3,7 +3,7 @@ import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKil
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 import { MAP_DATA, getNukeFloor } from "./mapData";
 import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction, type PerceptionObstacle, type PerceptionResult } from "./perception";
-import { intersectSegments2D } from "./geometry";
+import { intersectSegments2D, segmentBlockedByObstacles, type TacticalObstacle } from "./geometry";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -90,7 +90,7 @@ export function buildCoordinatedUtilityPlan(players: Player[], inventories: Reco
 }
 
 /** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
-export type TacticalWall = { from: [number, number]; to: [number, number]; height: number };
+export type TacticalWall = TacticalObstacle & { height: number };
 
 /**
  * Verifica se o arco de uma granada ultrapassa todos os segmentos de parede atravessados.
@@ -109,6 +109,13 @@ export function canGrenadeClearWalls(from: [number, number], to: [number, number
   }
   return true;
 }
+/** Bloqueio de tiro por cobertura: altura constante simplificada em relação ao plano 2D. */
+export function canShotReachTarget(
+  from: [number, number], to: [number, number], shotHeight: number, walls: TacticalWall[],
+): boolean {
+  return !segmentBlockedByObstacles(from, to, walls, Math.max(0, shotHeight));
+}
+
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVoiceEvent = { category: "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss"; speakerId: string; team: Side };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
