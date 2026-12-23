@@ -112,7 +112,18 @@ export function resolveShotPenetration(
   const crossings = walls.flatMap(wall => {
     const hit = intersectSegments2D(from, to, wall.from, wall.to);
     if (!hit || (wall.height !== undefined && wall.height < shotHeight)) return [];
-    return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2 }];
+    const shotX = to[0] - from[0];
+    const shotY = to[1] - from[1];
+    const wallX = wall.to[0] - wall.from[0];
+    const wallY = wall.to[1] - wall.from[1];
+    const shotLength = Math.hypot(shotX, shotY);
+    const wallLength = Math.hypot(wallX, wallY);
+    // |cross| mede o seno do ângulo entre trajetória e parede:
+    // 1 = impacto perpendicular; próximo de 0 = raspão quase paralelo.
+    const incidence = shotLength > 0 && wallLength > 0
+      ? Math.abs(shotX * wallY - shotY * wallX) / (shotLength * wallLength)
+      : 1;
+    return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2, incidence }];
   }).sort((a, b) => a.t - b.t);
   // Unknown wall height is not safe to treat as a thin, penetrable surface.
   // Keep the result conservative until sourced geometry provides its dimensions.
@@ -121,9 +132,12 @@ export function resolveShotPenetration(
   }
   let remainingPower = weaponPower;
   let wallsPenetrated = 0;
-  for (const { wall } of crossings) {
+  for (const { wall, incidence } of crossings) {
     const material = wall.material ?? "concrete";
-    const cost = resistance[material] * Math.max(0.25, wall.thickness ?? 1);
+    // Ângulo rasante aumenta a espessura efetiva atravessada. O limite evita
+    // divisões extremas; é uma aproximação 2D até existir geometria 3D calibrada.
+    const angleFactor = 1 / Math.max(0.15, incidence);
+    const cost = resistance[material] * Math.max(0.25, wall.thickness ?? 1) * angleFactor;
     if (remainingPower <= cost) return { penetrated: false, damageMultiplier: 0, wallsPenetrated, remainingPower: 0 };
     remainingPower -= cost;
     wallsPenetrated++;
