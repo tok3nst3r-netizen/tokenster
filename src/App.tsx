@@ -420,7 +420,7 @@ export default function App() {
 
 
     <nav className="career-nav" aria-label="Menu da carreira">
-      {[
+      {([
         ["overview","Visão geral"],["champions","Campeões"],["faceit","FACEIT"],["ranked","Ranked"],["players","Jogadores"],["teams","Equipas"],["finances","Finanças"],["history","Histórico"],["season","Planeamento da temporada"]
       ] as const).map(([id,label]) => <button key={id} className={careerSection === id ? "career-nav-active" : ""} onClick={() => setCareerSection(id)}>{label}</button>)}
     </nav>
