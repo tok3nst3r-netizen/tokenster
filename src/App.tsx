@@ -7,7 +7,7 @@ import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createIn
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
-import { inferVoiceCallout, playVoiceCallout } from "./voiceComms";
+import { getVoiceCallout, inferVoiceCallout, playVoiceCallout } from "./voiceComms";
 import { agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
@@ -103,10 +103,15 @@ export default function App() {
   }, [selectedListing?.id, selectedListing?.source, conversationHistory]);
 
   useEffect(() => {
-    if (!voiceCommsEnabled || !visualFrame?.message) return;
-    const callout = inferVoiceCallout(visualFrame.message);
-    if (callout) playVoiceCallout(callout, { enabled: true, volume: 0.72, language: "pt-PT", cooldowns: voiceCooldowns.current });
-  }, [visualFrame?.message, voiceCommsEnabled]);
+    if (!voiceCommsEnabled || !visualFrame) return;
+    const event = visualFrame.voiceEvent;
+    const callout = event ? getVoiceCallout(event.category) : inferVoiceCallout(visualFrame.message);
+    if (callout) playVoiceCallout(callout, {
+      enabled: true, volume: 0.72, language: "pt-PT",
+      speakerId: event?.speakerId ?? "team-default",
+      cooldowns: voiceCooldowns.current,
+    });
+  }, [visualFrame?.message, visualFrame?.voiceEvent, voiceCommsEnabled]);
   useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
     const current = visualFrames[visualIndex];
