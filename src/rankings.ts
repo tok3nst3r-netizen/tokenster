@@ -17,7 +17,6 @@ const average = (n:number,d:number) => d ? n/d : 0;
 /** HLTV-inspired player leaderboard. Match ratings and round totals come from actual career match records. */
 export function rankHLTVPlayers(history: MatchResult[], players: Array<{player:Player;teamName:string}>, limit=50): HLTVPlayerMetrics[] {
   const totals = new Map<string, {name:string;role:Player["role"];teamName:string;maps:number;rounds:number;kills:number;deaths:number;assists:number;damage:number;headshots:number;shotsFired:number;shotsHit:number;ratingSum:number;ratingWeight:number}>();
-  const roster = new Map(players.map(({player,teamName})=>[player.id,{player,teamName}]));
   history.slice(-30).forEach((match,mapIndex) => {
     const rounds = Math.max(1,match.rounds.length);
     for (const team of [match.home,match.away]) for (const player of team.players) {
