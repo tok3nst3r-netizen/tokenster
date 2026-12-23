@@ -175,6 +175,28 @@ describe("simulateMatch", () => {
     }
   });
 
+  it("uses tactical wall geometry to downgrade a visual duel to uncertain audio", () => {
+    const [attacker, defender] = starterTeam("Wall-aware duel").players;
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const clear = createDuelPositions("Mirage", "CT", "A", attacker, defender);
+      const dx = clear.defender.x - clear.attacker.x;
+      const dy = clear.defender.y - clear.attacker.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const midX = (clear.attacker.x + clear.defender.x) / 2;
+      const midY = (clear.attacker.y + clear.defender.y) / 2;
+      const wall = {
+        from: [midX - (dy / length) * 8, midY + (dx / length) * 8] as [number, number],
+        to: [midX + (dy / length) * 8, midY - (dx / length) * 8] as [number, number],
+      };
+      const blocked = createDuelPositions("Mirage", "CT", "A", attacker, defender, 1, 1, [wall]);
+      expect(clear.perception.channel).toBe("visual");
+      expect(blocked.perception.channel).toBe("audio");
+      expect(blocked.perception.confidence).toBeLessThan(clear.perception.confidence);
+    } finally {
+      random.mockRestore();
+    }
+  });
   it("assigns map-specific support positions for all teammates during a duel", () => {
     for (const map of MAPS) {
       for (const side of ["T", "CT"] as const) {
