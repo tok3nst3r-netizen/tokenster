@@ -26,4 +26,28 @@ describe("annual competitive circuit", () => {
     });
     expect(ranked.map(club => club.teamName)).toEqual(["Alpha", "Beta", "Gamma"]);
   });
+  it("builds a seeded bracket, grants odd-field byes and resolves a champion", () => {
+    const records = Object.fromEntries(Array.from({ length: 5 }, (_, index) => {
+      const teamName = `Club ${index + 1}`;
+      return [teamName, { teamName, region: "Iberia" as const, matches: 8, wins: 6 - Math.floor(index / 2), draws: 0, losses: 2 + Math.floor(index / 2), points: 18 - index * 3, rating: 70 - index }];
+    }));
+    const event = ANNUAL_CIRCUIT_EVENTS.find(item => item.id === "s1-iberia")!;
+    let competition = buildCircuitCompetition(event, 3, records);
+    expect(competition.participants).toHaveLength(5);
+    expect(competition.fixtures).toHaveLength(2);
+    expect(competition.completedFixtures).toHaveLength(1);
+    while (competition.fixtures.length) competition = simulateCircuitFixture(competition, competition.fixtures[0].id);
+    expect(competition.champion).toBeTruthy();
+    expect(competition.pointsAwarded[competition.champion!]).toBe(100);
+  });
+
+  it("adds tournament points only to the matching season ranking", () => {
+    const records = { a: { teamName: "Alpha", region: "Iberia" as const, matches: 4, wins: 3, draws: 0, losses: 1, points: 9 } };
+    const competitions = {
+      old: { eventId: "summer-major", season: 1, participants: [], fixtures: [], completedFixtures: [], champion: "Alpha", pointsAwarded: { Alpha: 500 } },
+      current: { eventId: "spring-masters", season: 2, participants: [], fixtures: [], completedFixtures: [], champion: "Alpha", pointsAwarded: { Alpha: 250 } },
+    };
+    expect(applyCircuitPoints(records, competitions, 2).a.points).toBe(259);
+    expect(applyCircuitPoints(records, competitions).a.points).toBe(759);
+  });
 });
