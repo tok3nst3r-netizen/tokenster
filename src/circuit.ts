@@ -113,7 +113,7 @@ export function buildCircuitCompetition(
   const ranked = rankCircuitClubs(records).filter(club => club.matches > 0 && (!event.region || club.region === event.region));
   const cap = event.tier === "major" ? 16 : event.tier === "international" ? 12 : 16;
   // Development events prioritize the lower half of the regional table so elite clubs do not monopolize entry.
-  const eligible = event.tier === "regional" && ranked.length > cap ? ranked.slice(Math.floor(ranked.length / 2)) : ranked;
+  const eligible = event.tier === "regional" && ranked.length > 8 ? ranked.slice(Math.floor(ranked.length / 2)) : ranked;
   const participants = eligible.slice(0, cap);
   const fixtures: CircuitFixture[] = [];
   for (let i = 0; i < Math.floor(participants.length / 2); i++) {
