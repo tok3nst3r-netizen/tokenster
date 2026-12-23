@@ -288,9 +288,9 @@ export default function App() {
         <div className="main-menu-brand"><Crosshair size={34}/><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
         <div className="main-menu-title"><span>CONSTRÓI A TUA DINASTIA</span><h1>O TEU JOGO.<br/><em>A TUA EQUIPA.</em></h1><p>Gere talento. Prepara estratégias. Domina a competição.</p></div>
         <nav className="main-menu-actions" aria-label="Menu principal">
-          <button className="main-menu-primary" onClick={() => { if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); } }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
-          <button disabled={!savedCareer} onClick={() => setScreen("game")}><Activity size={17}/> CARREGAR JOGO GUARDADO</button>
-          <button onClick={() => setSoundSettingsOpen(true)}><Shield size={17}/> OPÇÕES DE SOM</button>
+          <button className="main-menu-primary" onClick={() => { void menuMusicRef.current?.play().catch(() => undefined); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); } }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
+          <button disabled={!savedCareer} onClick={() => { setScreen("game"); }}><Activity size={17}/> CARREGAR JOGO GUARDADO</button>
+          <button onClick={() => { void menuMusicRef.current?.play().catch(() => undefined); setSoundSettingsOpen(true); }}><Shield size={17}/> OPÇÕES DE SOM</button>
           <button onClick={() => window.close()}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
         </nav>
         <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>COUNTER-STRIKE MANAGEMENT EXPERIENCE</span></div>
