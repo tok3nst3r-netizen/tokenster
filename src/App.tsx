@@ -108,8 +108,7 @@ export default function App() {
   const playMenuTransitionSound = () => {
     const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass || masterVolume <= 0) return;
-    const context = menuAudioContextRef.current ?? new AudioContextClass();
-    menuAudioContextRef.current = context;
+    const context = new AudioContextClass();
     const master = context.createGain(); master.gain.value = masterVolume * 0.42; master.connect(context.destination);
     const shot = context.createOscillator(); const shotGain = context.createGain();
     shot.type = "sawtooth"; shot.frequency.setValueAtTime(145, context.currentTime); shot.frequency.exponentialRampToValueAtTime(38, context.currentTime + 0.16);
@@ -123,7 +122,7 @@ export default function App() {
     const filter = context.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.setValueAtTime(1800, context.currentTime); filter.frequency.exponentialRampToValueAtTime(240, context.currentTime + 0.62);
     const smokeGain = context.createGain(); smokeGain.gain.setValueAtTime(0.0001, context.currentTime + 0.12); smokeGain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.24); smokeGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.72);
     noise.connect(filter); filter.connect(smokeGain); smokeGain.connect(master); noise.start(context.currentTime + 0.12); noise.stop(context.currentTime + 0.73);
-    noise.onended = () => { void context.close(); if (menuAudioContextRef.current === context) menuAudioContextRef.current = null; };
+    noise.onended = () => { void context.close().catch(() => undefined); };
     void context.resume().catch(() => undefined);
   };
   const transitionTo = (target: "menu" | "game" | "sound" | "new") => {
