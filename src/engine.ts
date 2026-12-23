@@ -143,6 +143,18 @@ function updateFacingFromMovement(player: TacticalMapPlayer, previousX: number, 
   if (Math.hypot(dx, dy) > 0.02) player.facing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
 }
 
+/** Calcula pontos de apoio por jogador para que a equipa continue a reagir durante os duelos. */
+export function calculateSupportMovementTarget(map: string, side: Side, lane: "A" | "B" | "mid", playerIndex: number): [number, number] {
+  const profile = MAP_DATA[map] ?? MAP_DATA.Mirage;
+  const anchor = side === "T"
+    ? profile.routes[lane][profile.routes[lane].length - 1] ?? profile.sites[lane === "mid" ? "A" : lane]
+    : lane === "mid" ? profile.mid : profile.sites[lane];
+  const slot = ((playerIndex % 5) - 2);
+  const spreadX = side === "T" ? -slot * 1.15 : slot * 1.15;
+  const spreadY = side === "T" ? Math.abs(slot) * 0.65 : -Math.abs(slot) * 0.65;
+  return [clamp(anchor[0] + spreadX, 1, 99), clamp(anchor[1] + spreadY, 1, 99)];
+}
+
 /** Mede surpresa de flanco e exposição com base na geometria e orientação dos jogadores. */
 export function calculatePositioningAdvantage(attacker: TacticalPosition, defender: TacticalPosition): { distance: number; behindAngle: number; isBehind: boolean; surprise: number } {
   const distance = distance2D(attacker, defender);
@@ -686,6 +698,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       }));
       for (let movementTick = 1; movementTick <= 2; movementTick++) {
         const progress = movementTick / 2;
+        const duelPlayerIds = new Set(movementStarts.map(movement => movement.player?.id).filter(Boolean));
         for (const movement of movementStarts) {
           const { player } = movement;
           if (!player || !player.alive) continue;
@@ -695,13 +708,24 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
           player.y = movement.startY + (movement.targetY - movement.startY) * progress;
           updateFacingFromMovement(player, previousX, previousY);
         }
+        // Os oito jogadores que não estão no duelo também ajustam posições e ângulos durante a jogada.
+        for (const player of visualPlayers) {
+          if (!player.alive || duelPlayerIds.has(player.id)) continue;
+          const playerIndex = allPlayers.findIndex(member => member.id === player.id);
+          const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex);
+          const previousX = player.x;
+          const previousY = player.y;
+          player.x += (targetX - player.x) * 0.12;
+          player.y += (targetY - player.y) * 0.12;
+          updateFacingFromMovement(player, previousX, previousY);
+        }
         const movementTime = 88 + index * 2 + movementTick * 0.5;
         yield { type: "visual", frame: {
           round: roundNo, elapsedSeconds: movementTime,
           message: `${killer?.name ?? "Jogador"} e ${victim?.name ?? "adversário"} aproximam-se do confronto`,
-          players: visualPlayers.map(player => ({ ...player, carryingBomb: false })),
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })),
           effects: visibleEffects(movementTime),
-          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
+          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : visualBomb(),
         } };
       }
       if (victim) victim.alive = false;
