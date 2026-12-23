@@ -36,7 +36,16 @@ export function inferVoiceCallout(message: string): VoiceCallout | null {
   return null;
 }
 
-export type VoicePlaybackOptions = { enabled: boolean; volume: number; language?: string; rate?: number; cooldowns: Map<string, number> };
+export type VoicePlaybackOptions = { enabled: boolean; volume: number; language?: string; rate?: number; speakerId?: string; cooldowns: Map<string, number> };
+export type PlayerVoiceProfile = { pitch: number; rate: number; voiceName?: string };
+
+/** Perfil estável por jogador: pequenas diferenças de timbre/ritmo sem imitar vozes protegidas. */
+export function getPlayerVoiceProfile(speakerId: string, availableVoiceNames: string[] = []): PlayerVoiceProfile {
+  let hash = 0;
+  for (const char of speakerId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const voiceName = availableVoiceNames.length ? availableVoiceNames[hash % availableVoiceNames.length] : undefined;
+  return { pitch: 0.82 + (hash % 37) / 100, rate: 0.94 + ((hash >>> 5) % 19) / 100, voiceName };
+}
 
 /**
  * Fallback de voz original via síntese do sistema. Não contém nem imita gravações
