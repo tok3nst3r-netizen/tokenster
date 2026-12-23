@@ -61,6 +61,20 @@ describe("grenade wall clearance", () => {
     const distantWall = { from: [5, 8] as [number, number], to: [5, 12] as [number, number], height: 20 };
     expect(canGrenadeClearWalls([0, 0], [10, 0], 2, [distantWall])).toBe(true);
   });
+  it("blocks a grenade path that runs along a low collinear wall", () => {
+    const alignedWall = { from: [2, 0] as [number, number], to: [8, 0] as [number, number], height: 2 };
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 4, [alignedWall])).toBe(false);
+  });
+
+  it("allows a high arc above a collinear wall when the whole overlap clears it", () => {
+    const alignedWall = { from: [4, 0] as [number, number], to: [6, 0] as [number, number], height: 5 };
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 12, [alignedWall])).toBe(true);
+  });
+
+  it("detects a wall crossing exactly at the throw path endpoint", () => {
+    const endpointWall = { from: [10, -2] as [number, number], to: [10, 2] as [number, number], height: 1 };
+    expect(canGrenadeClearWalls([0, 0], [10, 0], 2, [endpointWall])).toBe(false);
+  });
 });
 
 describe("interpolateRoundVisualFrame", () => {
