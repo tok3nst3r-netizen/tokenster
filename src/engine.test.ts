@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -56,6 +56,18 @@ describe("coordinated team utility", () => {
   it("does not schedule utility a team does not own", () => {
     const empty = Object.fromEntries(players.map(player => [player.id, { weapon: null, armor: null, utility: [] }]));
     expect(buildCoordinatedUtilityPlan(players, empty, "T", "B", [50, 50])).toEqual([]);
+  });
+});
+
+describe("durabilidade de armadura", () => {
+  it("aplica colete ao tronco e pernas, mas não protege a cabeça sem capacete", () => {
+    expect(resolveArmoredDamage(40, "chest", "kevlar", 100)).toEqual({ healthDamage: 20, armorDamage: 20 });
+    expect(resolveArmoredDamage(40, "head", "kevlar", 100)).toEqual({ healthDamage: 40, armorDamage: 0 });
+  });
+
+  it("desgasta a armadura e deixa passar mais dano quando os pontos acabam", () => {
+    expect(resolveArmoredDamage(60, "chest", "helmet", 10)).toEqual({ healthDamage: 50, armorDamage: 10 });
+    expect(resolveArmoredDamage(60, "head", "helmet", 0)).toEqual({ healthDamage: 60, armorDamage: 0 });
   });
 });
 
