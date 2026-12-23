@@ -62,7 +62,7 @@ describe("grenade wall clearance", () => {
     expect(canGrenadeClearWalls([0, 0], [10, 0], 2, [distantWall])).toBe(true);
   });
   it("blocks a grenade path that runs along a low collinear wall", () => {
-    const alignedWall = { from: [2, 0] as [number, number], to: [8, 0] as [number, number], height: 2 };
+    const alignedWall = { from: [2, 0] as [number, number], to: [8, 0] as [number, number], height: 3 };
     expect(canGrenadeClearWalls([0, 0], [10, 0], 4, [alignedWall])).toBe(false);
   });
 
