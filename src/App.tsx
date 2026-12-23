@@ -717,7 +717,7 @@ export default function App() {
           <p className="career-empty">Temporada organizada em etapas regionais, eventos internacionais e Majors. Os eventos passados ficam no calendário; o mês atual fica destacado.</p>
           {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
             <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.format}{event.region ? ` · ${event.region}` : ""}</small><small>Apuramento: {event.qualification}</small></div>
-            <strong>{event.status === "completed" ? "CONCLUÍDO" : event.status === "current" ? "EM CURSO" : "POR DISPUTAR"}</strong>
+            <strong>{event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
           </div>)}
         </article>
         <article className="career-data-card">
