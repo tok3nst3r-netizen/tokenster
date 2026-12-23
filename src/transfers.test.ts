@@ -189,6 +189,20 @@ describe("transfer market", () => {
   });
 
 
+  it("archives the champion and season when the international tournament finishes", () => {
+    const records = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`club-${index}`, {
+      teamName: `Club ${index + 1}`, region: REGIONS[index % REGIONS.length], matches: 3, wins: 3 - Math.floor(index / 4), draws: 0, losses: Math.floor(index / 4), points: (3 - Math.floor(index / 4)) * 3,
+    }]));
+    const results = REGIONS.map((region, index) => ({ region, rating: 60, wins: 0, draws: 0, losses: 0, points: 0, slots: index < 2 ? 3 : 2, influenceChange: 0 }));
+    let career = { ...createInitialTransferState(starterTeam("Atlantic Five")), internationalTournament: buildInternationalTournament(4, records, results) };
+    for (let match = 0; match < 11 && career.internationalTournament?.openingFixtures.length; match++) {
+      const fixture = career.internationalTournament.openingFixtures[0];
+      career = simulateInternationalTournamentMatch(career, fixture.id);
+    }
+    expect(career.internationalTournament?.champion).toBeTruthy();
+    expect(career.championHistory).toHaveLength(1);
+    expect(career.championHistory?.[0]).toMatchObject({ season: 4, teamName: career.internationalTournament?.champion });
+  });
   it("rejects invalid and duplicate international playoff results", () => {
     const records = {
       a: { teamName: "Alpha", region: "Iberia" as const, matches: 1, wins: 1, draws: 0, losses: 0, points: 3 },
