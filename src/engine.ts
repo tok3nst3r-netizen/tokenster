@@ -770,11 +770,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
       const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry);
-      // O duelo é resolvido por atributos, posicionamento e contexto tático; o mapa 2D representa o resultado.
-      // Não há reconstrução de colisões, balística ou física 3D do motor original.
+      // A geometria fornecida afeta a perceção e a penetração balística; continua a ser um modelo 2D simplificado.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
       const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
+      const penetration = resolveShotPenetration(
+        [positions.attacker.x, positions.attacker.y],
+        [positions.defender.x, positions.defender.y],
+        1.5,
+        weaponId,
+        mapGeometry,
+      );
       const armorId = victimInventory?.armor ?? null;
       let health = 100;
       let lethal = false;
