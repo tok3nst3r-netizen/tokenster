@@ -59,11 +59,13 @@ export function validateMapGeometryDataset(dataset: MapGeometryDataset): MapGeom
   return { valid: errors.length === 0, errors };
 }
 
-/** Returns only validated, sourced collision walls for the selected map. */
-export function getMapCollisionWalls(map: string): TacticalWall[] {
-  if (!PLAYABLE_MAP_IDS.includes(map as PlayableMapId)) return [];
-  const dataset = MAP_GEOMETRY[map as PlayableMapId];
-  if (!dataset || !validateMapGeometryDataset(dataset).valid) return [];
+/** Converts a supplied dataset only when its map identity and provenance validate. */
+export function getMapCollisionWallsFromDataset(
+  map: string,
+  dataset?: MapGeometryDataset,
+): TacticalWall[] {
+  if (!dataset || !PLAYABLE_MAP_IDS.includes(map as PlayableMapId)) return [];
+  if (dataset.map !== map || !validateMapGeometryDataset(dataset).valid) return [];
   return dataset.walls.map(wall => ({
     from: [...wall.from] as [number, number],
     to: [...wall.to] as [number, number],
@@ -71,6 +73,12 @@ export function getMapCollisionWalls(map: string): TacticalWall[] {
     material: wall.material,
     thickness: wall.thickness,
   }));
+}
+
+/** Returns only validated, sourced collision walls for the selected map. */
+export function getMapCollisionWalls(map: string): TacticalWall[] {
+  if (!PLAYABLE_MAP_IDS.includes(map as PlayableMapId)) return [];
+  return getMapCollisionWallsFromDataset(map, MAP_GEOMETRY[map as PlayableMapId]);
 }
 
 /** No per-map collision mesh is marked available until its source has been validated. */
