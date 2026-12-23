@@ -72,6 +72,16 @@ describe("recuperação de precisão entre rajadas", () => {
   });
 });
 
+describe("consistência individual na recuperação do recuo", () => {
+  it("permite que jogadores mais consistentes recuperem melhor a precisão entre rajadas", () => {
+    const lowConsistency = controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.35, 40);
+    const highConsistency = controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.35, 95);
+    expect(highConsistency).toBeGreaterThan(lowConsistency);
+    expect(controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.35, 70))
+      .toBeCloseTo(controlledBurstAccuracyMultiplier("ak47", 3, 3, 0.35));
+  });
+});
+
 describe("recuo acumulado em rajada", () => {
   it("reduz progressivamente a precisão e aplica limites por categoria de arma", () => {
     expect(burstRecoilAccuracyMultiplier("ak47", 5)).toBeLessThan(burstRecoilAccuracyMultiplier("ak47", 1));
