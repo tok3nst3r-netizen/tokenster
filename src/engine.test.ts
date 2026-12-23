@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, createDuelPositions, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { calculateBombDamage, calculateKillBonuses, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 
 function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep, import("./engine").MatchResult, import("./engine").RoundPlan | undefined>, plan?: import("./engine").RoundPlan) {
@@ -12,6 +12,30 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
   return { step, frames };
 }
 
+
+
+describe("interpolateRoundVisualFrame", () => {
+  it("smoothly interpolates player coordinates and the shortest facing rotation", () => {
+    const from = { round: 1, elapsedSeconds: 2, message: "move", players: [{ id: "p1", x: 10, y: 20, facing: 350 }] } as import("./engine").RoundVisualFrame;
+    const to = { round: 1, elapsedSeconds: 3, message: "shot", players: [{ id: "p1", x: 30, y: 40, facing: 10 }] } as import("./engine").RoundVisualFrame;
+    const middle = interpolateRoundVisualFrame(from, to, 0.5);
+    expect(middle.players[0].x).toBe(20);
+    expect(middle.players[0].y).toBe(30);
+    expect(middle.players[0].facing).toBeCloseTo(0);
+    expect(middle.elapsedSeconds).toBe(2.5);
+    expect(middle.message).toBe("move");
+  });
+
+  it("clamps interpolation progress and reaches the target frame", () => {
+    const from = { round: 1, elapsedSeconds: 0, message: "start", players: [{ id: "p1", x: 0, y: 0, facing: 0 }] } as import("./engine").RoundVisualFrame;
+    const to = { round: 1, elapsedSeconds: 1, message: "finish", players: [{ id: "p1", x: 10, y: 10, facing: 90 }] } as import("./engine").RoundVisualFrame;
+    const result = interpolateRoundVisualFrame(from, to, 2);
+    expect(result.players[0].x).toBe(10);
+    expect(result.players[0].y).toBe(10);
+    expect(result.players[0].facing).toBe(90);
+    expect(result.message).toBe("finish");
+  });
+});
 
 describe("simulateMatch", () => {
 
