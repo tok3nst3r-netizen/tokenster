@@ -1006,8 +1006,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
       return [player.id, inventory?.armor ? 100 : 0] as const;
     }));
-    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number }[] = [];
-    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number }[] = [];
+    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number; timeSeconds: number }[] = [];
+    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number; timeSeconds: number }[] = [];
+    // Todos os confrontos, letais ou não, avançam a mesma linha temporal da ronda.
+    let combatSequence = 0;
     // A durabilidade é partilhada pela equipa durante esta ronda e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
@@ -1025,7 +1027,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const mobilityFactor = (state: TemporaryMobilityState) => activeMobilityMultiplier(state, simulationTick);
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
+      const estimatedShotTime = 89.5 + combatSequence++ * 2;
       // Um tick de mobilidade equivale a um segundo simulado; a recuperação
       // não deve depender da quantidade de balas disparadas no duelo anterior.
       simulationTick = Math.floor(estimatedShotTime);
@@ -1103,7 +1105,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         lethal = health <= 0;
       }
       if (!lethal) {
-        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0 });
+        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0, timeSeconds: estimatedShotTime });
         return;
       }
       stats[killer.id].kills++;
@@ -1155,69 +1157,76 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         }
       }
     }
-    for (const [index, duel] of eliminationEvents.entries()) {
-      const killer = visualPlayers.find(player => player.id === duel.killerId);
-      const victim = visualPlayers.find(player => player.id === duel.victimId);
-      // Guardar a origem uma única vez: cada quadro interpola a partir do mesmo ponto inicial.
-      const duelMovements = [[killer, duel.attacker], [victim, duel.defender]] as const;
-      const movementStarts = duelMovements.map(([player, target]) => ({
-        player, targetX: clamp(target.x, 2, 98), targetY: clamp(target.y, 2, 98),
-        startX: player?.x ?? 0, startY: player?.y ?? 0,
-      }));
-      for (let movementTick = 1; movementTick <= 2; movementTick++) {
-        const progress = movementTick / 2;
-        const duelPlayerIds = new Set(movementStarts.map(movement => movement.player?.id).filter(Boolean));
-        for (const movement of movementStarts) {
-          const { player } = movement;
-          if (!player || !player.alive) continue;
-          const previousX = player.x;
-          const previousY = player.y;
-          player.x = movement.startX + (movement.targetX - movement.startX) * progress;
-          player.y = movement.startY + (movement.targetY - movement.startY) * progress;
-          updateFacingFromMovement(player, previousX, previousY);
+    const combatTimeline = [
+      ...eliminationEvents.map(event => ({ type: "elimination" as const, event })),
+      ...nonLethalImpactEvents.map(event => ({ type: "impact" as const, event })),
+    ].sort((a, b) => a.event.timeSeconds - b.event.timeSeconds);
+    for (const entry of combatTimeline) {
+      if (entry.type === "elimination") {
+        const duel = entry.event;
+        const killer = visualPlayers.find(player => player.id === duel.killerId);
+        const victim = visualPlayers.find(player => player.id === duel.victimId);
+        // Guardar a origem uma única vez: cada quadro interpola a partir do mesmo ponto inicial.
+        const duelMovements = [[killer, duel.attacker], [victim, duel.defender]] as const;
+        const movementStarts = duelMovements.map(([player, target]) => ({
+          player, targetX: clamp(target.x, 2, 98), targetY: clamp(target.y, 2, 98),
+          startX: player?.x ?? 0, startY: player?.y ?? 0,
+        }));
+        for (let movementTick = 1; movementTick <= 2; movementTick++) {
+          const progress = movementTick / 2;
+          const duelPlayerIds = new Set(movementStarts.map(movement => movement.player?.id).filter(Boolean));
+          for (const movement of movementStarts) {
+            const { player } = movement;
+            if (!player || !player.alive) continue;
+            const previousX = player.x;
+            const previousY = player.y;
+            player.x = movement.startX + (movement.targetX - movement.startX) * progress;
+            player.y = movement.startY + (movement.targetY - movement.startY) * progress;
+            updateFacingFromMovement(player, previousX, previousY);
+          }
+          // Os restantes jogadores também ajustam posições durante o confronto.
+          for (const player of visualPlayers) {
+            if (!player.alive || duelPlayerIds.has(player.id)) continue;
+            const playerIndex = allPlayers.findIndex(member => member.id === player.id);
+            const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex, [player.x, player.y]);
+            const previousX = player.x;
+            const previousY = player.y;
+            player.x += (targetX - player.x) * 0.12;
+            player.y += (targetY - player.y) * 0.12;
+            updateFacingFromMovement(player, previousX, previousY);
+          }
+          const movementTime = duel.timeSeconds - 1 + movementTick * 0.5;
+          yield { type: "visual", frame: {
+            round: roundNo, elapsedSeconds: movementTime,
+            message: `${killer?.name ?? "Jogador"} e ${victim?.name ?? "adversário"} aproximam-se do confronto`,
+            players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
+            effects: visibleEffects(movementTime),
+            bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : visualBomb(),
+          } };
         }
-        // Os oito jogadores que não estão no duelo também ajustam posições e ângulos durante a jogada.
-        for (const player of visualPlayers) {
-          if (!player.alive || duelPlayerIds.has(player.id)) continue;
-          const playerIndex = allPlayers.findIndex(member => member.id === player.id);
-          const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex, [player.x, player.y]);
-          const previousX = player.x;
-          const previousY = player.y;
-          player.x += (targetX - player.x) * 0.12;
-          player.y += (targetY - player.y) * 0.12;
-          updateFacingFromMovement(player, previousX, previousY);
-        }
-        const movementTime = 88 + index * 2 + movementTick * 0.5;
+        if (victim) victim.alive = false;
+        const shotTime = duel.timeSeconds;
+        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke, armorDamage: duel.armorDamage, armorRemaining: duel.armorRemaining }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      } else {
+        const impact = entry.event;
+        const shotTime = impact.timeSeconds;
+        const attacker = visualPlayers.find(player => player.id === impact.attackerId);
+        const victim = visualPlayers.find(player => player.id === impact.victimId);
+        const route = [impact.throughSmoke ? "através de smoke" : "", impact.wallsPenetrated > 0 ? `através de ${impact.wallsPenetrated} parede(s)` : ""].filter(Boolean).join(" e ");
         yield { type: "visual", frame: {
-          round: roundNo, elapsedSeconds: movementTime,
-          message: `${killer?.name ?? "Jogador"} e ${victim?.name ?? "adversário"} aproximam-se do confronto`,
+          round: roundNo, elapsedSeconds: shotTime,
+          message: `${attacker?.name ?? "Jogador"} acerta ${victim?.name ?? "adversário"}: ${impact.damage} de dano não letal${route ? ` (${route})` : ""}`,
           players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
-          effects: visibleEffects(movementTime),
-          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : visualBomb(),
+          effects: visibleEffects(shotTime),
+          shot: {
+            from: [clamp(impact.attacker.x, 2, 98), clamp(impact.attacker.y, 2, 98)] as [number, number],
+            to: [clamp(impact.defender.x, 2, 98), clamp(impact.defender.y, 2, 98)] as [number, number],
+            weapon: attacker?.weapon ?? "arma", attackerId: impact.attackerId, victimId: impact.victimId,
+            damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke, armorDamage: impact.armorDamage, armorRemaining: impact.armorRemaining,
+          },
+          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
         } };
       }
-      if (victim) victim.alive = false;
-      const shotTime = 89.5 + index * 2;
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke, armorDamage: duel.armorDamage, armorRemaining: duel.armorRemaining }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
-    }
-    for (const [index, impact] of nonLethalImpactEvents.entries()) {
-      const shotTime = 100 + index * 0.5;
-      const attacker = visualPlayers.find(player => player.id === impact.attackerId);
-      const victim = visualPlayers.find(player => player.id === impact.victimId);
-      const route = [impact.throughSmoke ? "através de smoke" : "", impact.wallsPenetrated > 0 ? `através de ${impact.wallsPenetrated} parede(s)` : ""].filter(Boolean).join(" e ");
-      yield { type: "visual", frame: {
-        round: roundNo, elapsedSeconds: shotTime,
-        message: `${attacker?.name ?? "Jogador"} acerta ${victim?.name ?? "adversário"}: ${impact.damage} de dano não letal${route ? ` (${route})` : ""}`,
-        players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
-        effects: visibleEffects(shotTime),
-        shot: {
-          from: [clamp(impact.attacker.x, 2, 98), clamp(impact.attacker.y, 2, 98)] as [number, number],
-          to: [clamp(impact.defender.x, 2, 98), clamp(impact.defender.y, 2, 98)] as [number, number],
-          weapon: attacker?.weapon ?? "arma", attackerId: impact.attackerId, victimId: impact.victimId,
-          damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke, armorDamage: impact.armorDamage, armorRemaining: impact.armorRemaining,
-        },
-        bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
-      } };
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: visibleEffects(110), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };
