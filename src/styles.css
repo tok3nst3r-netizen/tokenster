@@ -250,3 +250,5 @@
   background: linear-gradient(90deg, #d99a32, #f3d37a);
   transition: width .25s ease;
 }
+
+.map-geometry-status{margin:8px 0 0;max-width:260px;font-size:10px;line-height:1.45;color:#9eacba}.map-geometry-status[role=status]{display:block}
