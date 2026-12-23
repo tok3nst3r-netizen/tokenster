@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMapGeometryStatus, PLAYABLE_MAP_IDS, validateMapGeometryDataset, type MapGeometryDataset } from "./mapGeometry";
+import { getMapCollisionWalls, getMapGeometryStatus, PLAYABLE_MAP_IDS, validateMapGeometryDataset, type MapGeometryDataset } from "./mapGeometry";
 
 const sample: MapGeometryDataset = {
   map: "Mirage",
@@ -28,7 +28,7 @@ describe("map collision geometry import contract", () => {
     expect(result.errors.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("does not claim real map collision coverage without imported source data", () => {
+  it("passes only validated collision walls to the match engine", () => {\n    expect(getMapCollisionWalls("Mirage")).toEqual([]);\n    expect(getMapCollisionWalls("not-a-map")).toEqual([]);\n  });\n\n  it("does not claim real map collision coverage without imported source data", () => {
     for (const map of PLAYABLE_MAP_IDS) {
       expect(getMapGeometryStatus(map)).toEqual({
         available: false, status: "unavailable", wallCount: 0,
