@@ -136,9 +136,11 @@ function eventPoints(eventId: string): number {
 export function applyCircuitPoints(
   records: Record<string, CircuitClubRecord> | undefined,
   competitions: Record<string, CircuitCompetition> | undefined,
+  season?: number,
 ): Record<string, CircuitClubRecord> {
   const result = Object.fromEntries(Object.entries(records ?? {}).map(([key, club]) => [key, { ...club }])) as Record<string, CircuitClubRecord>;
   for (const competition of Object.values(competitions ?? {})) {
+    if (season !== undefined && competition.season !== season) continue;
     for (const [teamName, points] of Object.entries(competition.pointsAwarded)) {
       const key = Object.keys(result).find(candidate => result[candidate].teamName === teamName);
       if (key) result[key] = { ...result[key], points: result[key].points + points };
