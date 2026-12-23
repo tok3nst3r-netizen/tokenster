@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -26,6 +26,22 @@ describe("cadência de disparo", () => {
   it("respeita janelas e limites inválidos sem permitir disparos", () => {
     expect(shotsWithinFiringWindow("ak47", 0)).toBe(0);
     expect(shotsWithinFiringWindow("ak47", 1000, 3)).toBe(3);
+  });
+});
+
+describe("distribuição de zonas atingidas", () => {
+  it("atribui maior probabilidade de headshot a jogadores com mais pontaria", () => {
+    const lowAim = hitZoneWeights(45, "ak47");
+    const highAim = hitZoneWeights(95, "ak47");
+    expect(highAim[0]).toBeGreaterThan(lowAim[0]);
+    expect(highAim.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1);
+  });
+
+  it("distingue armas de precisão e limita os pesos para atributos extremos", () => {
+    expect(hitZoneWeights(70, "awp")[0]).toBeGreaterThan(hitZoneWeights(70, "ak47")[0]);
+    expect(hitZoneWeights(0, "ak47")[0]).toBeGreaterThanOrEqual(0.08);
+    expect(hitZoneWeights(100, "ak47")[0]).toBeLessThanOrEqual(0.3);
+    expect(hitZoneWeights(100, "ak47").every(weight => weight >= 0)).toBe(true);
   });
 });
 
