@@ -3,6 +3,7 @@ import { regionalInfluenceLevel, type MarketPlayer, type TransferState } from ".
 import { ageDevelopmentMultiplier } from "./development";
 
 export type TrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
+export type AcademyTournamentTier = "local" | "regional" | "international";
 export type YouthPlayer = Player & {
   age: number;
   potential: number;
@@ -236,22 +237,55 @@ export function hireAcademyCoach(academy: AcademyState): AcademyState {
   if (academy.coach) throw new Error("A academia já tem um treinador.");
   return { ...academy, coach: { name: "Rui «Tactical» Mendes", salary: 4_000, trainingBonus: 1 } };
 }
-export type AcademyTournamentResult = { academy: AcademyState; won: boolean; rating: number; prize: number; eventName: string };
-export function competeAcademyTournament(academy: AcademyState): AcademyTournamentResult {
+export type AcademyTournamentResult = { academy: AcademyState; won: boolean; rating: number; prize: number; eventName: string; entryFee: number; developmentBonus: number };
+const ACADEMY_EVENT_CONFIG: Record<AcademyTournamentTier, { name: string; entryFee: number; prize: number; difficulty: number; development: number }> = {
+  local: { name: "Academy Local Cup", entryFee: 1000, prize: 4500, difficulty: 60, development: .18 },
+  regional: { name: "Academy Regional Series", entryFee: 3000, prize: 12000, difficulty: 68, development: .32 },
+  international: { name: "Academy International Masters", entryFee: 6000, prize: 28000, difficulty: 77, development: .48 },
+};
+
+/** Academy events grant persistent training progress in addition to reputation and prize money. */
+function awardAcademyEventDevelopment(members: YouthPlayer[], tier: AcademyTournamentTier, won: boolean, opponentRating: number): { members: YouthPlayer[]; averageProgress: number } {
+  const config = ACADEMY_EVENT_CONFIG[tier];
+  const difficultyFactor = Math.max(.75, Math.min(1.35, .9 + (opponentRating - 65) / 100));
+  const progressGain = config.development * difficultyFactor * (won ? 1.5 : 1);
+  let totalProgress = 0;
+  let eligiblePlayers = 0;
+  const updated = members.map(player => {
+    const focus = player.focus;
+    const currentOverall = player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
+    const focusWeight = { aim: .34, gamesense: .28, utility: .16, consistency: .22 }[focus];
+    const focusCeiling = Math.min(99, player[focus] + Math.max(0, (player.potential - currentOverall) / focusWeight));
+    if (player[focus] >= focusCeiling) return player;
+    const playerGain = progressGain * player.developmentRate * ageDevelopmentMultiplier(player.age);
+    totalProgress += playerGain;
+    eligiblePlayers += 1;
+    const accumulated = (player.developmentProgress ?? 0) + playerGain;
+    const points = Math.min(Math.floor(accumulated), Math.max(0, Math.floor(focusCeiling - player[focus])));
+    return { ...player, [focus]: Math.min(focusCeiling, player[focus] + points), developmentProgress: points ? accumulated - points : accumulated };
+  });
+  return { members: updated, averageProgress: eligiblePlayers ? Math.round(totalProgress / eligiblePlayers * 100) : 0 };
+}
+
+export function academyDevelopmentPercent(player: YouthPlayer): number {
+  const currentOverall = player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
+  if (currentOverall >= player.potential) return 100;
+  return Math.max(0, Math.min(99, Math.round(((player.developmentProgress ?? 0) % 1) * 100)));
+}
+
+export function competeAcademyTournament(academy: AcademyState, tier: AcademyTournamentTier = "regional"): AcademyTournamentResult {
   if (academy.members.length < 5) throw new Error("São necessários cinco jogadores na academia para competir.");
+  const config = ACADEMY_EVENT_CONFIG[tier];
   const rating = Math.round(academy.members.reduce((sum, player) => sum + player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22, 0) / 5 + (academy.coach?.trainingBonus ?? 0) * 2);
   const eventNumber = academy.eventsPlayed + 1;
-  const difficulty = 65 + (eventNumber % 4) * 3 + Math.min(academy.reputation, 12);
+  const difficulty = config.difficulty + (eventNumber % 4) * 2 + Math.min(academy.reputation, tier === "international" ? 16 : 10);
   const won = rating >= difficulty;
-  const prize = won ? 18_000 + Math.max(0, rating - difficulty) * 1_000 : 3_000;
-  const members = academy.members.map(player => {
-    const focus = player.focus;
-    const gain = won && player[focus] < player.potential ? 1 : 0;
-    return gain ? { ...player, [focus]: Math.min(player.potential, player[focus] + gain) } : player;
-  });
+  const prize = won ? config.prize + Math.max(0, rating - difficulty) * (tier === "international" ? 1200 : 500) : Math.round(config.prize * .12);
+  const training = awardAcademyEventDevelopment(academy.members, tier, won, difficulty);
   return {
-    academy: { ...academy, members, reputation: Math.max(0, academy.reputation + (won ? 4 : 1)), eventsPlayed: eventNumber, tournamentWins: academy.tournamentWins + (won ? 1 : 0) },
-    won, rating, prize, eventName: `Academy Open #${eventNumber}`,
+    academy: { ...academy, members: training.members, reputation: Math.max(0, academy.reputation + (won ? tier === "international" ? 7 : 4 : 1)), eventsPlayed: eventNumber, tournamentWins: academy.tournamentWins + (won ? 1 : 0) },
+    won, rating, prize, entryFee: config.entryFee, developmentBonus: training.averageProgress,
+    eventName: `${config.name} #${eventNumber}`,
   };
 }
 

@@ -1,7 +1,9 @@
 import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS, type MatchTactics, type RoundApproach } from "./tactics";
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
-import { MAP_DATA } from "./mapData";
+import { MAP_DATA, getNukeFloor } from "./mapData";
+import { evaluateEnemyPerception, chooseDefensiveReaction, type DefensiveReaction, type PerceptionObstacle, type PerceptionResult } from "./perception";
+import { intersectSegments2D, segmentBlockedByObstacles, type TacticalObstacle } from "./geometry";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -39,9 +41,201 @@ export type FailedEntryContext = { bombStatus: "not-planted"; bombPossession: bo
 export type RoundEndContext = { roundWinner: "home" | "away"; bombPlanted: boolean; bombOutcome?: "exploded" | "defused"; homeSurvivors: number; awaySurvivors: number; recoverableEnemyWeapons: number; canInterceptExit: boolean };
 
 export type TacticalMapPlayer = { id: string; name: string; side: Side; x: number; y: number; facing: number; alive: boolean; carryingBomb?: boolean; weapon?: string | null; armor?: string | null; utility?: string[] };
-export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
+export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number; arcHeight?: number };
+
+export type CoordinatedUtilityThrow = { playerId: string; utilityId: string; kind: TacticalProjectile["kind"]; target: [number, number]; delaySeconds: number; purpose: string; comboId: string };
+
+/** Planeia combinações de utilitários, privilegiando lançadores diferentes e funções adequadas. */
+export function buildCoordinatedUtilityPlan(players: Player[], inventories: Record<string, PlayerInventory>, side: Side, site: "A" | "B", sitePoint: [number, number], approach: RoundApproach = "default"): CoordinatedUtilityThrow[] {
+  const defaultPriority: Array<{ kind: TacticalProjectile["kind"]; purpose: string; delay: number }> = [
+    { kind: "smoke", purpose: "bloquear linhas de visão para a entrada", delay: 0 },
+    { kind: "flash", purpose: "flash de preparação para o entry", delay: 0.65 },
+    { kind: "flash", purpose: "segunda flash para a entrada sincronizada", delay: 1.25 },
+    { kind: "molotov", purpose: "limpar posição defensiva", delay: 1.8 },
+    { kind: "incendiary", purpose: "negar espaço e atrasar rotação", delay: 1.8 },
+    { kind: "he", purpose: "dano de preparação antes do contacto", delay: 2.2 },
+  ];
+  const rush = approach.startsWith("rush") || approach === "aggressive-push";
+  const contact = approach.startsWith("contact") || approach === "slow-default";
+  const retake = approach === "retake" || approach === "fast-retake";
+  const priority = rush
+    ? [defaultPriority[1], defaultPriority[0], defaultPriority[2], defaultPriority[3], defaultPriority[5]]
+    : contact
+      ? [defaultPriority[0], defaultPriority[3], defaultPriority[5], defaultPriority[1], defaultPriority[2]]
+      : retake
+        ? [defaultPriority[0], defaultPriority[1], defaultPriority[2], defaultPriority[3], defaultPriority[5]]
+        : approach.startsWith("fake")
+          ? [defaultPriority[0], defaultPriority[1], defaultPriority[3], defaultPriority[2], defaultPriority[5]]
+          : defaultPriority;
+  const orderedPriority = priority.map((item, index) => ({ ...item, delay: index * 0.65 }));
+  const kindOf = (id: string): TacticalProjectile["kind"] | undefined => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : /(^|[_-])he($|[_-])|grenade/i.test(id) ? "he" : undefined;
+  const remaining = players.map(player => ({ player, items: [...(inventories[player.id]?.utility ?? [])].filter(item => item !== "kit") }));
+  const used = new Set<string>();
+  const result: CoordinatedUtilityThrow[] = [];
+  for (const wanted of orderedPriority) {
+    const candidates = remaining.flatMap(entry => entry.items.map((item,index)=>({ ...entry,item,index,kind:kindOf(item) })).filter(item=>item.kind===wanted.kind));
+    if (!candidates.length) continue;
+    const roleScore = (p: Player) => wanted.kind === "smoke" ? (p.role==="Support"?30:p.role==="IGL"?15:0) : wanted.kind==="flash" ? (p.role==="Entry"?30:p.role==="Support"?20:0) : (p.role==="Support"?20:p.role==="Lurker"?10:0);
+    candidates.sort((a,b)=>(roleScore(b.player)+b.player.utility*.15+(used.has(b.player.id)?-100:0))-(roleScore(a.player)+a.player.utility*.15+(used.has(a.player.id)?-100:0)));
+    const selected=candidates[0];
+    const holder=remaining.find(entry=>entry.player.id===selected.player.id)!;
+    holder.items.splice(selected.index,1);
+    used.add(selected.player.id);
+    const offset=result.length, sideOffset=side==="T"?1:-1;
+    result.push({ playerId:selected.player.id, utilityId:selected.item, kind:wanted.kind,
+      target:[clamp(sitePoint[0]+sideOffset*(wanted.kind==="smoke"?5:wanted.kind==="flash"?-3:2),2,98),clamp(sitePoint[1]+(offset-2)*2.5,2,98)],
+      delaySeconds:wanted.delay,purpose:wanted.purpose,comboId:`exec-${site.toLowerCase()}-${side.toLowerCase()}` });
+  }
+  return result;
+}
+
+/** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
+export type WallMaterial = "wood" | "drywall" | "glass" | "metal" | "concrete" | "stone";
+export type TacticalWall = TacticalObstacle & { height?: number; material?: WallMaterial; thickness?: number };
+export type ShotPenetrationResult = { penetrated: boolean; damageMultiplier: number; wallsPenetrated: number; remainingPower: number };
+
+/** Resolve penetração sequencial: cada superfície consome energia conforme material e espessura. */
+export function resolveShotPenetration(
+  from: [number, number], to: [number, number], shotHeight: number, weaponId: string, walls: TacticalWall[],
+): ShotPenetrationResult {
+  // IDs alinhados com BUY_ITEMS/equipamento da carreira (ex.: "smg", "galil", "famas").
+  // Valores são coeficientes heurísticos de penetração, não dados balísticos oficiais do CS2.
+  const id = weaponId.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const weaponPower = /awp|ssg08|scar20|g3sg1/.test(id) ? 3.8
+    : /ak47|m4|m4a1|aug|sg553|galil|famas|rifle/.test(id) ? 2.5
+      : /smg|mp9|mac10|mp7|ump|p90|bizon/.test(id) ? 1.65
+        : /deagle|revolver/.test(id) ? 1.45
+          : /nova|xm1014|mag7|sawedoff/.test(id) ? 0.65 : 1.0;
+  const resistance: Record<WallMaterial, number> = {
+    glass: 0.12, wood: 0.28, drywall: 0.42, metal: 0.95, stone: 1.25, concrete: 1.55,
+  };
+  const crossings = walls.flatMap(wall => {
+    const hit = intersectSegments2D(from, to, wall.from, wall.to);
+    if (!hit || (wall.height !== undefined && wall.height < shotHeight)) return [];
+    const shotX = to[0] - from[0];
+    const shotY = to[1] - from[1];
+    const wallX = wall.to[0] - wall.from[0];
+    const wallY = wall.to[1] - wall.from[1];
+    const shotLength = Math.hypot(shotX, shotY);
+    const wallLength = Math.hypot(wallX, wallY);
+    // |cross| mede o seno do ângulo entre trajetória e parede:
+    // 1 = impacto perpendicular; próximo de 0 = raspão quase paralelo.
+    const incidence = shotLength > 0 && wallLength > 0
+      ? Math.abs(shotX * wallY - shotY * wallX) / (shotLength * wallLength)
+      : 1;
+    return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2, incidence }];
+  }).sort((a, b) => a.t - b.t);
+  // Unknown wall height is not safe to treat as a thin, penetrable surface.
+  // Keep the result conservative until sourced geometry provides its dimensions.
+  if (crossings.some(({ wall }) => wall.height === undefined)) {
+    return { penetrated: false, damageMultiplier: 0, wallsPenetrated: 0, remainingPower: 0 };
+  }
+  let remainingPower = weaponPower;
+  let wallsPenetrated = 0;
+  for (const { wall, incidence } of crossings) {
+    const material = wall.material ?? "concrete";
+    // Ângulo rasante aumenta a espessura efetiva atravessada. O limite evita
+    // divisões extremas; é uma aproximação 2D até existir geometria 3D calibrada.
+    const angleFactor = 1 / Math.max(0.15, incidence);
+    const cost = resistance[material] * Math.max(0.25, wall.thickness ?? 1) * angleFactor;
+    if (remainingPower <= cost) return { penetrated: false, damageMultiplier: 0, wallsPenetrated, remainingPower: 0 };
+    remainingPower -= cost;
+    wallsPenetrated++;
+  }
+  const damageMultiplier = crossings.length === 0 ? 1 : clamp(0.35 + 0.65 * remainingPower / weaponPower, 0.2, 0.95);
+  return { penetrated: true, damageMultiplier, wallsPenetrated, remainingPower };
+}
+
+/**
+ * Verifica se o arco de uma granada ultrapassa todos os segmentos de parede atravessados.
+ * arcHeight representa a altura máxima do arco; a altura no ponto de cruzamento segue uma parábola.
+ */
+export function canGrenadeClearWalls(from: [number, number], to: [number, number], arcHeight: number, walls: TacticalWall[]): boolean {
+  const heightAt = (travel: number) => Math.max(0, 4 * Math.max(0, arcHeight) * travel * (1 - travel));
+  for (const wall of walls) {
+    const intersection = intersectSegments2D(from, to, wall.from, wall.to);
+    if (!intersection) continue;
+    const lowestCrossingHeight = intersection.kind === "point"
+      ? heightAt(intersection.t)
+      // A parábola é côncava; a menor altura num intervalo ocorre num dos extremos.
+      : Math.min(heightAt(intersection.startT), heightAt(intersection.endT));
+    if (lowestCrossingHeight <= Math.max(0, wall.height ?? Number.POSITIVE_INFINITY)) return false;
+  }
+  return true;
+}
+/** Bloqueio de tiro por cobertura: altura constante simplificada em relação ao plano 2D. */
+export function canShotReachTarget(
+  from: [number, number], to: [number, number], shotHeight: number, walls: TacticalWall[],
+): boolean {
+  return !segmentBlockedByObstacles(from, to, walls, Math.max(0, shotHeight));
+}
+
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
-export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+
+/** Verifica se o segmento do disparo atravessa o volume circular de uma smoke ativa. */
+export function shotIntersectsSmoke(
+  from: [number, number], to: [number, number], smokes: Pick<TacticalEffect, "x" | "y" | "radius" | "remainingSeconds">[],
+): boolean {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const lengthSquared = dx * dx + dy * dy;
+  return smokes.some(smoke => {
+    if (smoke.remainingSeconds <= 0 || smoke.radius <= 0) return false;
+    const t = lengthSquared === 0 ? 0 : clamp(((smoke.x - from[0]) * dx + (smoke.y - from[1]) * dy) / lengthSquared, 0, 1);
+    const closestX = from[0] + dx * t;
+    const closestY = from[1] + dy * t;
+    return Math.hypot(smoke.x - closestX, smoke.y - closestY) <= smoke.radius;
+  });
+}
+
+/** Fogo de supressão através de smoke: a leitura tática melhora a precisão, sem a tornar normal. */
+export function smokeSuppressionAccuracy(gamesense: number): number {
+  return clamp(0.08 + clamp(gamesense, 0, 100) * 0.0016, 0.08, 0.24);
+}
+export type RoundVoiceEvent = { category: "enemy-spotted" | "enemy-heard" | "enemy-down" | "flash" | "smoke" | "grenade" | "bomb-planted" | "bomb-defused" | "rotate" | "retreat" | "hold-angle" | "round-win" | "round-loss"; speakerId: string; team: Side };
+export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; voiceEvent?: RoundVoiceEvent; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string; damage?: number; wallsPenetrated?: number; throughSmoke?: boolean; armorDamage?: number; armorRemaining?: number }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+
+/** Interpolates consecutive simulation snapshots for smooth 2D replay rendering. */
+export function interpolateRoundVisualFrame(from: RoundVisualFrame, to: RoundVisualFrame, progress: number): RoundVisualFrame {
+  const t = Math.max(0, Math.min(1, progress));
+  const lerp = (start: number, end: number) => start + (end - start) * t;
+  const previousPlayers = new Map(from.players.map(player => [player.id, player]));
+  const players = to.players.map(player => {
+    const previous = previousPlayers.get(player.id);
+    if (!previous) return player;
+    const turn = ((player.facing - previous.facing + 540) % 360) - 180;
+    return {
+      ...(t < 1 ? previous : player),
+      x: lerp(previous.x, player.x),
+      y: lerp(previous.y, player.y),
+      facing: ((previous.facing + turn * t) % 360 + 360) % 360,
+    };
+  });
+  const previousProjectiles = new Map((from.projectiles ?? []).map(projectile => [projectile.id, projectile]));
+  const projectiles = (to.projectiles ?? []).map(projectile => {
+    const previous = previousProjectiles.get(projectile.id);
+    return previous ? { ...projectile, progress: lerp(previous.progress, projectile.progress) } : projectile;
+  });
+  const previousEffects = new Map((from.effects ?? []).map(effect => [effect.id, effect]));
+  const effects = (to.effects ?? []).map(effect => {
+    const previous = previousEffects.get(effect.id);
+    return previous ? { ...effect, x: lerp(previous.x, effect.x), y: lerp(previous.y, effect.y), radius: lerp(previous.radius, effect.radius), remainingSeconds: lerp(previous.remainingSeconds, effect.remainingSeconds) } : effect;
+  });
+  const bomb = from.bomb && to.bomb
+    ? { ...to.bomb, x: lerp(from.bomb.x, to.bomb.x), y: lerp(from.bomb.y, to.bomb.y) }
+    : t < 1 ? from.bomb : to.bomb;
+  return {
+    ...to,
+    elapsedSeconds: lerp(from.elapsedSeconds, to.elapsedSeconds),
+    message: t < 1 ? from.message : to.message,
+    players,
+    projectiles,
+    effects,
+    bomb,
+    shot: t >= 0.8 ? to.shot : undefined,
+  };
+}
+
 export type MatchStep = { type: "choose"; phase: "start"; round: number; side: Side; score: [number, number] } | { type: "choose"; phase: "mid"; round: number; side: Side; score: [number, number]; context: MidRoundContext } | { type: "choose"; phase: "afterplant"; round: number; side: Side; score: [number, number]; context: PostPlantContext } | { type: "choose"; phase: "failed-entry"; round: number; side: "T"; score: [number, number]; context: FailedEntryContext } | { type: "choose"; phase: "round-end"; round: number; side: Side; score: [number, number]; context: RoundEndContext } | { type: "visual"; frame: RoundVisualFrame } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
@@ -101,6 +295,23 @@ function updateFacingFromMovement(player: TacticalMapPlayer, previousX: number, 
   if (Math.hypot(dx, dy) > 0.02) player.facing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
 }
 
+/** Calcula pontos de apoio por jogador para que a equipa continue a reagir durante os duelos. */
+export function calculateSupportMovementTarget(map: string, side: Side, lane: "A" | "B" | "mid" | "rotate", playerIndex: number, currentPosition?: [number, number]): [number, number] {
+  const profile = MAP_DATA[map] ?? MAP_DATA.Mirage;
+  const resolvedLane: "A" | "B" | "mid" = lane === "rotate"
+    ? currentPosition
+      ? (Math.hypot(currentPosition[0] - profile.sites.A[0], currentPosition[1] - profile.sites.A[1]) <= Math.hypot(currentPosition[0] - profile.sites.B[0], currentPosition[1] - profile.sites.B[1]) ? "A" : "B")
+      : "mid"
+    : lane;
+  const anchor = side === "T"
+    ? profile.routes[resolvedLane][profile.routes[resolvedLane].length - 1] ?? profile.sites[resolvedLane === "mid" ? "A" : resolvedLane]
+    : resolvedLane === "mid" ? profile.mid : profile.sites[resolvedLane];
+  const slot = ((playerIndex % 5) - 2);
+  const spreadX = side === "T" ? -slot * 1.15 : slot * 1.15;
+  const spreadY = side === "T" ? Math.abs(slot) * 0.65 : -Math.abs(slot) * 0.65;
+  return [clamp(anchor[0] + spreadX, 1, 99), clamp(anchor[1] + spreadY, 1, 99)];
+}
+
 /** Mede surpresa de flanco e exposição com base na geometria e orientação dos jogadores. */
 export function calculatePositioningAdvantage(attacker: TacticalPosition, defender: TacticalPosition): { distance: number; behindAngle: number; isBehind: boolean; surprise: number } {
   const distance = distance2D(attacker, defender);
@@ -112,7 +323,7 @@ export function calculatePositioningAdvantage(attacker: TacticalPosition, defend
 }
 
 /** Cria posições individuais aproximadas em corredores do mapa; não substitui navegação por colisões. */
-export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean } {
+export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "mid", attacker: Player, defender: Player, attackerMobility = 1, defenderMobility = 1, obstacles: PerceptionObstacle[] = [], smokes: Pick<TacticalEffect, "x" | "y" | "radius" | "remainingSeconds">[] = []): { attacker: TacticalPosition; defender: TacticalPosition; positioningError: boolean; defensiveReaction: DefensiveReaction; perception: PerceptionResult; attackerPerception: PerceptionResult } {
   const legacy = MAP_DATA[map] ?? MAP_DATA.Mirage;
   const route = legacy.routes[lane];
   const routeEnd = route[route.length - 1] ?? (lane === "mid" ? legacy.mid : legacy.sites[lane]);
@@ -142,7 +353,42 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     lane,
   };
   attack.facing = bearingDegrees(attack, defence);
-  defence.facing = bearingDegrees(defence, attack);
+  const expectedEnemyBearing = bearingDegrees(defence, attack);
+  defence.facing = (expectedEnemyBearing + (Math.random() - 0.5) * 130 + 360) % 360;
+  const perception = evaluateEnemyPerception({
+    observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency, ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}) },
+    enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45, ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}) },
+    obstacles,
+  });
+  const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
+  if (perception.detected) {
+    const bearingRadians = perception.bearing * Math.PI / 180;
+    const movement = clamp(1.2 + (1 - perception.confidence) * 3.2, 1.2, 3.8) * defenderMobility;
+    if (reaction === "hold-angle") {
+      defence.facing = perception.bearing;
+    } else if (reaction === "reposition") {
+      const lateral = defender.gamesense >= attacker.gamesense ? 1 : -1;
+      defence.x += -Math.sin(bearingRadians) * movement * lateral;
+      defence.y += Math.cos(bearingRadians) * movement * lateral;
+      defence.facing = perception.bearing;
+    } else if (reaction === "retreat") {
+      defence.x -= Math.cos(bearingRadians) * movement;
+      defence.y -= Math.sin(bearingRadians) * movement;
+      defence.facing = perception.bearing;
+    } else if (reaction === "investigate") {
+      const estimatedBearing = bearingDegrees(defence, { x: perception.estimatedPosition[0], y: perception.estimatedPosition[1], facing: 0, lane });
+      defence.x += Math.cos(estimatedBearing * Math.PI / 180) * movement * 0.65;
+      defence.y += Math.sin(estimatedBearing * Math.PI / 180) * movement * 0.65;
+      defence.facing = estimatedBearing;
+    } else {
+      const defenderSide: Side = side === "T" ? "CT" : "T";
+      const target = calculateSupportMovementTarget(map, defenderSide, "rotate", 0, [defence.x, defence.y]);
+      const targetBearing = bearingDegrees(defence, { x: target[0], y: target[1], facing: 0, lane });
+      defence.x += Math.cos(targetBearing * Math.PI / 180) * movement;
+      defence.y += Math.sin(targetBearing * Math.PI / 180) * movement;
+      defence.facing = targetBearing;
+    }
+  }
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
@@ -160,7 +406,25 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     position.x = clamp(position.x, 0, 100);
     position.y = clamp(position.y, 0, 100);
   }
-  return { attacker: attack, defender: defence, positioningError };
+  const smokeObscured = shotIntersectsSmoke([attack.x, attack.y], [defence.x, defence.y], smokes);
+  // O atacante também precisa de informação sensorial própria; não recebe automaticamente
+  // a informação do defensor. Obstáculos e pisos verticais são avaliados nos dois sentidos.
+  const attackerPerception = evaluateEnemyPerception({
+    observer: {
+      x: attack.x, y: attack.y, facing: attack.facing,
+      visionRange: 24, hearingRange: 38,
+      awareness: attacker.gamesense, reaction: attacker.consistency,
+      ...(map === "Nuke" ? { level: getNukeFloor(attack.x, attack.y) } : {}),
+    },
+    enemy: {
+      x: defence.x, y: defence.y, moving: true, sprinting: side !== "T",
+      noise: side === "CT" ? 0.8 : 0.45,
+      ...(map === "Nuke" ? { level: getNukeFloor(defence.x, defence.y) } : {}),
+    },
+    obstacles,
+    smokeObscured,
+  });
+  return { attacker: attack, defender: defence, positioningError, defensiveReaction: reaction, perception, attackerPerception };
 }
 
 export type HitZone = "head" | "chest" | "stomach" | "legs";
@@ -185,10 +449,198 @@ export function calculateShotDamage(weaponId: string, zone: HitZone, armorId: st
   return Math.max(1, Math.round(raw * (armorId && protectedZone ? 0.5 : 1)));
 }
 
+/** Aplica absorção e desgaste do colete/capacete ao longo da ronda. */
+export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId: string | null, armorPoints: number): { healthDamage: number; armorDamage: number } {
+  const protectsZone = armorId === "helmet" || armorId === "kevlar" && zone !== "head";
+  if (!protectsZone || armorPoints <= 0) return { healthDamage: Math.max(0, Math.round(baseDamage)), armorDamage: 0 };
+  const absorbed = Math.min(Math.max(0, armorPoints), Math.max(0, baseDamage) * 0.5);
+  return { healthDamage: Math.max(0, Math.round(baseDamage - absorbed)), armorDamage: absorbed };
+}
+
+/** Penalização de precisão por estado de movimento; coeficientes aproximados, não dados oficiais de tick do CS2. */
+export type FiringMovementState = "stationary" | "crouched" | "moving" | "sprinting";
+
+export type TemporaryMobilityState = { multiplier: number; untilTick: number };
+
+/** Aplica dano à vida persistente do jogador durante a ronda, sem permitir valores negativos. */
+export function applyHealthDamage(currentHealth: number, damage: number): { health: number; lethal: boolean } {
+  const health = clamp(currentHealth, 0, 100);
+  const remaining = Math.max(0, health - Math.max(0, damage));
+  return { health: remaining, lethal: remaining <= 0 };
+}
+/** Devolve a mobilidade temporária apenas enquanto a janela de recuperação está ativa. */
+export function activeMobilityMultiplier(state: TemporaryMobilityState, currentTick: number): number {
+  return state.untilTick >= currentTick ? clamp(state.multiplier, 0, 1) : 1;
+}
+/** Atualiza a penalização temporária após um impacto, renovando a recuperação sem acumular estados expirados. */
+export function applyMobilityImpact(
+  state: TemporaryMobilityState,
+  damage: number,
+  currentTick: number,
+  recoveryTicks = 36,
+): TemporaryMobilityState {
+  const severity = clamp(Math.max(0, damage) / 100, 0, 1);
+  if (severity < 0.08) return state;
+  return {
+    multiplier: Math.min(
+      activeMobilityMultiplier(state, currentTick),
+      clamp(1 - severity * 0.28, 0.62, 0.96),
+    ),
+    untilTick: Math.max(state.untilTick, currentTick + Math.max(0, recoveryTicks)),
+  };
+}
+/** Infere o estado de disparo a partir da ação escolhida e da reação defensiva.
+ * Sem ordem explícita, não presume que todos os atacantes T estejam sempre a correr.
+ */
+export function resolveFiringMovementState(
+  side: Side,
+  defensiveReaction: DefensiveReaction,
+  primaryAction?: PrimaryRoundAction,
+  approach?: RoundApproach,
+): FiringMovementState {
+  if (side === "CT") return defensiveReaction === "hold-angle" ? "stationary" : "moving";
+  if (
+    primaryAction === "rush" ||
+    approach === "rush-mid" || approach === "rush-a" || approach === "rush-b" ||
+    approach === "aggressive-push" || approach === "fast-retake"
+  ) return "sprinting";
+  if (
+    primaryAction === "hold" ||
+    approach === "hold-a" || approach === "hold-b" ||
+    approach === "crossfire-a" || approach === "crossfire-b"
+  ) return "stationary";
+  return "moving";
+}
+
+export function movementAccuracyMultiplier(state: FiringMovementState): number {
+  const multipliers: Record<FiringMovementState, number> = {
+    stationary: 1,
+    crouched: 1.06,
+    moving: 0.8,
+    sprinting: 0.58,
+  };
+  return multipliers[state];
+}
+
+function weaponRecoilStep(weaponId: string): number {
+  const id = weaponId.toLowerCase();
+  return /awp|ssg08|scar20|g3sg1/.test(id) ? 0.045
+    : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 0.032
+      : /deagle|revolver|glock|usp/.test(id) ? 0.075
+        : /nova|xm1014|mag7|sawedoff/.test(id) ? 0.04 : 0.055;
+}
+
+/** Penalização acumulada sem pausa entre disparos; aproximação genérica de spray. */
+export function burstRecoilAccuracyMultiplier(weaponId: string, consecutiveShotIndex: number): number {
+  return clamp(1 - Math.max(0, consecutiveShotIndex) * weaponRecoilStep(weaponId), 0.42, 1);
+}
+
+/** Precisão em rajadas curtas: parte do recuo é recuperada entre rajadas.
+ * recoveryRetention representa a fração de recuo que permanece após a pausa.
+ * Não reproduz padrões oficiais nem tempos exatos de recuperação do CS2.
+ */
+export function controlledBurstAccuracyMultiplier(
+  weaponId: string,
+  shotIndex: number,
+  burstSize = 3,
+  recoveryRetention = 0.35,
+  consistency = 70,
+): number {
+  if (shotIndex < 0) return 1;
+  const size = Math.max(1, Math.floor(burstSize));
+  // Consistência elevada reduz o recuo residual após a pausa entre rajadas.
+  const consistencyAdjustedRetention = clamp(recoveryRetention - (clamp(consistency, 0, 100) - 70) * 0.003, 0.18, 0.58);
+  const retention = clamp(consistencyAdjustedRetention, 0, 1);
+  const step = weaponRecoilStep(weaponId);
+  const burstNumber = Math.floor(shotIndex / size);
+  const positionInBurst = shotIndex % size;
+  const retainedRecoil = retention === 1
+    ? step * size * burstNumber
+    : step * size * retention * (1 - Math.pow(retention, burstNumber)) / (1 - retention);
+  return clamp(1 - retainedRecoil - positionInBurst * step, 0.42, 1);
+}
+
+/** Probabilidade final de acerto por disparo, reunindo atributos, movimento, alcance, rajada e informação sensorial. Coeficientes heurísticos, não balística oficial do CS2. */
+export function calculateEffectiveShotAccuracy(
+  aim: number,
+  consistency: number,
+  weaponId: string,
+  movement: FiringMovementState,
+  distance: number,
+  shotIndex: number,
+  sensoryAccuracyFactor = 1,
+  surpriseAccuracyBonus = 0,
+  attackerMobilityFactor = 1,
+): number {
+  const baseAccuracy = calculateShotAccuracy(aim, consistency, weaponId);
+  const movementFactor = movementAccuracyMultiplier(movement);
+  const rangeFactor = rangeAccuracyMultiplier(weaponId, distance);
+  const burstFactor = controlledBurstAccuracyMultiplier(weaponId, shotIndex, 3, 0.35, consistency);
+  return clamp(
+    (baseAccuracy * movementFactor * rangeFactor * burstFactor + surpriseAccuracyBonus)
+      * clamp(sensoryAccuracyFactor, 0, 1)
+      * clamp(attackerMobilityFactor, 0, 1),
+    0.02,
+    0.97,
+  );
+}
+
+/** Intervalo aproximado entre disparos por família de arma (ms); abstração leve, não cadência oficial por arma. */
+export function weaponFireIntervalMs(weaponId: string): number {
+  const id = weaponId.toLowerCase();
+  return /awp|ssg08|scar20|g3sg1/.test(id) ? 950
+    : /nova|xm1014|mag7|sawedoff/.test(id) ? 650
+      : /deagle|revolver/.test(id) ? 380
+        : /glock|usp|p250|five.?seven|tec.?9|cz75/.test(id) ? 180
+          : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 95 : 105;
+}
+
+/** Número máximo de tiros que cabem na janela do duelo, respeitando a cadência estimada. */
+export function shotsWithinFiringWindow(weaponId: string, windowMs = 1100, maxShots = 12): number {
+  if (windowMs <= 0 || maxShots <= 0) return 0;
+  return Math.min(maxShots, Math.floor(windowMs / weaponFireIntervalMs(weaponId)) + 1);
+}
+
+/** Penalização de precisão por distância, com alcances efetivos aproximados por categoria. */
+export function rangeAccuracyMultiplier(weaponId: string, distance: number): number {
+  const id = weaponId.toLowerCase();
+  const effectiveRange = /awp|ssg08|scar20|g3sg1/.test(id) ? 48
+    : /ak47|m4|aug|sg553|galil|famas|rifle/.test(id) ? 30
+      : /mp9|mac10|mp7|ump|p90|bizon|smg/.test(id) ? 18
+        : /nova|xm1014|mag7|sawedoff/.test(id) ? 10 : 20;
+  const excess = Math.max(0, distance - effectiveRange);
+  return clamp(1 - excess / (effectiveRange * 1.8), 0.35, 1);
+}
+
 /** Probabilidade por disparo, influenciada pela pontaria, consistência e arma. */
 export function calculateShotAccuracy(aim: number, consistency: number, weaponId: string): number {
   const base = WEAPON_DAMAGE[weaponId]?.accuracy ?? WEAPON_DAMAGE.glock.accuracy;
   return clamp(base + (aim - 70) * 0.0022 + (consistency - 70) * 0.0012, 0.18, 0.92);
+}
+
+/** Distribui as zonas atingidas conforme a pontaria; coeficientes heurísticos, não estatísticas oficiais do CS2. */
+export function hitZoneWeights(
+  aim: number,
+  weaponId: string,
+  movement: FiringMovementState = "stationary",
+): [number, number, number, number] {
+  const id = weaponId.toLowerCase();
+  const precisionWeaponBonus = /awp|ssg08|scar20|g3sg1/.test(id) ? 0.035 : 0;
+  // Movimento e spray desviam a distribuição dos impactos da cabeça para o tronco.
+  // O efeito é separado da probabilidade total de acertar o alvo.
+  const headshotMovementFactor: Record<FiringMovementState, number> = {
+    stationary: 1,
+    crouched: 1.08,
+    moving: 0.82,
+    sprinting: 0.62,
+  };
+  const headshotChance = clamp(
+    (0.12 + (clamp(aim, 0, 100) - 70) * 0.002 + precisionWeaponBonus) * headshotMovementFactor[movement],
+    0.08,
+    0.3,
+  );
+  const remaining = 1 - headshotChance;
+  return [headshotChance, remaining * (48 / 84), remaining * (22 / 84), remaining * (14 / 84)];
 }
 
 export function calculateKillBonuses(players: Player[], roundKills: Record<string, number>, roundWeapons: Record<string, string | null>): Record<string, number> {
@@ -247,7 +699,7 @@ export function selectRoundMvp(players: Player[], roundKills: Record<string, num
 }
 
 /** Simula um mapa MR12 com economia, eliminações, sobreviventes e overtime MR3. */
-export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
+export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeStrategy: BuyStrategy = "balanced", manualLoadout: Record<string, string> = {}, tactics: MatchTactics = DEFAULT_TACTICS, mapGeometry: TacticalWall[] = []): Generator<MatchStep, MatchResult, RoundPlan | undefined> {
   if (home.players.length !== 5 || away.players.length !== 5) {
     throw new Error("Cada equipa tem de apresentar cinco jogadores.");
   }
@@ -335,7 +787,10 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const bombCarrier = choose(tSidePlayers, tSidePlayers.map(player => player.role === "Support" ? 1.5 : 1));
     const visualBomb = () => {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id);
-      return carrier ? { x: carrier.x, y: carrier.y, status: "carried" as const, carrierId: carrier.id } : undefined;
+      if (!carrier) return undefined;
+      return carrier.alive
+        ? { x: carrier.x, y: carrier.y, status: "carried" as const, carrierId: carrier.id }
+        : { x: carrier.x, y: carrier.y, status: "dropped" as const };
     };
     const openingRoute = mapProfile.routes[plannedLocation];
     const pointAlongRoute = (route: [number, number][], progress: number): [number, number] => {
@@ -371,7 +826,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         }
         updateFacingFromMovement(player, previousX, previousY);
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e início das rotas táticas" : "Avanço por corredores e ocupação de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: tick * 8, message: tick === 1 ? "Saída das bases e início das rotas táticas" : "Avanço por corredores e ocupação de zonas", players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), bomb: visualBomb() } };
     }
     const midPlan = (yield { type: "choose", phase: "mid", round: roundNo, side: homeSide, score: [...score], context: midRoundContext }) ?? {};
     const roundPlan: RoundPlan = { ...startPlan, ...midPlan, approach: startPlan.approach, midRoundApproach: midPlan.midRoundApproach };
@@ -394,45 +849,50 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         player.y += (clamp(target[1] + offset, 3, 97) - player.y) * (0.22 + tick * 0.1);
         updateFacingFromMovement(player, previousX, previousY);
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 40 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 40 + tick * 4, message: `Execução da decisão do treinador: ${midApproach ? ROUND_APPROACH_LABELS[midApproach] ?? midApproach : "manter plano"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), bomb: visualBomb() } };
     }
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const bombPlanted = Math.random() < 0.32;
-    const bombSite = choose(["A", "B"] as const, [1, 1]);
+    const bombSite = plannedLocation === "A" || plannedLocation === "B" ? plannedLocation : choose(["A", "B"] as const, [1, 1]);
     const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
     const defuseKitAvailable = Object.values(ctInventoryBeforePlant).some(inventory => inventory.utility.includes("kit"));
     const bombPossession = !bombPlanted ? Math.random() < 0.58 : false;
     const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const bombSitePoint = mapProfile.sites[bombSite];
-    const availableUtilities = [...home.players.map(player => ({ player, inventory: homeInventory[player.id], side: homeSide })), ...away.players.map(player => ({ player, inventory: awayInventory[player.id], side: awaySide }))]
-      .flatMap(entry => entry.inventory.utility.map(utility => ({ ...entry, utility })))
-      .filter(entry => /smoke|flash|he|molotov|incendiary|fire/i.test(entry.utility));
-    const classifyUtility = (id: string): TacticalProjectile["kind"] => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : "he";
+    const selectedUtilityApproach = roundPlan.midRoundApproach ?? roundPlan.approach ?? "default";
+    const utilityAssignments = [
+      ...buildCoordinatedUtilityPlan(home.players, homeInventory, homeSide, bombSite, bombSitePoint, homeSide === "T" ? selectedUtilityApproach : "utility-denial"),
+      ...buildCoordinatedUtilityPlan(away.players, awayInventory, awaySide, bombSite, bombSitePoint, awaySide === "T" ? selectedUtilityApproach : "utility-denial"),
+    ].sort((a, b) => a.delaySeconds - b.delaySeconds);
     const activeEffects: TacticalEffect[] = [];
     const effectStartedAt = new Map<string, number>();
     const visibleEffects = (elapsedSeconds: number) => activeEffects.map(effect => ({ ...effect, remainingSeconds: Math.max(0, effect.remainingSeconds - (elapsedSeconds - (effectStartedAt.get(effect.id) ?? elapsedSeconds))) })).filter(effect => effect.remainingSeconds > 0);
-    for (const [utilityIndex, entry] of availableUtilities.slice(0, 4).entries()) {
-      const owner = visualPlayers.find(player => player.id === entry.player.id);
-      if (!owner) continue;
-      const kind = classifyUtility(entry.utility);
-      const target = [clamp(bombSitePoint[0] + (utilityIndex % 2 ? -7 : 7), 3, 97), clamp(bombSitePoint[1] + (utilityIndex - 1.5) * 5, 3, 97)] as [number, number];
-      const utilityPosition = entry.inventory.utility.indexOf(entry.utility);
-      if (utilityPosition >= 0) entry.inventory.utility.splice(utilityPosition, 1);
-      owner.utility = [...entry.inventory.utility];
+    for (const [utilityIndex, assignment] of utilityAssignments.entries()) {
+      const owner = visualPlayers.find(player => player.id === assignment.playerId);
+      const ownerInventory = home.players.some(player => player.id === assignment.playerId) ? homeInventory : awayInventory;
+      const ownerRecord = [...home.players, ...away.players].find(player => player.id === assignment.playerId);
+      if (!owner || !ownerRecord) continue;
+      const inventory = ownerInventory[assignment.playerId];
+      const utilityPosition = inventory.utility.indexOf(assignment.utilityId);
+      if (utilityPosition >= 0) inventory.utility.splice(utilityPosition, 1);
+      owner.utility = [...inventory.utility];
+      const target = assignment.target;
+      const effectStartTime = 58 + assignment.delaySeconds + utilityIndex * 0.15;
       for (const progress of [0.25, 0.5, 0.75, 1]) {
+        const elapsed = 56 + assignment.delaySeconds + utilityIndex * 0.15 + progress;
         yield { type: "visual", frame: {
-          round: roundNo, elapsedSeconds: 56 + utilityIndex * 3 + progress, message: progress < 1 ? `${entry.player.name} lança ${entry.utility}` : `${entry.utility} atinge a zona prevista`,
-          players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })),
-          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: entry.player.id, kind, from: [owner.x, owner.y] as [number, number], to: target, progress }] : [],
-          effects: visibleEffects(56 + utilityIndex * 3 + progress),
-          bomb: visualBomb(),
+          round: roundNo, elapsedSeconds: elapsed,
+          message: progress < 1 ? `${ownerRecord.name} lança ${assignment.utilityId} — ${assignment.purpose}` : `${assignment.utilityId} atinge o ponto combinado`,
+          voiceEvent: progress === 0.25 ? { category: assignment.kind === "flash" ? "flash" : assignment.kind === "smoke" ? "smoke" : "grenade", speakerId: assignment.playerId, team: owner.side } : undefined,
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
+          projectiles: progress < 1 ? [{ id: `r${roundNo}-u${utilityIndex}`, ownerId: assignment.playerId, kind: assignment.kind, from: [owner.x, owner.y] as [number, number], to: target, progress, arcHeight: 11 }] : [],
+          effects: visibleEffects(elapsed), bomb: visualBomb(),
         } };
       }
       const effectId = `r${roundNo}-effect-${utilityIndex}`;
-      const effectStartTime = 58 + utilityIndex * 3;
-      activeEffects.push({ id: effectId, kind, x: target[0], y: target[1], radius: kind === "smoke" ? 9 : kind === "flash" ? 5 : 6, remainingSeconds: kind === "smoke" ? 18 : kind === "flash" ? 1.5 : 7 });
+      activeEffects.push({ id: effectId, kind: assignment.kind, x: target[0], y: target[1], radius: assignment.kind === "smoke" ? 9 : assignment.kind === "flash" ? 5 : 6, remainingSeconds: assignment.kind === "smoke" ? 18 : assignment.kind === "flash" ? 1.5 : 7 });
       effectStartedAt.set(effectId, effectStartTime);
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: effectStartTime, message: `Efeito ${entry.utility} ativo na zona`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: visibleEffects(effectStartTime), bomb: visualBomb() } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: effectStartTime, message: `${assignment.comboId}: ${assignment.utilityId} ativo — ${assignment.purpose}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), effects: visibleEffects(effectStartTime), bomb: visualBomb() } };
     }
     if (bombPlanted && bombCarrier) {
       const carrier = visualPlayers.find(player => player.id === bombCarrier.id)!;
@@ -442,9 +902,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         carrier.x += (bombSitePoint[0] - carrier.x) * 0.38;
         carrier.y += (bombSitePoint[1] - carrier.y) * 0.38;
         updateFacingFromMovement(carrier, previousX, previousY);
-        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 72 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id })), effects: visibleEffects(72 + tick * 2), bomb: visualBomb() } };
+        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 72 + tick * 2, message: `${bombCarrier.name} avança para plantar no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })), effects: visibleEffects(72 + tick * 2), bomb: visualBomb() } };
       }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: `Bomba plantada no site ${bombSite}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(80), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
+      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 80, message: `Bomba plantada no site ${bombSite}`, voiceEvent: { category: "bomb-planted", speakerId: bombCarrier.id, team: visualPlayers.find(player => player.id === bombCarrier.id)?.side ?? homeSide }, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(80), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } } };
     } else {
       const droppedPoint: [number, number] = failedBombLocation === "CT-controlled"
         ? [clamp(bombSitePoint[0] + 4, 3, 97), clamp(bombSitePoint[1] + 5, 3, 97)]
@@ -454,7 +914,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const ctAliveEstimate = choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]);
     const tAliveEstimate = choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]);
     const afterPlantPlan: RoundPlan = bombPlanted
-      ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: homeSide, score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate, tAliveEstimate, defuseKitAvailable } }) ?? {}
+      ? homeSide === "CT"
+        ? (yield { type: "choose", phase: "afterplant", round: roundNo, side: "CT", score: [...score], context: { bombStatus: "planted", site: bombSite, bombTimerSeconds: 40, ctAliveEstimate, tAliveEstimate, defuseKitAvailable } }) ?? {}
+        : {}
       : homeSide === "T" ? (yield { type: "choose", phase: "failed-entry", round: roundNo, side: "T", score: [...score], context: { bombStatus: "not-planted", bombPossession, bombLocation: failedBombLocation, timeRemainingSeconds: choose([12, 18, 24, 31, 38], [1, 2, 3, 2, 1]), siteAttempted: bombSite, tAliveEstimate: choose([1, 2, 3, 4, 5], [0.08, 0.2, 0.34, 0.26, 0.12]), ctAliveEstimate: choose([2, 3, 4, 5], [0.12, 0.28, 0.38, 0.22]) } }) ?? {} : {};
     if (bombPlanted) {
       // A escolha pós-plant altera a movimentação visível dos CT; se o treinador controla T, a equipa CT reage pela leitura de vantagem numérica.
@@ -538,8 +1000,17 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
-    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition }[] = [];
-    // A durabilidade é partilhada pela partida e atualizada em cada impacto.
+    // A vida e a armadura persistem entre confrontos durante a mesma ronda.
+    const healthByPlayer = new Map<string, number>(allPlayers.map(player => [player.id, 100]));
+    const armorDurability = new Map<string, number>(allPlayers.map(player => {
+      const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
+      return [player.id, inventory?.armor ? 100 : 0] as const;
+    }));
+    const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number; timeSeconds: number }[] = [];
+    const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean; armorDamage: number; armorRemaining: number; timeSeconds: number }[] = [];
+    // Todos os confrontos, letais ou não, avançam a mesma linha temporal da ronda.
+    let combatSequence = 0;
+    // A durabilidade é partilhada pela equipa durante esta ronda e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
         .map((player, index) => ({ player, weight: weights[index] }))
@@ -553,39 +1024,92 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
-      const mobilityFactor = (state: { multiplier: number; untilTick: number }) => state.untilTick >= simulationTick ? state.multiplier : 1;
+      const mobilityFactor = (state: TemporaryMobilityState) => activeMobilityMultiplier(state, simulationTick);
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
-      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState));
-      // O duelo é resolvido por atributos, posicionamento e contexto tático; o mapa 2D representa o resultado.
-      // Não há reconstrução de colisões, balística ou física 3D do motor original.
+      const estimatedShotTime = 89.5 + combatSequence++ * 2;
+      // Um tick de mobilidade equivale a um segundo simulado; a recuperação
+      // não deve depender da quantidade de balas disparadas no duelo anterior.
+      simulationTick = Math.floor(estimatedShotTime);
+      const activeSmokes = visibleEffects(estimatedShotTime).filter(effect => effect.kind === "smoke");
+      const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, activeSmokes);
+      const smokeObscured = shotIntersectsSmoke([positions.attacker.x, positions.attacker.y], [positions.defender.x, positions.defender.y], activeSmokes);
+      // A geometria fornecida afeta a perceção e a penetração balística; continua a ser um modelo 2D simplificado.
       const positioning = calculatePositioningAdvantage(positions.attacker, positions.defender);
       if (positions.positioningError) stats[victim.id].positionalErrors++;
       const surpriseAccuracyBonus = positioning.surprise * 0.18 + (positions.positioningError ? 0.07 : 0);
+      const penetration = resolveShotPenetration(
+        [positions.attacker.x, positions.attacker.y],
+        [positions.defender.x, positions.defender.y],
+        1.5,
+        weaponId,
+        mapGeometry,
+      );
       const armorId = victimInventory?.armor ?? null;
-      let health = 100;
+      let health = healthByPlayer.get(victim.id) ?? 100;
+      let totalDamage = 0;
+      let totalArmorDamage = 0;
       let lethal = false;
-      for (let shot = 0; shot < 12 && !lethal; shot++) {
+      // Sem contacto visual ou auditivo não há disparo informado. Som permite apenas
+      // fogo de supressão impreciso; visão mantém a precisão normal do jogador.
+      // Smoke não bloqueia fisicamente balas: permite prefire/supressão com precisão baixa.
+      // Paredes penetráveis também permitem wallbang quando existe leitura auditiva/tática.
+      const sensoryAccuracyFactor = smokeObscured
+        ? smokeSuppressionAccuracy(killer.gamesense)
+        : positions.attackerPerception.channel === "visual" ? 1
+          : positions.attackerPerception.channel === "audio" ? 0.28
+            : penetration.wallsPenetrated > 0 ? smokeSuppressionAccuracy(killer.gamesense) : 0;
+      // T a atacar em corrida perde precisão; CT a segurar ângulo beneficia de tiro estável.
+      // Ferimentos continuam a ser tratados separadamente por mobilityStates.
+      const attackerIsHome = home.players.some(member => member.id === killer.id);
+      const firingMovement = resolveFiringMovementState(
+        attackerSide,
+        positions.defensiveReaction,
+        attackerIsHome ? roundPlan.midRoundPrimaryAction ?? roundPlan.primaryAction : undefined,
+        attackerIsHome ? roundPlan.midRoundApproach ?? roundPlan.approach : undefined,
+      );
+      const firingWindowShots = shotsWithinFiringWindow(weaponId);
+      for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
         stats[killer.id].shotsFired++;
-        if (Math.random() > clamp(calculateShotAccuracy(killer.aim, killer.consistency, weaponId) + surpriseAccuracyBonus, 0.18, 0.97)) continue;
-        const zone = choose(["head", "chest", "stomach", "legs"] as const, [0.16, 0.48, 0.22, 0.14]);
-        const damage = calculateShotDamage(weaponId, zone, armorId);
+        if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
+            Math.random() > calculateEffectiveShotAccuracy(
+              killer.aim,
+              killer.consistency,
+              weaponId,
+              firingMovement,
+              positioning.distance,
+              shot,
+              sensoryAccuracyFactor,
+              surpriseAccuracyBonus,
+              mobilityFactor(attackerState),
+            )) continue;
+        const zone = choose(["head", "chest", "stomach", "legs"] as const, hitZoneWeights(killer.aim, weaponId, firingMovement));
+        const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
+        const armored = resolveArmoredDamage(rawDamage, zone, armorId, armorDurability.get(victim.id) ?? 0);
+        const damage = armored.healthDamage;
         if (damage <= 0) continue;
+        if (armored.armorDamage > 0) {
+          armorDurability.set(victim.id, Math.max(0, (armorDurability.get(victim.id) ?? 0) - armored.armorDamage));
+          totalArmorDamage += armored.armorDamage;
+        }
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
-        health -= damage;
+        health = applyHealthDamage(health, damage).health;
+        healthByPlayer.set(victim.id, health);
         stats[killer.id].damageDealt += damage;
-        simulationTick++;
-        const severity = clamp(damage / 100, 0, 1);
-        if (severity >= 0.08) mobilityStates.set(victim.id, {
-          multiplier: Math.min(mobilityFactor(mobilityStates.get(victim.id)!), clamp(1 - severity * 0.28, 0.62, 0.96)),
-          untilTick: Math.max(mobilityStates.get(victim.id)!.untilTick, simulationTick + 36),
-        });
+        totalDamage += damage;
+        mobilityStates.set(
+          victim.id,
+          applyMobilityImpact(mobilityStates.get(victim.id)!, damage, simulationTick),
+        );
         lethal = health <= 0;
       }
-      if (!lethal) return;
+      if (!lethal) {
+        if (totalDamage > 0) nonLethalImpactEvents.push({ attackerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0, timeSeconds: estimatedShotTime });
+        return;
+      }
       stats[killer.id].kills++;
-      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender });
+      eliminationEvents.push({ killerId: killer.id, victimId: victim.id, attacker: positions.attacker, defender: positions.defender, damage: totalDamage, wallsPenetrated: penetration.wallsPenetrated, throughSmoke: smokeObscured, armorDamage: totalArmorDamage, armorRemaining: armorDurability.get(victim.id) ?? 0, timeSeconds: estimatedShotTime });
       roundKills[killer.id]++;
       stats[victim.id].deaths++;
       killedIds.add(victim.id);
@@ -633,12 +1157,76 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         }
       }
     }
-    for (const [index, duel] of eliminationEvents.entries()) {
-      const killer = visualPlayers.find(player => player.id === duel.killerId);
-      const victim = visualPlayers.find(player => player.id === duel.victimId);
-      if (killer) { const previousX = killer.x; const previousY = killer.y; killer.x = clamp(duel.attacker.x, 2, 98); killer.y = clamp(duel.attacker.y, 2, 98); updateFacingFromMovement(killer, previousX, previousY); }
-      if (victim) { const previousX = victim.x; const previousY = victim.y; victim.x = clamp(duel.defender.x, 2, 98); victim.y = clamp(duel.defender.y, 2, 98); updateFacingFromMovement(victim, previousX, previousY); victim.alive = false; }
-      yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 88 + index * 2, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(88 + index * 2), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+    const combatTimeline = [
+      ...eliminationEvents.map(event => ({ type: "elimination" as const, event })),
+      ...nonLethalImpactEvents.map(event => ({ type: "impact" as const, event })),
+    ].sort((a, b) => a.event.timeSeconds - b.event.timeSeconds);
+    for (const entry of combatTimeline) {
+      if (entry.type === "elimination") {
+        const duel = entry.event;
+        const killer = visualPlayers.find(player => player.id === duel.killerId);
+        const victim = visualPlayers.find(player => player.id === duel.victimId);
+        // Guardar a origem uma única vez: cada quadro interpola a partir do mesmo ponto inicial.
+        const duelMovements = [[killer, duel.attacker], [victim, duel.defender]] as const;
+        const movementStarts = duelMovements.map(([player, target]) => ({
+          player, targetX: clamp(target.x, 2, 98), targetY: clamp(target.y, 2, 98),
+          startX: player?.x ?? 0, startY: player?.y ?? 0,
+        }));
+        for (let movementTick = 1; movementTick <= 2; movementTick++) {
+          const progress = movementTick / 2;
+          const duelPlayerIds = new Set(movementStarts.map(movement => movement.player?.id).filter(Boolean));
+          for (const movement of movementStarts) {
+            const { player } = movement;
+            if (!player || !player.alive) continue;
+            const previousX = player.x;
+            const previousY = player.y;
+            player.x = movement.startX + (movement.targetX - movement.startX) * progress;
+            player.y = movement.startY + (movement.targetY - movement.startY) * progress;
+            updateFacingFromMovement(player, previousX, previousY);
+          }
+          // Os restantes jogadores também ajustam posições durante o confronto.
+          for (const player of visualPlayers) {
+            if (!player.alive || duelPlayerIds.has(player.id)) continue;
+            const playerIndex = allPlayers.findIndex(member => member.id === player.id);
+            const [targetX, targetY] = calculateSupportMovementTarget(map, player.side, duel.attacker.lane, playerIndex, [player.x, player.y]);
+            const previousX = player.x;
+            const previousY = player.y;
+            player.x += (targetX - player.x) * 0.12;
+            player.y += (targetY - player.y) * 0.12;
+            updateFacingFromMovement(player, previousX, previousY);
+          }
+          const movementTime = duel.timeSeconds - 1 + movementTick * 0.5;
+          yield { type: "visual", frame: {
+            round: roundNo, elapsedSeconds: movementTime,
+            message: `${killer?.name ?? "Jogador"} e ${victim?.name ?? "adversário"} aproximam-se do confronto`,
+            players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
+            effects: visibleEffects(movementTime),
+            bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : visualBomb(),
+          } };
+        }
+        if (victim) victim.alive = false;
+        const shotTime = duel.timeSeconds;
+        yield { type: "visual", frame: { round: roundNo, elapsedSeconds: shotTime, message: `${killer?.name ?? "Jogador"} elimina ${victim?.name ?? "adversário"}`, voiceEvent: killer ? { category: "enemy-down", speakerId: killer.id, team: killer.side } : undefined, players: visualPlayers.map(player => ({ ...player, carryingBomb: false })), effects: visibleEffects(shotTime), shot: { from: [clamp(duel.attacker.x, 2, 98), clamp(duel.attacker.y, 2, 98)] as [number, number], to: [clamp(duel.defender.x, 2, 98), clamp(duel.defender.y, 2, 98)] as [number, number], weapon: killer?.weapon ?? "arma", attackerId: duel.killerId, victimId: duel.victimId, damage: duel.damage, wallsPenetrated: duel.wallsPenetrated, throughSmoke: duel.throughSmoke, armorDamage: duel.armorDamage, armorRemaining: duel.armorRemaining }, bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined } };
+      } else {
+        const impact = entry.event;
+        const shotTime = impact.timeSeconds;
+        const attacker = visualPlayers.find(player => player.id === impact.attackerId);
+        const victim = visualPlayers.find(player => player.id === impact.victimId);
+        const route = [impact.throughSmoke ? "através de smoke" : "", impact.wallsPenetrated > 0 ? `através de ${impact.wallsPenetrated} parede(s)` : ""].filter(Boolean).join(" e ");
+        yield { type: "visual", frame: {
+          round: roundNo, elapsedSeconds: shotTime,
+          message: `${attacker?.name ?? "Jogador"} acerta ${victim?.name ?? "adversário"}: ${impact.damage} de dano não letal${route ? ` (${route})` : ""}`,
+          players: visualPlayers.map(player => ({ ...player, carryingBomb: player.id === bombCarrier.id && player.alive })),
+          effects: visibleEffects(shotTime),
+          shot: {
+            from: [clamp(impact.attacker.x, 2, 98), clamp(impact.attacker.y, 2, 98)] as [number, number],
+            to: [clamp(impact.defender.x, 2, 98), clamp(impact.defender.y, 2, 98)] as [number, number],
+            weapon: attacker?.weapon ?? "arma", attackerId: impact.attackerId, victimId: impact.victimId,
+            damage: impact.damage, wallsPenetrated: impact.wallsPenetrated, throughSmoke: impact.throughSmoke, armorDamage: impact.armorDamage, armorRemaining: impact.armorRemaining,
+          },
+          bomb: bombPlanted ? { x: bombSitePoint[0], y: bombSitePoint[1], status: "planted", site: bombSite } : undefined,
+        } };
+      }
     }
     if (bombReport?.outcome === "exploded" || bombReport?.outcome === "defused") {
       yield { type: "visual", frame: { round: roundNo, elapsedSeconds: 110, message: bombReport.outcome === "exploded" ? "A bomba explodiu" : "A bomba foi desativada", players: visualPlayers.map(player => ({ ...player })), effects: visibleEffects(110), bomb: { x: bombSitePoint[0], y: bombSitePoint[1], status: bombReport.outcome === "exploded" ? "exploded" : "defused", site: bombSite } } };

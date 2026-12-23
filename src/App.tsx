@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
-import { MAPS, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
+import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
+import { getMapCollisionWalls, getMapGeometryStatus, type PlayableMapId } from "./mapGeometry";
 import type { BuyStrategy } from "./economy";
+import { applyCircuitPoints, buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
+import { currentTeamPlayerEntries, rankHLTVPlayers, rankHLTVTeams } from "./rankings";
 import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createInitialTransferState, getContractStatus, negotiateTransfer, recordRegionalClubMatch, regionalInternationalSlots, simulateInternationalTournamentMatch, REGIONS, renewContract, type TransferState } from "./transfers";
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
-import { agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
-import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
+import { getVoiceCallout, inferVoiceCallout, playVoiceCallout } from "./voiceComms";
+import { agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, setPlayerDevelopmentFocus, type PlayerDevelopmentLedger, type PlayerTrainingFocus } from "./development";
+import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, academyDevelopmentPercent, type AcademyState, type TrainingFocus, type AcademyTournamentTier } from "./youth";
 
 const playerOverallLabel = (player: { aim: number; gamesense: number; utility: number; consistency: number }) => Math.round(player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22);
 
@@ -60,6 +64,132 @@ export default function App() {
   const [visualFrames, setVisualFrames] = useState<RoundVisualFrame[]>([]);
   const [visualIndex, setVisualIndex] = useState(0);
   const [visualPlayback, setVisualPlayback] = useState(false);
+  const [voiceCommsEnabled, setVoiceCommsEnabled] = useState(() => localStorage.getItem("cs2m-voice-enabled") !== "false");
+  const [gameEffectsEnabled, setGameEffectsEnabled] = useState(() => localStorage.getItem("cs2m-effects-enabled") !== "false");
+  const [masterVolume, setMasterVolume] = useState(() => Number(localStorage.getItem("cs2m-master-volume") ?? "0.65"));
+  const [screen, setScreen] = useState<"menu" | "game">("menu");
+  const [careerSection, setCareerSection] = useState<"overview" | "champions" | "faceit" | "ranked" | "players" | "teams" | "finances" | "history" | "season" | "circuit">("overview");
+  const [seasonSubpage, setSeasonSubpage] = useState("training");
+  const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
+  const [menuTransition, setMenuTransition] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState("A ENTRAR NA ARENA");
+  const [transitionOrigin, setTransitionOrigin] = useState({ x: 0, y: 0 });
+  const menuAudioContextRef = useRef<AudioContext | null>(null);
+  const effectsAudioContextRef = useRef<AudioContext | null>(null);
+  const menuAmbienceGainRef = useRef<GainNode | null>(null);
+  const voiceCooldowns = useRef(new Map<string, number>());
+  useEffect(() => {
+    localStorage.setItem("cs2m-voice-enabled", String(voiceCommsEnabled));
+    localStorage.setItem("cs2m-effects-enabled", String(gameEffectsEnabled));
+    localStorage.setItem("cs2m-master-volume", String(masterVolume));
+  }, [voiceCommsEnabled, gameEffectsEnabled, masterVolume]);
+  const ensureMenuAmbience = () => {
+    if (typeof window === "undefined" || screen !== "menu" || masterVolume <= 0) return;
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    let context = menuAudioContextRef.current;
+    if (!context) {
+      context = new AudioContextClass();
+      const master = context.createGain();
+      master.gain.value = masterVolume * 0.075;
+      master.connect(context.destination);
+      const low = context.createOscillator();
+      low.type = "sine"; low.frequency.value = 46;
+      const mid = context.createOscillator();
+      mid.type = "triangle"; mid.frequency.value = 69.3;
+      const harmonic = context.createOscillator();
+      harmonic.type = "sine"; harmonic.frequency.value = 110;
+      const lowGain = context.createGain(); lowGain.gain.value = 0.72;
+      const midGain = context.createGain(); midGain.gain.value = 0.16;
+      const harmonicGain = context.createGain(); harmonicGain.gain.value = 0.045;
+      low.connect(lowGain); lowGain.connect(master);
+      mid.connect(midGain); midGain.connect(master);
+      harmonic.connect(harmonicGain); harmonicGain.connect(master);
+      const lfo = context.createOscillator(); lfo.frequency.value = 0.075;
+      const lfoGain = context.createGain(); lfoGain.gain.value = 0.012;
+      lfo.connect(lfoGain); lfoGain.connect(master.gain);
+      low.start(); mid.start(); harmonic.start(); lfo.start();
+      menuAudioContextRef.current = context;
+      menuAmbienceGainRef.current = master;
+    }
+    const ambienceGain = menuAmbienceGainRef.current;
+    if (ambienceGain) ambienceGain.gain.setTargetAtTime(masterVolume * 0.075, context.currentTime, 0.18);
+    void context.resume().catch(() => undefined);
+  };
+  const playMenuTransitionSound = () => {
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass || masterVolume <= 0) return;
+    let context = menuAudioContextRef.current;
+    if (!context || context.state === "closed") {
+      context = new AudioContextClass();
+      menuAudioContextRef.current = context;
+    }
+    const now = context.currentTime;
+    const shot = context.createOscillator();
+    const shotGain = context.createGain();
+    const output = context.createGain();
+    output.gain.value = masterVolume * 0.32;
+    output.connect(context.destination);
+    shot.type = "sawtooth";
+    shot.frequency.setValueAtTime(145, now);
+    shot.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    shotGain.gain.setValueAtTime(0.0001, now);
+    shotGain.gain.exponentialRampToValueAtTime(0.28, now + 0.008);
+    shotGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+    shot.connect(shotGain); shotGain.connect(output);
+    shot.start(now); shot.stop(now + 0.18);
+    // Short, low-cost noise burst: 0.24 s instead of allocating a long ambience buffer.
+    const length = Math.floor(context.sampleRate * 0.24);
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const noise = context.createBufferSource();
+    noise.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1500, now);
+    filter.frequency.exponentialRampToValueAtTime(260, now + 0.23);
+    const smokeGain = context.createGain();
+    smokeGain.gain.setValueAtTime(0.0001, now + 0.07);
+    smokeGain.gain.exponentialRampToValueAtTime(0.12, now + 0.11);
+    smokeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    noise.connect(filter); filter.connect(smokeGain); smokeGain.connect(output);
+    noise.start(now + 0.06); noise.stop(now + 0.25);
+    noise.onended = () => { output.disconnect(); };
+    void context.resume().catch(() => undefined);
+  };
+  const transitionTo = (target: "menu" | "game" | "sound" | "new", source?: HTMLElement) => {
+    if (menuTransition) return;
+    if (source) { const rect = source.getBoundingClientRect(); setTransitionOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }); }
+    else setTransitionOrigin({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    ensureMenuAmbience();
+    setTransitionLabel(target === "game" ? "A ENTRAR NA ARENA" : target === "sound" ? "A AJUSTAR O EQUIPAMENTO" : target === "new" ? "A PREPARAR UMA NOVA ÉPOCA" : "A REGRESSAR AO MENU");
+    setMenuTransition(true);
+    playMenuTransitionSound();
+    const transitionDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 50 : 1120;
+    window.setTimeout(() => {
+      if (target === "game") setScreen("game");
+      else if (target === "menu") { setScreen("menu"); setSoundSettingsOpen(false); }
+      else if (target === "sound") setSoundSettingsOpen(true);
+      else { localStorage.removeItem(CAREER_SAVE_KEY); window.location.reload(); }
+      setMenuTransition(false);
+    }, transitionDuration);
+  };
+  useEffect(() => {
+    if (screen === "menu") ensureMenuAmbience();
+    else {
+      const context = menuAudioContextRef.current;
+      if (context && context.state !== "closed") void context.close().catch(() => undefined);
+      menuAudioContextRef.current = null; menuAmbienceGainRef.current = null;
+    }
+  }, [screen, masterVolume]);
+  useEffect(() => () => {
+    const menuContext = menuAudioContextRef.current;
+    const effectsContext = effectsAudioContextRef.current;
+    if (menuContext && menuContext.state !== "closed") void menuContext.close().catch(() => undefined);
+    if (effectsContext && effectsContext.state !== "closed") void effectsContext.close().catch(() => undefined);
+  }, []);
+
   const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
@@ -74,9 +204,18 @@ export default function App() {
   const [history, setHistory] = useState<MatchResult[]>(() => savedCareer?.history ?? []);
   const homeAvg = useMemo(() => Math.round(home.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [home]);
   const awayAvg = useMemo(() => Math.round(away.players.reduce((n, p) => n + p.aim + p.gamesense + p.utility + p.consistency, 0) / 20), [away]);
+  const hltvPlayerRanking = useMemo(() => rankHLTVPlayers(history, currentTeamPlayerEntries(home, academy.members)), [history, home, academy.members]);
+  const hltvTeamRanking = useMemo(() => rankHLTVTeams(transferState.internationalSeasonClubRecords, transferState.circuitCompetitions, clock.season, history), [transferState.internationalSeasonClubRecords, transferState.circuitCompetitions, clock.season, history]);
   const academyStaffSalary = academy.coach?.salary ?? 0;
   const monthlyOperatingCosts = transferState.finance.monthlyWages + academyStaffSalary;
   const operatingRunwayMonths = monthlyOperatingCosts > 0 ? Math.floor(transferState.finance.operatingCash / monthlyOperatingCosts) : 0;
+  const championRecords = useMemo(() => {
+    const archived = transferState.championHistory ?? [];
+    const currentTournament = transferState.internationalTournament;
+    if (!currentTournament?.champion || archived.some(record => record.season === currentTournament.season)) return archived;
+    const region = currentTournament.qualifiedClubs.find(club => club.teamName === currentTournament.champion)?.region;
+    return [...archived, { teamName: currentTournament.champion, season: currentTournament.season, region }];
+  }, [transferState.championHistory, transferState.internationalTournament]);
   const faceitProspects = useMemo(() => academy.prospects.filter(player => player.discoveryMode === "FACEIT" && player.name.toLowerCase().includes(faceitFilter.toLowerCase())), [academy.prospects, faceitFilter]);
   const rankedProspects = useMemo(() => academy.prospects.filter(player => player.discoveryMode !== "FACEIT" && player.name.toLowerCase().includes(rankedFilter.toLowerCase())), [academy.prospects, rankedFilter]);
   const filteredFreeAgents = useMemo(() => transferState.market.filter(player => player.freeAgent && player.name.toLowerCase().includes(freeAgentFilter.toLowerCase())), [transferState.market, freeAgentFilter]);
@@ -100,20 +239,65 @@ export default function App() {
   }, [selectedListing?.id, selectedListing?.source, conversationHistory]);
 
   useEffect(() => {
+    if (!voiceCommsEnabled || !visualFrame) return;
+    const event = visualFrame.voiceEvent;
+    const callout = event ? getVoiceCallout(event.category) : inferVoiceCallout(visualFrame.message);
+    if (callout) playVoiceCallout(callout, {
+      enabled: true, volume: masterVolume, language: "pt-PT",
+      speakerId: event?.speakerId ?? "team-default",
+      cooldowns: voiceCooldowns.current,
+    });
+  }, [visualFrame?.message, visualFrame?.voiceEvent, voiceCommsEnabled, masterVolume]);
+  useEffect(() => {
+    const event = visualFrame?.voiceEvent;
+    if (!gameEffectsEnabled || !event || masterVolume <= 0 || typeof window === "undefined") return;
+    const AudioContextClass = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    let context = effectsAudioContextRef.current;
+    if (!context || context.state === "closed") {
+      context = new AudioContextClass();
+      effectsAudioContextRef.current = context;
+    }
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    const frequencies: Record<string, number> = { flash: 880, smoke: 330, grenade: 145, "bomb-planted": 520, "enemy-down": 660 };
+    oscillator.frequency.value = frequencies[event.category] ?? 440;
+    oscillator.type = event.category === "grenade" ? "sawtooth" : "sine";
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, masterVolume * 0.12), now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    oscillator.connect(gain); gain.connect(context.destination);
+    oscillator.start(now); oscillator.stop(now + 0.19);
+
+  }, [visualFrame?.voiceEvent, gameEffectsEnabled, masterVolume]);
+  useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
-    const timer = window.setTimeout(() => {
-      const nextIndex = visualIndex + 1;
-      if (nextIndex < visualFrames.length) {
-        setVisualIndex(nextIndex);
-        setVisualFrame(visualFrames[nextIndex]);
-      } else {
-        setVisualPlayback(false);
-        setVisualFrames([]);
-        setRoundPrompt(pendingPrompt.current);
-        pendingPrompt.current = null;
+    const current = visualFrames[visualIndex];
+    const next = visualFrames[visualIndex + 1];
+    if (!current || !next) {
+      setVisualPlayback(false);
+      setVisualFrames([]);
+      setRoundPrompt(pendingPrompt.current);
+      pendingPrompt.current = null;
+      return;
+    }
+    const segmentDuration = Math.max(90, Math.min(420, (next.elapsedSeconds - current.elapsedSeconds) * 180));
+    const startedAt = performance.now();
+    let lastPaintAt = startedAt - 1000 / 30;
+    let animationId = 0;
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / segmentDuration);
+      // Cap React state updates at ~30 FPS while always rendering the exact final snapshot.
+      if (progress >= 1 || now - lastPaintAt >= 1000 / 30) {
+        setVisualFrame(interpolateRoundVisualFrame(current, next, progress));
+        lastPaintAt = now;
       }
-    }, 420);
-    return () => window.clearTimeout(timer);
+      if (progress >= 1) setVisualIndex(index => index + 1);
+      else animationId = window.requestAnimationFrame(animate);
+    };
+    animationId = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(animationId);
   }, [visualPlayback, visualFrames, visualIndex]);
 
   const advanceMonth = () => {
@@ -140,7 +324,7 @@ export default function App() {
   const handleYouthAction = (action: () => void) => { try { action(); } catch (error) { setYouthNotice(error instanceof Error ? error.message : "Não foi possível concluir a operação."); } };
 
   const play = () => {
-    matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics);
+    matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics, getMapCollisionWalls(map));
     const first = matchFlow.current.next();
     setResult(null); setRoundLogs([]); setCurrentRoundPlan({});
     setVisualFrame(null); setVisualFrames([]); setVisualPlayback(false); pendingPrompt.current = null;
@@ -208,12 +392,51 @@ export default function App() {
     }
   };
 
-  return <main className="shell">
+    const soundPanel = <div className="sound-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSoundSettingsOpen(false); }}>
+    <section className="sound-modal" role="dialog" aria-modal="true" aria-labelledby="sound-modal-title">
+      <div className="sound-modal-head"><div><span className="eyebrow">CONFIGURAÇÃO</span><h2 id="sound-modal-title">Som e áudio</h2></div><button className="sound-close" aria-label="Fechar opções de som" onClick={() => setSoundSettingsOpen(false)}>×</button></div>
+      <label className="volume-control"><span>VOLUME GERAL <b>{Math.round(masterVolume * 100)}%</b></span><input type="range" min="0" max="1" step="0.01" value={masterVolume} onChange={event => setMasterVolume(Number(event.target.value))}/></label>
+      <label className="sound-toggle"><span><b>Comunicações de voz dos jogadores</b><small>Chamadas táticas faladas durante as rondas</small></span><input type="checkbox" checked={voiceCommsEnabled} onChange={event => setVoiceCommsEnabled(event.target.checked)}/></label>
+      <label className="sound-toggle"><span><b>Efeitos sonoros do jogo</b><small>Alertas sonoros de granadas, flashes e acontecimentos</small></span><input type="checkbox" checked={gameEffectsEnabled} onChange={event => setGameEffectsEnabled(event.target.checked)}/></label>
+      <p className="sound-note">Trilha ambiente original e procedural, criada para este jogo. As definições ficam guardadas neste dispositivo.</p>
+      <button className="play-btn sound-back" onClick={() => setSoundSettingsOpen(false)}>VOLTAR</button>
+    </section>
+  </div>;
+
+  return <>
+    {screen === "menu" && <div className="main-menu-screen">
+      <div className="main-menu-grain"/><div className="menu-scanline"/>
+      <div className="main-menu-content">
+        <div className="main-menu-brand"><Crosshair size={34}/><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
+        <div className="main-menu-title"><span>CONSTRÓI A TUA DINASTIA</span><h1>O TEU JOGO.<br/><em>A TUA EQUIPA.</em></h1><p>Gere talento. Prepara estratégias. Domina a competição.</p></div>
+        <nav className="main-menu-actions" aria-label="Menu principal">
+          <button className="main-menu-primary" disabled={menuTransition} onClick={event => { ensureMenuAmbience(); if (window.confirm("Começar um novo jogo? A carreira atual será substituída.")) transitionTo("new", event.currentTarget); }}><Swords size={18}/> NOVO JOGO <span>→</span></button>
+          <button disabled={!savedCareer || menuTransition} onClick={event => transitionTo("game", event.currentTarget)}><Activity size={17}/> CARREGAR JOGO GUARDADO <span>→</span></button>
+          <button disabled={menuTransition} onClick={event => transitionTo("sound", event.currentTarget)}><Shield size={17}/> OPÇÕES DE SOM <span>→</span></button>
+          <button disabled={menuTransition} onClick={() => { const electronWindow = window as Window & { close?: () => void }; electronWindow.close?.(); }}><span className="menu-exit-mark">×</span> SAIR DO JOGO</button>
+        </nav>
+        <div className="main-menu-footer"><span>BUILD 2.13.1</span><span>TACTICAL MANAGEMENT EXPERIENCE</span></div>
+      </div>
+      {soundSettingsOpen && soundPanel}
+    </div>}
+    {menuTransition && <div className="combat-transition" aria-hidden="true">
+      <div className="transition-flash" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}/><div className="transition-tracer" style={{ top: `${transitionOrigin.y}px` }}/><div className="transition-impact" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}><i/><i/><i/></div>
+      <div className="transition-smoke"><span/><span/><span/></div>
+      <div className="transition-caption"><b>{transitionLabel}</b><small>CS2 MANAGER // OPERAÇÃO EM CURSO</small></div>
+    </div>}
+    {screen === "game" && <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Crosshair size={22}/></div><div><strong>CS2 <span>MANAGER</span></strong><small>ESPORTS MANAGEMENT SIMULATOR</small></div></div>
-      <div className="version"><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
+      <div className="version"><button className="subtle-btn menu-return" onClick={event => transitionTo("menu", event.currentTarget)}>MENU PRINCIPAL</button><button className="subtle-btn" onClick={() => setSoundSettingsOpen(true)}>SOM</button><span className="live-dot"/> BUILD 2.13.1 <span className="divider-v"/> MATCH ENGINE</div>
     </header>
 
+
+    <nav className="career-nav" aria-label="Menu da carreira">
+      {([
+        ["overview","Visão geral"],["champions","Campeões"],["faceit","FACEIT"],["ranked","Ranked"],["players","Jogadores"],["teams","Equipas"],["finances","Finanças"],["history","Histórico"],["season","Planeamento da temporada"],["circuit","Circuito de torneios"]
+      ] as const).map(([id,label]) => <button key={id} className={careerSection === id ? "career-nav-active" : ""} onClick={() => setCareerSection(id)}>{label}</button>)}
+    </nav>
+    {careerSection === "overview" ? <>
     <section className="hero">
       <div className="hero-copy"><div className="eyebrow"><span/> MODO CARREIRA · SIMULAÇÃO</div><h1>Constrói a tua<br/><em>dinastia.</em></h1><p>Gere talento, prepara a equipa e domina o servidor. Cada ronda conta.</p></div>
       <div className="hero-art"><div className="ring ring-a"/><div className="ring ring-b"/><div className="crosshair-big"><Crosshair size={116} strokeWidth={0.8}/></div><div className="hero-stat"><span>FORMATO</span><strong>MR12</strong><small>13 RONDAS PARA VENCER</small></div></div>
@@ -227,7 +450,7 @@ export default function App() {
         <div className="score-box">{result ? <><strong>{result.score[0]} <i>:</i> {result.score[1]}</strong><small>{result.winner === "draw" ? "EMPATE" : result.winner === "home" ? "VITÓRIA DA CASA" : "DERROTA"}</small></> : roundPrompt ? <><strong>{roundPrompt.score[0]} <i>:</i> {roundPrompt.score[1]}</strong><small>RONDA {roundPrompt.round} · EM CURSO</small></> : <><strong>VS</strong><small>AGUARDANDO JOGO</small></>}</div>
         <div className="team-block away-team"><div><span>VISITANTE · T / CT</span><h3>{away.name}</h3><small>FORÇA MÉDIA <b>{awayAvg}</b></small></div><div className="team-logo rival">RE</div></div>
       </div>
-      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" disabled={preMatchPrepared || !!roundPrompt} value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select></div><div className="map-select"><label htmlFor="match-competition">TIPO DE COMPETIÇÃO</label><select id="match-competition" disabled={preMatchPrepared || !!roundPrompt} value={matchCompetition} onChange={event => setMatchCompetition(event.target.value as MatchCompetition)}><option value="regional">Regional / Nacional (+1 influência)</option><option value="international">Internacional (+3 influência)</option></select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" disabled={preMatchPrepared || !!roundPrompt} value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div>{roundPrompt ? <button className="play-btn" disabled><Swords size={17}/>PARTIDA EM CURSO</button> : !preMatchPrepared ? <button className="play-btn" onClick={() => setPreMatchPrepared(true)}><Shield size={17}/>CONFIRMAR PREPARAÇÃO · D-1 <span>→</span></button> : <button className="play-btn" onClick={play}><Swords size={17}/>DIA DE JOGO · INICIAR <span>→</span></button>}</div>
+      <div className="match-controls"><div className="map-select"><label htmlFor="map">ESCOLHER MAPA</label><select id="map" disabled={preMatchPrepared || !!roundPrompt} value={map} onChange={e => setMap(e.target.value)}>{ACTIVE_DUTY_MAPS.map(m => <option key={m}>{m}</option>)}</select><p role="status" aria-live="polite" className="market-generation-note map-geometry-status">{getMapGeometryStatus(map as PlayableMapId).available ? `Geometria de colisão: ${getMapGeometryStatus(map as PlayableMapId).status} · ${getMapGeometryStatus(map as PlayableMapId).wallCount} segmentos` : "Geometria física detalhada ainda não importada para este mapa; a simulação usa rotas táticas aproximadas."}</p></div><div className="map-select"><label htmlFor="match-competition">TIPO DE COMPETIÇÃO</label><select id="match-competition" disabled={preMatchPrepared || !!roundPrompt} value={matchCompetition} onChange={event => setMatchCompetition(event.target.value as MatchCompetition)}><option value="regional">Regional / Nacional (+1 influência)</option><option value="international">Internacional (+3 influência)</option></select></div><div className="map-select"><label htmlFor="buy-strategy">ESTRATÉGIA ECONÓMICA</label><select id="buy-strategy" disabled={preMatchPrepared || !!roundPrompt} value={buyStrategy} onChange={e => setBuyStrategy(e.target.value as BuyStrategy)}><option value="balanced">Equilibrada</option><option value="full">Compra completa</option><option value="force">Force buy</option><option value="eco">Eco / poupar</option><option value="full-eco">Full eco (não comprar nada)</option><option value="manual">Manual por jogador</option></select></div>{roundPrompt ? <button className="play-btn" disabled><Swords size={17}/>PARTIDA EM CURSO</button> : !preMatchPrepared ? <button className="play-btn" onClick={() => setPreMatchPrepared(true)}><Shield size={17}/>CONFIRMAR PREPARAÇÃO · D-1 <span>→</span></button> : <button className="play-btn" onClick={play}><Swords size={17}/>DIA DE JOGO · INICIAR <span>→</span></button>}</div>
     </section>
 
     <section className="panel career-panel">
@@ -263,13 +486,14 @@ export default function App() {
             {(["A", "B"] as const).map(site => { const [x, y] = MAP_DATA[map]?.sites[site] ?? MAP_DATA.Mirage.sites[site]; if (map === "Nuke" && getNukeFloor(x, y) !== nukeFloor) return null; return <g key={site}><circle cx={x} cy={y} r="3.2" fill="#263b2b" stroke="#c5e59a" strokeWidth=".8"/><text x={x} y={y + 1.2} textAnchor="middle" fill="#eaffd0" fontSize="3.2" fontWeight="bold">{site}</text></g>; })}
             {(() => { const [x, y] = MAP_DATA[map]?.mid ?? MAP_DATA.Mirage.mid; if (map === "Nuke" && getNukeFloor(x, y) !== nukeFloor) return null; return <g><circle cx={x} cy={y} r="2.2" fill="#24394b" stroke="#a9c8df" strokeWidth=".7"/><text x={x} y={y - 3} textAnchor="middle" fill="#e0f0ff" fontSize="2.8">MEIO</text></g>; })()}
             {(visualFrame?.effects ?? []).filter(effect => map !== "Nuke" || getNukeFloor(effect.x, effect.y) === nukeFloor).map(effect => <circle key={effect.id} cx={effect.x} cy={effect.y} r={effect.radius} fill={effect.kind === "smoke" ? "#aebac6" : effect.kind === "flash" ? "#fff3ad" : effect.kind === "he" ? "#e4a34f" : "#e56f43"} opacity={effect.kind === "smoke" ? ".25" : ".22"} stroke={effect.kind === "smoke" ? "#cbd5df" : "#f0b76b"} strokeWidth=".7"><title>{effect.kind} · {effect.remainingSeconds}s</title></circle>)}
-            {(visualFrame?.projectiles ?? []).filter(projectile => map !== "Nuke" || getNukeFloor(projectile.to[0], projectile.to[1]) === nukeFloor).map(projectile => { const x = projectile.from[0] + (projectile.to[0] - projectile.from[0]) * projectile.progress; const y = projectile.from[1] + (projectile.to[1] - projectile.from[1]) * projectile.progress; return <g key={projectile.id}><path d={`M ${projectile.from[0]} ${projectile.from[1]} Q ${(projectile.from[0]+projectile.to[0])/2} ${Math.min(projectile.from[1],projectile.to[1])-7} ${projectile.to[0]} ${projectile.to[1]}`} fill="none" stroke="#e9d18a" strokeDasharray="1.5 1" strokeWidth=".7"/><circle cx={x} cy={y} r="1.8" fill="#ffe29a" stroke="#493a1b" strokeWidth=".5"><title>{projectile.kind}</title></circle></g>; })}
-            {visualFrame?.shot && (map !== "Nuke" || (getNukeFloor(visualFrame.shot.from[0], visualFrame.shot.from[1]) === nukeFloor && getNukeFloor(visualFrame.shot.to[0], visualFrame.shot.to[1]) === nukeFloor)) && <g><path d={`M ${visualFrame.shot.from[0]} ${visualFrame.shot.from[1]} L ${visualFrame.shot.to[0]} ${visualFrame.shot.to[1]}`} stroke="#ffe18b" strokeWidth="1.1" strokeDasharray="2 1" opacity=".95"/><circle cx={visualFrame.shot.to[0]} cy={visualFrame.shot.to[1]} r="2" fill="#ffb65c" stroke="#fff1c9" strokeWidth=".6"><title>{visualFrame.shot.weapon} · disparo e impacto</title></circle></g>}
+            {(visualFrame?.projectiles ?? []).filter(projectile => map !== "Nuke" || getNukeFloor(projectile.to[0], projectile.to[1]) === nukeFloor).map(projectile => { const controlX = (projectile.from[0] + projectile.to[0]) / 2; const controlY = Math.min(projectile.from[1], projectile.to[1]) - (projectile.arcHeight ?? 7); const inverse = 1 - projectile.progress; const x = inverse * inverse * projectile.from[0] + 2 * inverse * projectile.progress * controlX + projectile.progress * projectile.progress * projectile.to[0]; const y = inverse * inverse * projectile.from[1] + 2 * inverse * projectile.progress * controlY + projectile.progress * projectile.progress * projectile.to[1]; return <g key={projectile.id}><path d={`M ${projectile.from[0]} ${projectile.from[1]} Q ${controlX} ${controlY} ${projectile.to[0]} ${projectile.to[1]}`} fill="none" stroke="#e9d18a" strokeDasharray="1.5 1" strokeWidth=".7"/><circle cx={x} cy={y} r="1.8" fill="#ffe29a" stroke="#493a1b" strokeWidth=".5"><title>{projectile.kind}</title></circle></g>; })}
+            {visualFrame?.shot && (map !== "Nuke" || (getNukeFloor(visualFrame.shot.from[0], visualFrame.shot.from[1]) === nukeFloor && getNukeFloor(visualFrame.shot.to[0], visualFrame.shot.to[1]) === nukeFloor)) && <g><path d={`M ${visualFrame.shot.from[0]} ${visualFrame.shot.from[1]} L ${visualFrame.shot.to[0]} ${visualFrame.shot.to[1]}`} stroke="#ffe18b" strokeWidth="1.1" strokeDasharray="2 1" opacity=".95"/><circle cx={visualFrame.shot.to[0]} cy={visualFrame.shot.to[1]} r="2" fill="#ffb65c" stroke="#fff1c9" strokeWidth=".6"><title>{visualFrame.shot.weapon} · {visualFrame.shot.damage ?? "?"} de dano{visualFrame.shot.wallsPenetrated ? ` · ${visualFrame.shot.wallsPenetrated} parede(s)` : ""}{visualFrame.shot.throughSmoke ? " · através de smoke" : ""}{visualFrame.shot.armorDamage ? ` · ${visualFrame.shot.armorDamage.toFixed(0)} de armadura absorvida · ${visualFrame.shot.armorRemaining?.toFixed(0) ?? "?"} restantes` : ""}</title></circle></g>}
             {visualFrame?.bomb && (map !== "Nuke" || getNukeFloor(visualFrame.bomb.x, visualFrame.bomb.y) === nukeFloor) && <g transform={`translate(${visualFrame.bomb.x} ${visualFrame.bomb.y})`}><path d="M0 -3 L3 0 L0 3 L-3 0 Z" fill={visualFrame.bomb.status === "planted" ? "#ffcc66" : "#f3e7c7"} stroke="#392c18" strokeWidth=".7"/><text x="0" y="-4.5" textAnchor="middle" fill="#ffe5a7" fontSize="3.5">C4</text></g>}
             {(visualFrame?.players ?? []).filter(player => map !== "Nuke" || getNukeFloor(player.x, player.y) === nukeFloor).map(player => <g key={player.id} transform={`translate(${player.x} ${player.y})`} opacity={player.alive ? 1 : .35}><path d="M 0 0 L 4.8 0 M 2.9 -1.5 L 4.8 0 L 2.9 1.5" transform={`rotate(${player.facing})`} fill="none" stroke="#f8f4e8" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" opacity=".95"/><circle r="3.1" fill={player.side === "T" ? "#d46d55" : "#62a7d2"} stroke={player.alive ? "#f2f5f7" : "#65717a"} strokeWidth=".7"/><text y="1.2" textAnchor="middle" fill="#101820" fontSize="2.7" fontWeight="bold">{player.name.slice(0,1).toUpperCase()}</text><text y="5.8" textAnchor="middle" fill="#eaf1f5" fontSize="2.7">{player.name}</text><title>{player.name} · {player.side} · {player.weapon ?? "sem arma"} · {player.armor ?? "sem armadura"} · {player.utility?.join(", ") ?? "sem utilitários"}</title>{player.carryingBomb && <circle cx="2.8" cy="-2.8" r="1.1" fill="#ffe28a"/>}</g>)}
           </svg>
         </div>
         <div className="tactical-replay-foot"><span>{visualFrame?.message ?? "A aguardar início da ronda"}</span><small>{visualPlayback ? `REPRODUÇÃO ${visualIndex + 1}/${visualFrames.length}` : `MAPA 2D DE REFERÊNCIA · CONFIANÇA ${String(MAP_DATA[map]?.confidence ?? "mid").toUpperCase()} · FIT ${Math.round((MAP_DATA[map]?.fit ?? 0.7) * 100)}%`}</small></div>
+        <label className="voice-comms-toggle"><input type="checkbox" checked={voiceCommsEnabled} onChange={event => { setVoiceCommsEnabled(event.target.checked); if (event.target.checked) { const callout = inferVoiceCallout("inimigo avistado"); if (callout) playVoiceCallout(callout, { enabled: true, volume: 0.72, language: "pt-PT", cooldowns: voiceCooldowns.current }); } }}/> Comunicações de voz da equipa (voz sintetizada)</label>
         <div className="tactical-legend"><span><i className="legend-t"/> T</span><span><i className="legend-ct"/> CT</span><span><i className="legend-bomb"/> Bomba</span><span><i className="legend-utility"/> Utilitário</span></div>
       </section>}
       <div className="panel-head"><div><span className="eyebrow">CENTRO DE COMANDO · TREINADOR</span><h3>{roundPrompt ? "Escolhe como a equipa reage" : "Decisão em tempo real"}</h3></div><span className="tag">{roundPrompt ? `PAUSADO · RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
@@ -362,7 +586,11 @@ export default function App() {
         <div><span className="eyebrow">STAFF TÉCNICO</span><strong>{academy.coach ? academy.coach.name : "Sem treinador dedicado"}</strong><small>{academy.coach ? `+1 desenvolvimento por sessão · $ ${academy.coach.salary.toLocaleString("en-US")}/mês` : "Um treinador acelera a evolução dos jovens."}</small></div>
         {!academy.coach && <button className="market-sign-btn" disabled={transferState.finance.operatingCash < 4000} onClick={() => handleYouthAction(() => { setAcademy(old => hireAcademyCoach(old)); setYouthNotice("Treinador contratado. Custo mensal: $4.000."); })}>CONTRATAR · $4K/MÊS</button>}
         <div className="academy-record"><b>{academy.tournamentWins} VITÓRIAS</b><small>{academy.eventsPlayed} EVENTOS · REPUTAÇÃO {academy.reputation}</small><small>INFLUÊNCIA REGIONAL: {Object.entries(transferState.regionalInfluence ?? {}).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([region,score])=>`${region} ${score}`).join(" · ") || "A aguardar títulos"}</small></div>
-        <button className="market-sign-btn" disabled={academy.members.length < 5 || transferState.finance.transferBudget < 5000} onClick={() => handleYouthAction(() => { const event = competeAcademyTournament(academy); setAcademy(event.academy); setTransferState(old => { const funded={...old, finance:{...old.finance, transferBudget:old.finance.transferBudget - 5000 + event.prize}}; return event.won ? awardRegionalInfluence(funded, academy.members.map(player => player.nationality ?? "PT"), 3) : funded; }); setYouthNotice(`${event.eventName}: rating ${event.rating}. ${event.won ? "Vitória" : "Derrota"} — prémio $ ${event.prize.toLocaleString("en-US")} (inscrição $5.000).`); })}>DISPUTAR ACADEMY OPEN · $5K</button>
+        <div className="academy-event-actions">{([
+          { tier: "local" as AcademyTournamentTier, label: "LOCAL CUP", fee: 1000 },
+          { tier: "regional" as AcademyTournamentTier, label: "REGIONAL SERIES", fee: 3000 },
+          { tier: "international" as AcademyTournamentTier, label: "INTERNATIONAL MASTERS", fee: 6000 },
+        ]).map(option => <button key={option.tier} className="market-sign-btn" disabled={academy.members.length < 5 || transferState.finance.transferBudget < option.fee} onClick={() => handleYouthAction(() => { const event = competeAcademyTournament(academy, option.tier); setAcademy(event.academy); setTransferState(old => { const funded={...old, finance:{...old.finance, transferBudget:old.finance.transferBudget - event.entryFee + event.prize}}; return event.won ? awardRegionalInfluence(funded, academy.members.map(player => player.nationality ?? "PT"), option.tier === "international" ? 6 : option.tier === "regional" ? 4 : 2) : funded; }); setYouthNotice(`${event.eventName}: rating ${event.rating}. ${event.won ? "Vitória" : "Derrota"} — prémio $ ${event.prize.toLocaleString("en-US")}; inscrição $ ${event.entryFee.toLocaleString("en-US")}. Desenvolvimento médio adicional: +${event.developmentBonus}%.`); })}>{option.label} · $ {option.fee.toLocaleString("en-US")}</button>)}</div>
       </div>
       <div className="regional-circuit">
         <div className="regional-circuit-head"><div><span className="eyebrow">RANKING INTERNACIONAL</span><h3>FORÇA DAS REGIÕES</h3><small>{transferState.regionalSeason ? `Resultados da época internacional ${transferState.regionalSeason}` : "Vagas de qualificação iniciais · atualização no fim de cada época"}</small></div><span className="tag">12 VAGAS GLOBAIS</span></div>
@@ -395,7 +623,7 @@ export default function App() {
         </article>)}</div></div>
         <div><h3>ACADEMIA · 9–21 ANOS</h3><div className="youth-list">{academy.members.length ? academy.members.map(player => <article className="youth-card" key={player.id}>
           <div className="youth-card-head"><b>{player.name}</b><span>{player.age} ANOS · {player.age === 21 ? "ÚLTIMA ÉPOCA · " : ""}{player.role}</span></div><small>{player.scoutingAffiliationTeam ? `ORIGEM: ${player.scoutingAffiliationTeam} · ACADEMIA ATUAL: ${player.affiliationTeam}` : player.affiliationTeam ? `ACADEMIA: ${player.affiliationTeam} · SEM LIGAÇÃO ANTERIOR` : "SEM LIGAÇÃO A OUTRO CLUBE"} · OVR {Math.round((player.aim*.34+player.gamesense*.28+player.utility*.16+player.consistency*.22))} · POTENCIAL {player.potential}</small>
-          <div className="youth-skills">MIRA {player.aim} · JOGO {player.gamesense} · UTIL. {player.utility} · CONS. {player.consistency}</div>
+          <div className="youth-skills">MIRA {player.aim} · JOGO {player.gamesense} · UTIL. {player.utility} · CONS. {player.consistency}</div><div className="academy-progress"><div className="academy-progress-label"><span>PROGRESSO PARA O PRÓXIMO PONTO · {player.focus.toUpperCase()}</span><b>{academyDevelopmentPercent(player)}%</b></div><div className="academy-progress-track"><span style={{width: academyDevelopmentPercent(player)+"%"}} /></div><small>OVR {playerOverallLabel(player)} / POTENCIAL {player.potential} · {player.developmentRate.toFixed(2)}× ritmo de treino</small></div>
           <button className="subtle-btn academy-profile-open" onClick={() => {setSelectedListing({id:player.id,source:"academy"});setConversationOpen(false);setConversationReply("");}}>ABRIR DOSSIÊ COMPLETO ↗</button>
           <label className="training-focus">FOCO DE TREINO<select value={player.focus} onChange={event => handleYouthAction(() => setAcademy(old => setYouthTrainingFocus(old, player.id, event.target.value as TrainingFocus)))}><option value="aim">Mira</option><option value="gamesense">Jogo</option><option value="utility">Utilitários</option><option value="consistency">Consistência</option></select></label>
           <label className="training-focus">SUBSTITUIR TITULAR<select value={youthOutgoingId} onChange={event => setYouthOutgoingId(event.target.value)}>{home.players.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
@@ -485,6 +713,59 @@ export default function App() {
 
     <section className="section-head history-head"><div><span className="eyebrow">05 / ARQUIVO</span><h2>Histórico recente</h2></div><button className="subtle-btn" onClick={() => { setHistory([]); setResult(null); }}><RefreshCw size={14}/> LIMPAR</button></section>
     <section className="history-list">{history.length ? history.map((h, i) => <div className="history-row" key={i}><div className="history-map"><Trophy size={17}/></div><div className="history-details"><b>{h.map}</b><small>{h.rounds.length} rondas · {h.durationMinutes} min</small></div><strong>{h.score[0]} : {h.score[1]}</strong><span className={h.winner === "home" ? "history-win" : "history-loss"}>{h.winner === "home" ? "VITÓRIA" : h.winner === "away" ? "DERROTA" : "EMPATE"}</span></div>) : <div className="history-empty">Ainda não existem partidas registadas.</div>}</section>
+
+    </> : <section className="career-workspace">
+      <div className="career-workspace-head">
+        <div><span className="eyebrow">CENTRO DE GESTÃO · ÉPOCA {clock.season} / MÊS {clock.month}</span><h1>{({champions:"Campeões",faceit:"FACEIT",ranked:"Ranked",players:"Jogadores",teams:"Equipas",finances:"Finanças",history:"Histórico",season:"Planeamento da temporada",circuit:"Circuito de torneios"})[careerSection]}</h1></div>
+        <button className="subtle-btn" onClick={() => setCareerSection("overview")}>← VISÃO GERAL</button>
+      </div>
+      {careerSection === "circuit" && <div className="career-data-grid">
+        <article className="career-data-card career-data-wide">
+          <span className="eyebrow">CALENDÁRIO COMPETITIVO · ÉPOCA {clock.season}</span><h2>Circuito anual</h2>
+          <p className="career-empty">Temporada organizada em etapas regionais, eventos internacionais e Majors. Os eventos passados ficam no calendário; o mês atual fica destacado.</p>
+          {getCircuitCalendar(clock).filter(event => event.status === "current").map(event => {
+            const competitionKey = `${clock.season}-${event.id}`;
+            const competition = transferState.circuitCompetitions?.[competitionKey];
+            const eligibleCount = Object.values(transferState.internationalClubRecords ?? {}).filter(club => !event.region || club.region === event.region).length;
+            return <div className="career-record-row" key={competitionKey}>
+              <div><b>{event.name}</b><small>{eligibleCount} equipas na base · {event.location ?? event.region ?? "Internacional"} · peso interno {event.points} pts · {event.prizePool ? `${event.prizePool.toLocaleString("en-US")}` : "sem prémio registado"}</small></div>
+              {!competition && <button className="market-sign-btn" disabled={eligibleCount < 2} onClick={() => { try { const created = buildCircuitCompetition(event, clock.season, transferState.internationalClubRecords); setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: created } })); setCareerNotice(created.participants.length >= 2 ? `Quadro de ${event.name} criado com ${created.participants.length} equipas.` : "Não existem equipas elegíveis suficientes."); } catch (error) { setCareerNotice(error instanceof Error ? error.message : "Não foi possível abrir o torneio."); } }}>GERAR QUADRO</button>}
+              {competition && <strong>{competition.champion ? `CAMPEÃO: ${competition.champion}` : `${competition.fixtures.length} CONFRONTOS POR JOGAR`}</strong>}
+              {competition && <div className="circuit-event-details">
+                <small>APURADOS: {competition.participants.map(club => club.teamName).join(" · ") || "Nenhuma equipa"}</small>
+                {competition.fixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><b>{fixture.homeTeam}</b><span>VS</span><b>{fixture.awayTeam}</b><button className="market-sign-btn" onClick={() => setTransferState(old => ({ ...old, circuitCompetitions: { ...(old.circuitCompetitions ?? {}), [competitionKey]: simulateCircuitFixture(competition, fixture.id) } }))}>SIMULAR BO3</button></div>)}
+                {competition.completedFixtures.map(fixture => <div className="regional-circuit-row" key={fixture.id}><span>R{fixture.round}</span><b>{fixture.homeTeam}</b><strong>{fixture.score?.[0]}–{fixture.score?.[1]}</strong><b>{fixture.winner}</b>{fixture.mapScores?.map(map => <small key={map.map}>{map.map} {map.score[0]}–{map.score[1]}</small>)}</div>)}
+                {competition.champion && <small>PONTOS ATRIBUÍDOS: {Object.entries(competition.pointsAwarded).map(([team,points]) => `${team} +${points}`).join(" · ")}</small>}
+              </div>}
+            </div>;
+          })}
+          {getCircuitCalendar(clock).map(event=><div className="career-record-row" key={event.id}>
+            <div><b>M{String(event.month).padStart(2,"0")} · {event.name}</b><small>{event.startDate ? `${new Date(`${event.startDate}T12:00:00`).toLocaleDateString("pt-PT")} – ${new Date(`${event.endDate}T12:00:00`).toLocaleDateString("pt-PT")}` : `Mês ${event.month}`} · {event.location ?? event.region ?? "Internacional"} · {event.teamCount ?? "—"} equipas · {event.prizePool ? `${event.prizePool.toLocaleString("en-US")}` : "prémio por confirmar"}</small><small>{event.format}</small><small>Apuramento: {event.qualification}</small></div>
+            <strong>{event.eventStatus === "postponed" ? "ADIADO" : event.status === "past" ? "JANELA ENCERRADA" : event.status === "current" ? "JANELA ATUAL" : "PRÓXIMO"}</strong>
+          </div>)}
+        </article>
+        <article className="career-data-card">
+          <span className="eyebrow">REGRAS DO CIRCUITO · MODELO VRS/HLTV</span><h2>Classificação e acesso</h2><p className="career-empty">Os eventos e dados históricos correspondem ao calendário de 2026. Os pontos apresentados no jogo são uma pontuação interna de época, ponderada pelo nível do evento e pela colocação; não são pontos oficiais publicados pela HLTV ou pela Valve.</p>
+          {circuitQualificationRules().map((rule,index)=><div className="career-record-row" key={index}><b>{index+1}.</b><small>{rule}</small></div>)}
+        </article>
+        <article className="career-data-card career-data-wide">
+          <span className="eyebrow">RANKING DE CLUBES · ÉPOCA ATUAL</span><h2>Classificação internacional</h2>
+          {rankCircuitClubs(applyCircuitPoints(transferState.internationalSeasonClubRecords, transferState.circuitCompetitions, clock.season)).map((club,index)=><div className="career-record-row" key={club.teamName}><div><b>#{index+1} · {club.teamName}</b><small>{club.region} · {club.matches} jogos · {club.wins}V / {club.draws}E / {club.losses}D</small></div><strong>{club.points} PTS</strong></div>)}
+          {!Object.keys(transferState.internationalSeasonClubRecords ?? {}).length && <p className="career-empty">O ranking será preenchido pelos resultados dos encontros internacionais oficiais desta época.</p>}
+        </article>
+      </div>}
+      {careerSection === "champions" && <div className="career-data-grid"><article className="career-data-card career-data-wide"><span className="eyebrow">PALMARÉS DA ORGANIZAÇÃO</span><h2>Campeões por temporada · {championRecords.length}</h2>{championRecords.slice().sort((a,b)=>b.season-a.season).map(record=><div className="career-record-row" key={record.season}><div><b>{record.teamName}</b><small>Época {record.season} · {record.region ?? "Região não registada"}</small></div><strong>CAMPEÃO</strong></div>)}{!championRecords.length && <p className="career-empty">Ainda não existe um campeão internacional registado. Os vencedores serão arquivados automaticamente no fim de cada torneio.</p>}</article><article className="career-data-card"><span className="eyebrow">PRÉMIOS DO ÚLTIMO TORNEIO</span><h2>Distribuição financeira</h2>{(transferState.internationalTournament?.prizeAwards ?? []).map(award=><div className="career-record-row" key={award.teamName}><b>{award.teamName}</b><strong>$ {award.amount.toLocaleString("en-US")}</strong></div>)}{!transferState.internationalTournament?.prizeAwards?.length && <p className="career-empty">Os prémios serão apresentados após a final.</p>}</article></div>}
+      {careerSection === "faceit" && <div className="career-data-card"><h2>Lista FACEIT · {faceitProspects.length}</h2><input className="career-search" value={faceitFilter} onChange={event=>setFaceitFilter(event.target.value)} placeholder="Pesquisar jogador..."/>{faceitProspects.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"prospect"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.age} anos · {player.region} · {player.affiliationTeam ? "Ligação: "+player.affiliationTeam : "Independente"} · Scouting {player.scouting}%</small></div><strong>OVR {playerOverallLabel(player)} · POT {player.potential} ↗</strong></button>)}</div>}
+      {careerSection === "ranked" && <div className="career-data-card"><h2>Lista Ranked · {rankedProspects.length}</h2><input className="career-search" value={rankedFilter} onChange={event=>setRankedFilter(event.target.value)} placeholder="Pesquisar jogador..."/>{rankedProspects.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"prospect"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.age} anos · {player.region} · {player.affiliationTeam ? "Ligação: "+player.affiliationTeam : "Independente"} · Scouting {player.scouting}%</small></div><strong>OVR {playerOverallLabel(player)} · POT {player.potential} ↗</strong></button>)}</div>}
+      {careerSection === "players" && <div className="career-data-grid"><article className="career-data-card"><h2>Plantel · {home.name}</h2>{home.players.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"contracted"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.role} · {player.age} anos</small></div><strong>OVR {playerOverallLabel(player)} · POT {player.potential} ↗</strong></button>)}</article><article className="career-data-card"><h2>Academia</h2>{academy.members.map(player=><button type="button" className="career-record-row career-record-button" key={player.id} onClick={()=>{setSelectedListing({id:player.id,source:"academy"});setConversationOpen(false);setConversationReply("");}}><div><b>{player.name}</b><small>{player.age} anos · {player.role}</small></div><strong>OVR {playerOverallLabel(player)} ↗</strong></button>)}</article><article className="career-data-card career-data-wide"><span className="eyebrow">HLTV-INSPIRED · RATING E ATRIBUTOS</span><h2>Ranking individual</h2>{hltvPlayerRanking.slice(0,20).map((player,index)=><div className="career-record-row" key={player.playerId}><div><b>#{index+1} · {player.name}</b><small>{player.teamName} · {player.role} · {player.maps} mapas · {player.rounds} rondas</small><small>Firepower {Math.round(player.firepower)} · Opening {Math.round(player.opening)} · Trading {Math.round(player.trading)} · Closing {Math.round(player.closing)} · Utility {Math.round(player.utility)}</small></div><strong>{player.rating.toFixed(2)} RATING</strong></div>)}{!hltvPlayerRanking.some(player=>player.maps>0)&&<p className="career-empty">O ranking individual será calculado após as primeiras partidas registadas.</p>}</article></div>}
+      {careerSection === "teams" && <div className="career-data-grid"><article className="career-data-card"><h2>{home.name}</h2><p className="career-empty">Equipa principal · força média {homeAvg}</p>{home.players.map(player=><div className="career-record-row" key={player.id}><b>{player.name}</b><small>{player.role}</small></div>)}</article><article className="career-data-card"><h2>{away.name}</h2><p className="career-empty">Adversário de referência · força média {awayAvg}</p>{away.players.map(player=><div className="career-record-row" key={player.id}><b>{player.name}</b><small>{player.role}</small></div>)}</article><article className="career-data-card career-data-wide"><span className="eyebrow">HLTV-INSPIRED · RANKING MUNDIAL</span><h2>Classificação de equipas</h2>{hltvTeamRanking.map((team,index)=><div className="career-record-row" key={team.teamName}><div><b>#{index+1} · {team.teamName}</b><small>{team.region} · {team.matches} jogos · {Math.round(team.winRate*100)}% taxa de resultados · forma {Math.round(team.form*100)}%</small></div><strong>{team.rankScore.toFixed(1)} PTS</strong></div>)}{!hltvTeamRanking.length&&<p className="career-empty">O ranking mundial será preenchido pelos resultados oficiais e torneios do circuito.</p>}</article></div>}
+      {careerSection === "finances" && <div className="career-data-grid"><article className="career-data-card"><h2>Contas do clube</h2>{[["Caixa operacional",transferState.finance.operatingCash],["Orçamento de transferências",transferState.finance.transferBudget],["Orçamento salarial",transferState.finance.wageBudget],["Salários mensais",transferState.finance.monthlyWages],["Custos mensais totais",monthlyOperatingCosts]].map(([label,value])=><div className="career-record-row" key={label}><b>{label}</b><strong>$ {Number(value).toLocaleString("en-US")}</strong></div>)}</article><article className="career-data-card"><h2>Autonomia financeira</h2><div className="finance-runway"><strong>{operatingRunwayMonths}</strong><span>MESES ESTIMADOS</span></div></article></div>}
+      {careerSection === "history" && <div className="career-data-card"><h2>Histórico de partidas · {history.length}</h2>{history.map((item,index)=><div className="career-record-row" key={index}><div><b>{item.map} · {item.score[0]} : {item.score[1]}</b><small>{item.rounds.length} rondas · {item.durationMinutes} min</small></div><strong>{item.winner === "home" ? "VITÓRIA" : item.winner === "away" ? "DERROTA" : "EMPATE"}</strong></div>)}</div>}
+      {careerSection === "season" && <div className="career-season"><div className="career-subnav"><button className={seasonSubpage === "training" ? "career-nav-active" : ""} onClick={()=>setSeasonSubpage("training")}>Treinamento</button><button className={seasonSubpage === "development" ? "career-nav-active" : ""} onClick={()=>setSeasonSubpage("development")}>Desenvolvimento individual</button></div>{seasonSubpage === "training" ? <div className="career-data-card"><h2>Plano de treino · Academia</h2><p className="career-empty">Gestão dos treinos e preparação mensal dos jovens.</p>{academy.members.map(player=><div className="career-record-row career-training-row" key={player.id}><button type="button" className="career-player-link" onClick={()=>{setSelectedListing({id:player.id,source:"academy"});setConversationOpen(false);setConversationReply("");}}><b>{player.name}</b><small>{player.age} anos · {player.role} · {player.affiliationTeam ?? "Sem ligação"}</small><small>OVR {playerOverallLabel(player)} · POT {player.potential}</small></button><label className="career-focus-control">FOCO<select value={player.focus} onChange={event=>handleYouthAction(()=>setAcademy(old=>setYouthTrainingFocus(old,player.id,event.target.value as TrainingFocus)))}><option value="aim">Mira</option><option value="gamesense">Jogo</option><option value="utility">Utilitários</option><option value="consistency">Consistência</option></select></label></div>)}<button className="play-btn" onClick={()=>setSeasonSubpage("development")}>DESENVOLVIMENTO INDIVIDUAL →</button></div> : <div className="career-data-card"><h2>Desenvolvimento individual</h2>{home.players.map(player=><div className="career-record-row career-training-row" key={player.id}><div className="career-player-link"><b>{player.name}</b><small>{player.role} · {player.age} anos · potencial {player.potential}</small><small>{(development[player.id]?.annualXp ?? 0).toFixed(1)} XP anual · +{(development[player.id]?.lastBonus ?? 0).toFixed(1)} XP último jogo</small></div><label className="career-focus-control">FOCO INDIVIDUAL<select value={development[player.id]?.focus ?? (player.role === "AWPer" || player.role === "Entry" ? "aim" : player.role === "IGL" || player.role === "Lurker" ? "gamesense" : player.role === "Support" ? "utility" : "consistency")} onChange={event=>setDevelopment(old=>setPlayerDevelopmentFocus(old,player.id,clock.season,event.target.value as PlayerTrainingFocus))}><option value="aim">Mira</option><option value="gamesense">Jogo</option><option value="utility">Utilitários</option><option value="consistency">Consistência</option></select></label></div>)}<p className="career-empty">A evolução considera idade, potencial e desempenho em cada competição.</p></div>}</div>}
+    </section>}
+
     <footer><span>CS2 MANAGER <b>2.13.1</b></span><span>FEITO PARA QUEM VIVE O JOGO.</span></footer>
-  </main>;
+    {soundSettingsOpen && soundPanel}
+  </main>}
+  </>;
 }

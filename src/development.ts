@@ -1,6 +1,8 @@
 import type { MatchResult, Player, Team } from "./engine";
 
+export type PlayerTrainingFocus = "aim" | "gamesense" | "utility" | "consistency";
 export type PlayerDevelopmentRecord = {
+  focus?: PlayerTrainingFocus;
   season: number;
   totalXp: number;
   annualXp: number;
@@ -10,6 +12,22 @@ export type PlayerDevelopmentRecord = {
   lastBonus: number;
 };
 export type PlayerDevelopmentLedger = Record<string, PlayerDevelopmentRecord>;
+
+/** Stores a persistent individual training focus without erasing accumulated development. */
+export function setPlayerDevelopmentFocus(
+  ledger: PlayerDevelopmentLedger,
+  playerId: string,
+  season: number,
+  focus: PlayerTrainingFocus,
+): PlayerDevelopmentLedger {
+  const previous = ledger[playerId];
+  return {
+    ...ledger,
+    [playerId]: previous
+      ? { ...previous, focus }
+      : { season, totalXp: 0, annualXp: 0, competitionXp: {}, matches: 0, bestRating: 0, lastBonus: 0, focus },
+  };
+}
 export type DevelopmentResult = { players: Player[]; ledger: PlayerDevelopmentLedger; bonuses: Record<string, number>; enemyDifficulty: number };
 
 const overall = (player: Player) => player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
@@ -66,7 +84,7 @@ export function recordMatchDevelopment(
     const old = previous[player.id];
     const record: PlayerDevelopmentRecord = old?.season === season
       ? { ...old, competitionXp: { ...old.competitionXp } }
-      : { season, totalXp: old?.totalXp ?? 0, annualXp: 0, competitionXp: {}, matches: 0, bestRating: 0, lastBonus: 0 };
+      : { season, totalXp: old?.totalXp ?? 0, annualXp: 0, competitionXp: {}, matches: 0, bestRating: 0, lastBonus: 0, focus: old?.focus };
     record.totalXp += xp;
     record.annualXp += xp;
     record.competitionXp[competition] = (record.competitionXp[competition] ?? 0) + xp;
@@ -75,10 +93,10 @@ export function recordMatchDevelopment(
     record.lastBonus = xp;
     ledger[player.id] = record;
     bonuses[player.id] = xp;
-    const focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency"> =
-      player.role === "AWPer" || player.role === "Entry" ? "aim" :
+    const focus: PlayerTrainingFocus = record.focus ??
+      (player.role === "AWPer" || player.role === "Entry" ? "aim" :
       player.role === "IGL" || player.role === "Lurker" ? "gamesense" :
-      player.role === "Support" ? "utility" : "consistency";
+      player.role === "Support" ? "utility" : "consistency");
     // Every 100 XP grants one attribute point, subject to the player's weighted overall ceiling.
     const availablePoints = Math.floor(record.annualXp / 100);
     const alreadyApplied = Math.floor((record.annualXp - xp) / 100);
@@ -94,10 +112,10 @@ export function applyAnnualDevelopmentBonus(players: Player[], ledger: PlayerDev
   return players.map(player => {
     const record = ledger[player.id];
     if (!record || record.season !== season || record.matches < 5) return player;
-    const focus: keyof Pick<Player, "aim" | "gamesense" | "utility" | "consistency"> =
-      player.role === "AWPer" || player.role === "Entry" ? "aim" :
+    const focus: PlayerTrainingFocus = record.focus ??
+      (player.role === "AWPer" || player.role === "Entry" ? "aim" :
       player.role === "IGL" || player.role === "Lurker" ? "gamesense" :
-      "utility";
+      "utility");
     const competitionCount = Object.values(record.competitionXp).filter(xp => xp > 0).length;
     const bonus = Math.min(2, Math.floor(record.annualXp / 500) + (competitionCount >= 2 ? 1 : 0), growthCapacity(player, focus));
     if (!bonus) return player;
