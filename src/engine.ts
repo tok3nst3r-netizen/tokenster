@@ -111,7 +111,7 @@ export function resolveShotPenetration(
   };
   const crossings = walls.flatMap(wall => {
     const hit = intersectSegments2D(from, to, wall.from, wall.to);
-    if (!hit || wall.height < shotHeight) return [];
+    if (!hit || (wall.height !== undefined && wall.height < shotHeight)) return [];
     return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2 }];
   }).sort((a, b) => a.t - b.t);
   let remainingPower = weaponPower;
