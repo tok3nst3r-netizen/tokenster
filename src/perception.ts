@@ -2,6 +2,30 @@ export type SensoryObserver = { x: number; y: number; facing: number; visionRang
 export type SensoryEnemy = { x: number; y: number; moving: boolean; sprinting?: boolean; noise?: number; firing?: boolean; usingUtility?: boolean };
 export type PerceptionResult = { detected: boolean; channel: "visual" | "audio" | "none"; confidence: number; distance: number; bearing: number; estimatedPosition: [number, number] };
 export type DefensiveReaction = "hold-angle" | "reposition" | "retreat" | "rotate" | "investigate";
+/** Segmento de obstáculo no plano tático 2D; pode representar paredes e estruturas sólidas. */
+export type PerceptionObstacle = { from: [number, number]; to: [number, number] };
+
+const cross = (a: [number, number], b: [number, number], c: [number, number]) =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const onSegment = (a: [number, number], b: [number, number], p: [number, number]) =>
+  p[0] >= Math.min(a[0], b[0]) - 1e-8 && p[0] <= Math.max(a[0], b[0]) + 1e-8
+  && p[1] >= Math.min(a[1], b[1]) - 1e-8 && p[1] <= Math.max(a[1], b[1]) + 1e-8;
+
+/** Interseção inclusiva: tocar uma parede também interrompe a linha de visão. */
+export function segmentsBlockLineOfSight(
+  sightFrom: [number, number], sightTo: [number, number], obstacle: PerceptionObstacle,
+): boolean {
+  const a = cross(sightFrom, sightTo, obstacle.from);
+  const b = cross(sightFrom, sightTo, obstacle.to);
+  const c = cross(obstacle.from, obstacle.to, sightFrom);
+  const d = cross(obstacle.from, obstacle.to, sightTo);
+  if (((a > 1e-8 && b < -1e-8) || (a < -1e-8 && b > 1e-8))
+    && ((c > 1e-8 && d < -1e-8) || (c < -1e-8 && d > 1e-8))) return true;
+  return (Math.abs(a) <= 1e-8 && onSegment(sightFrom, sightTo, obstacle.from))
+    || (Math.abs(b) <= 1e-8 && onSegment(sightFrom, sightTo, obstacle.to))
+    || (Math.abs(c) <= 1e-8 && onSegment(obstacle.from, obstacle.to, sightFrom))
+    || (Math.abs(d) <= 1e-8 && onSegment(obstacle.from, obstacle.to, sightTo));
+}
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const angleDelta = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
@@ -19,7 +43,9 @@ export function evaluateEnemyPerception(input: {
   const distance = Math.hypot(dx, dy);
   const bearing = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
   const inFov = angleDelta(bearing, observer.facing) <= 58;
-  const visual = input.lineOfSight && !input.smokeObscured && inFov && distance <= observer.visionRange;
+  const lineOfSight = input.lineOfSight ?? !(input.obstacles ?? []).some(obstacle =>
+    segmentsBlockLineOfSight([observer.x, observer.y], [enemy.x, enemy.y], obstacle));
+  const visual = lineOfSight && !input.smokeObscured && inFov && distance <= observer.visionRange;
   const noise = clamp(enemy.noise ?? 0, 0, 1)
     + (enemy.moving ? 0.12 : 0)
     + (enemy.sprinting ? 0.3 : 0)
