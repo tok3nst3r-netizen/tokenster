@@ -68,7 +68,6 @@ export default function App() {
   const [soundSettingsOpen, setSoundSettingsOpen] = useState(false);
   const [menuTransition, setMenuTransition] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState("A ENTRAR NA ARENA");
-  const menuMusicRef = useRef<HTMLAudioElement | null>(null);
   const menuAudioContextRef = useRef<AudioContext | null>(null);
   const menuAmbienceGainRef = useRef<GainNode | null>(null);
   const voiceCooldowns = useRef(new Map<string, number>());
@@ -91,14 +90,18 @@ export default function App() {
       low.type = "sine"; low.frequency.value = 46;
       const mid = context.createOscillator();
       mid.type = "triangle"; mid.frequency.value = 69.3;
+      const harmonic = context.createOscillator();
+      harmonic.type = "sine"; harmonic.frequency.value = 110;
       const lowGain = context.createGain(); lowGain.gain.value = 0.72;
       const midGain = context.createGain(); midGain.gain.value = 0.16;
+      const harmonicGain = context.createGain(); harmonicGain.gain.value = 0.045;
       low.connect(lowGain); lowGain.connect(master);
       mid.connect(midGain); midGain.connect(master);
+      harmonic.connect(harmonicGain); harmonicGain.connect(master);
       const lfo = context.createOscillator(); lfo.frequency.value = 0.075;
       const lfoGain = context.createGain(); lfoGain.gain.value = 0.012;
       lfo.connect(lfoGain); lfoGain.connect(master.gain);
-      low.start(); mid.start(); lfo.start();
+      low.start(); mid.start(); harmonic.start(); lfo.start();
       menuAudioContextRef.current = context;
       menuAmbienceGainRef.current = master;
     }
@@ -342,7 +345,7 @@ export default function App() {
       <label className="volume-control"><span>VOLUME GERAL <b>{Math.round(masterVolume * 100)}%</b></span><input type="range" min="0" max="1" step="0.01" value={masterVolume} onChange={event => setMasterVolume(Number(event.target.value))}/></label>
       <label className="sound-toggle"><span><b>Comunicações de voz dos jogadores</b><small>Chamadas táticas faladas durante as rondas</small></span><input type="checkbox" checked={voiceCommsEnabled} onChange={event => setVoiceCommsEnabled(event.target.checked)}/></label>
       <label className="sound-toggle"><span><b>Efeitos sonoros do jogo</b><small>Alertas sonoros de granadas, flashes e acontecimentos</small></span><input type="checkbox" checked={gameEffectsEnabled} onChange={event => setGameEffectsEnabled(event.target.checked)}/></label>
-      <p className="sound-note">Ambiente original de tensão gerado localmente. As definições ficam guardadas neste dispositivo.</p>
+      <p className="sound-note">Trilha ambiente original e procedural, criada para este jogo. As definições ficam guardadas neste dispositivo.</p>
       <button className="play-btn sound-back" onClick={() => setSoundSettingsOpen(false)}>VOLTAR</button>
     </section>
   </div>;
