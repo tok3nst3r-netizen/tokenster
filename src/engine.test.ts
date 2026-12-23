@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, rangeAccuracyMultiplier, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -14,6 +14,20 @@ function nextVisibleDecisionOrRound(flow: Generator<import("./engine").MatchStep
 }
 
 
+
+describe("cadência de disparo", () => {
+  it("limita tiros por janela conforme a família da arma", () => {
+    expect(weaponFireIntervalMs("awp")).toBeGreaterThan(weaponFireIntervalMs("ak47"));
+    expect(weaponFireIntervalMs("mp9")).toBeLessThan(weaponFireIntervalMs("ak47"));
+    expect(shotsWithinFiringWindow("awp")).toBeLessThan(shotsWithinFiringWindow("ak47"));
+    expect(shotsWithinFiringWindow("mp9")).toBeGreaterThan(shotsWithinFiringWindow("awp"));
+  });
+
+  it("respeita janelas e limites inválidos sem permitir disparos", () => {
+    expect(shotsWithinFiringWindow("ak47", 0)).toBe(0);
+    expect(shotsWithinFiringWindow("ak47", 1000, 3)).toBe(3);
+  });
+});
 
 describe("precisão por alcance da arma", () => {
   it("penaliza distâncias superiores ao alcance efetivo de cada categoria", () => {
