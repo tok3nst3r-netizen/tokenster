@@ -42,6 +42,48 @@ export type TacticalMapPlayer = { id: string; name: string; side: Side; x: numbe
 export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; from: [number, number]; to: [number, number]; progress: number };
 export type TacticalEffect = { id: string; kind: "smoke" | "flash" | "he" | "molotov" | "incendiary"; x: number; y: number; radius: number; remainingSeconds: number };
 export type RoundVisualFrame = { round: number; elapsedSeconds: number; message: string; players: TacticalMapPlayer[]; projectiles?: TacticalProjectile[]; effects?: TacticalEffect[]; shot?: { from: [number, number]; to: [number, number]; weapon: string; attackerId: string; victimId: string }; bomb?: { x: number; y: number; status: "carried" | "dropped" | "planted" | "defused" | "exploded"; carrierId?: string; site?: "A" | "B" } };
+
+/** Interpolates consecutive simulation snapshots for smooth 2D replay rendering. */
+export function interpolateRoundVisualFrame(from: RoundVisualFrame, to: RoundVisualFrame, progress: number): RoundVisualFrame {
+  const t = Math.max(0, Math.min(1, progress));
+  const lerp = (start: number, end: number) => start + (end - start) * t;
+  const previousPlayers = new Map(from.players.map(player => [player.id, player]));
+  const players = to.players.map(player => {
+    const previous = previousPlayers.get(player.id);
+    if (!previous) return player;
+    const turn = ((player.facing - previous.facing + 540) % 360) - 180;
+    return {
+      ...(t < 1 ? previous : player),
+      x: lerp(previous.x, player.x),
+      y: lerp(previous.y, player.y),
+      facing: ((previous.facing + turn * t) % 360 + 360) % 360,
+    };
+  });
+  const previousProjectiles = new Map((from.projectiles ?? []).map(projectile => [projectile.id, projectile]));
+  const projectiles = (to.projectiles ?? []).map(projectile => {
+    const previous = previousProjectiles.get(projectile.id);
+    return previous ? { ...projectile, progress: lerp(previous.progress, projectile.progress) } : projectile;
+  });
+  const previousEffects = new Map((from.effects ?? []).map(effect => [effect.id, effect]));
+  const effects = (to.effects ?? []).map(effect => {
+    const previous = previousEffects.get(effect.id);
+    return previous ? { ...effect, x: lerp(previous.x, effect.x), y: lerp(previous.y, effect.y), radius: lerp(previous.radius, effect.radius), remainingSeconds: lerp(previous.remainingSeconds, effect.remainingSeconds) } : effect;
+  });
+  const bomb = from.bomb && to.bomb
+    ? { ...to.bomb, x: lerp(from.bomb.x, to.bomb.x), y: lerp(from.bomb.y, to.bomb.y) }
+    : t < 1 ? from.bomb : to.bomb;
+  return {
+    ...to,
+    elapsedSeconds: lerp(from.elapsedSeconds, to.elapsedSeconds),
+    message: t < 1 ? from.message : to.message,
+    players,
+    projectiles,
+    effects,
+    bomb,
+    shot: t >= 0.8 ? to.shot : undefined,
+  };
+}
+
 export type MatchStep = { type: "choose"; phase: "start"; round: number; side: Side; score: [number, number] } | { type: "choose"; phase: "mid"; round: number; side: Side; score: [number, number]; context: MidRoundContext } | { type: "choose"; phase: "afterplant"; round: number; side: Side; score: [number, number]; context: PostPlantContext } | { type: "choose"; phase: "failed-entry"; round: number; side: "T"; score: [number, number]; context: FailedEntryContext } | { type: "choose"; phase: "round-end"; round: number; side: Side; score: [number, number]; context: RoundEndContext } | { type: "visual"; frame: RoundVisualFrame } | { type: "round"; log: RoundLog };
 export type RoundLog = {
   round: number;
