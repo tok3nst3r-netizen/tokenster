@@ -91,7 +91,7 @@ export function buildCoordinatedUtilityPlan(players: Player[], inventories: Reco
 
 /** Obstáculo 2D com altura física em unidades de jogo, usado para validar lançamentos por cima de paredes. */
 export type WallMaterial = "wood" | "drywall" | "glass" | "metal" | "concrete" | "stone";
-export type TacticalWall = TacticalObstacle & { height: number; material?: WallMaterial; thickness?: number };
+export type TacticalWall = TacticalObstacle & { height?: number; material?: WallMaterial; thickness?: number };
 export type ShotPenetrationResult = { penetrated: boolean; damageMultiplier: number; wallsPenetrated: number; remainingPower: number };
 
 /** Resolve penetração sequencial: cada superfície consome energia conforme material e espessura. */
@@ -137,7 +137,7 @@ export function canGrenadeClearWalls(from: [number, number], to: [number, number
       ? heightAt(intersection.t)
       // A parábola é côncava; a menor altura num intervalo ocorre num dos extremos.
       : Math.min(heightAt(intersection.startT), heightAt(intersection.endT));
-    if (lowestCrossingHeight <= Math.max(0, wall.height)) return false;
+    if (lowestCrossingHeight <= Math.max(0, wall.height ?? Number.POSITIVE_INFINITY)) return false;
   }
   return true;
 }
