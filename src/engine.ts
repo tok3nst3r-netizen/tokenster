@@ -461,6 +461,13 @@ export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId:
 export type FiringMovementState = "stationary" | "crouched" | "moving" | "sprinting";
 
 export type TemporaryMobilityState = { multiplier: number; untilTick: number };
+
+/** Aplica dano à vida persistente do jogador durante a ronda, sem permitir valores negativos. */
+export function applyHealthDamage(currentHealth: number, damage: number): { health: number; lethal: boolean } {
+  const health = clamp(currentHealth, 0, 100);
+  const remaining = Math.max(0, health - Math.max(0, damage));
+  return { health: remaining, lethal: remaining <= 0 };
+}
 /** Devolve a mobilidade temporária apenas enquanto a janela de recuperação está ativa. */
 export function activeMobilityMultiplier(state: TemporaryMobilityState, currentTick: number): number {
   return state.untilTick >= currentTick ? clamp(state.multiplier, 0, 1) : 1;
@@ -993,6 +1000,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
+    // A vida e a armadura persistem entre confrontos durante a mesma ronda.
+    const healthByPlayer = new Map<string, number>(allPlayers.map(player => [player.id, 100]));
     const armorDurability = new Map<string, number>(allPlayers.map(player => {
       const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
       return [player.id, inventory?.armor ? 100 : 0] as const;
@@ -1035,7 +1044,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         mapGeometry,
       );
       const armorId = victimInventory?.armor ?? null;
-      let health = 100;
+      let health = healthByPlayer.get(victim.id) ?? 100;
       let totalDamage = 0;
       let totalArmorDamage = 0;
       let lethal = false;
@@ -1083,7 +1092,8 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         }
         stats[killer.id].shotsHit++;
         if (zone === "head") stats[killer.id].headshots++;
-        health -= damage;
+        health = applyHealthDamage(health, damage).health;
+        healthByPlayer.set(victim.id, health);
         stats[killer.id].damageDealt += damage;
         totalDamage += damage;
         mobilityStates.set(
