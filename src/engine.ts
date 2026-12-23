@@ -114,6 +114,11 @@ export function resolveShotPenetration(
     if (!hit || (wall.height !== undefined && wall.height < shotHeight)) return [];
     return [{ wall, t: hit.kind === "point" ? hit.t : (hit.startT + hit.endT) / 2 }];
   }).sort((a, b) => a.t - b.t);
+  // Unknown wall height is not safe to treat as a thin, penetrable surface.
+  // Keep the result conservative until sourced geometry provides its dimensions.
+  if (crossings.some(({ wall }) => wall.height === undefined)) {
+    return { penetrated: false, damageMultiplier: 0, wallsPenetrated: 0, remainingPower: 0 };
+  }
   let remainingPower = weaponPower;
   let wallsPenetrated = 0;
   for (const { wall } of crossings) {
