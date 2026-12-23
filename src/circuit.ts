@@ -119,11 +119,12 @@ export function simulateCircuitFixture(competition: CircuitCompetition, fixtureI
   for (let i = 0; i + 1 < advancing.length; i += 2) {
     nextFixtures.push({ id: `${competition.eventId}-s${competition.season}-r${nextRound}-${i / 2 + 1}`, round: nextRound, homeTeam: advancing[i], awayTeam: advancing[advancing.length - 1 - i], status: "scheduled" });
   }
+  let nextCompletedFixtures = completedFixtures;
   if (advancing.length % 2) {
     const bye = advancing[Math.floor(advancing.length / 2)];
-    nextFixtures.push({ id: `${competition.eventId}-s${competition.season}-r${nextRound}-bye`, round: nextRound, homeTeam: bye, awayTeam: bye, status: "completed", winner: bye, score: [0,0] });
+    nextCompletedFixtures = [...completedFixtures, { id: `${competition.eventId}-s${competition.season}-r${nextRound}-bye`, round: nextRound, homeTeam: bye, awayTeam: bye, status: "completed", winner: bye, score: [0,0] }];
   }
-  return { ...competition, fixtures: nextFixtures, completedFixtures };
+  return { ...competition, fixtures: nextFixtures, completedFixtures: nextCompletedFixtures };
 }
 
 function eventPoints(eventId: string): number {
