@@ -55,3 +55,28 @@ export function intersectSegments2D(
   if (t < -EPSILON || t > 1 + EPSILON || u < -EPSILON || u > 1 + EPSILON) return null;
   return { kind: "point", t: Math.max(0, Math.min(1, t)), u: Math.max(0, Math.min(1, u)) };
 }
+
+/** Segmento de obstáculo partilhado por visão, balística e trajetórias de utilitários. */
+export type TacticalObstacle = {
+  from: [number, number];
+  to: [number, number];
+  /** Altura da estrutura; omitida significa obstáculo opaco à linha de visão. */
+  height?: number;
+};
+
+/**
+ * Testa uma linha horizontal a uma altura constante contra obstáculos 2D.
+ * Sem rayHeight, qualquer obstáculo cruzado bloqueia a linha (modelo de visão).
+ * Com rayHeight, só bloqueia se a estrutura alcançar essa altura (modelo balístico simplificado).
+ */
+export function segmentBlockedByObstacles(
+  from: [number, number],
+  to: [number, number],
+  obstacles: TacticalObstacle[],
+  rayHeight?: number,
+): boolean {
+  return obstacles.some(obstacle => {
+    if (!intersectSegments2D(from, to, obstacle.from, obstacle.to)) return false;
+    return rayHeight === undefined || obstacle.height === undefined || obstacle.height >= rayHeight;
+  });
+}
