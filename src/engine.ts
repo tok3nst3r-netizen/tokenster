@@ -44,8 +44,8 @@ export type TacticalProjectile = { id: string; ownerId: string; kind: "smoke" | 
 export type CoordinatedUtilityThrow = { playerId: string; utilityId: string; kind: TacticalProjectile["kind"]; target: [number, number]; delaySeconds: number; purpose: string; comboId: string };
 
 /** Planeia combinações de utilitários, privilegiando lançadores diferentes e funções adequadas. */
-export function buildCoordinatedUtilityPlan(players: Player[], inventories: Record<string, PlayerInventory>, side: Side, site: "A" | "B", sitePoint: [number, number]): CoordinatedUtilityThrow[] {
-  const priority: Array<{ kind: TacticalProjectile["kind"]; purpose: string; delay: number }> = [
+export function buildCoordinatedUtilityPlan(players: Player[], inventories: Record<string, PlayerInventory>, side: Side, site: "A" | "B", sitePoint: [number, number], approach: RoundApproach = "default"): CoordinatedUtilityThrow[] {
+  const defaultPriority: Array<{ kind: TacticalProjectile["kind"]; purpose: string; delay: number }> = [
     { kind: "smoke", purpose: "bloquear linhas de visão para a entrada", delay: 0 },
     { kind: "flash", purpose: "flash de preparação para o entry", delay: 0.65 },
     { kind: "flash", purpose: "segunda flash para a entrada sincronizada", delay: 1.25 },
@@ -53,6 +53,18 @@ export function buildCoordinatedUtilityPlan(players: Player[], inventories: Reco
     { kind: "incendiary", purpose: "negar espaço e atrasar rotação", delay: 1.8 },
     { kind: "he", purpose: "dano de preparação antes do contacto", delay: 2.2 },
   ];
+  const rush = approach.startsWith("rush") || approach === "aggressive-push";
+  const contact = approach.startsWith("contact") || approach === "slow-default";
+  const retake = approach === "retake" || approach === "fast-retake";
+  const priority = rush
+    ? [defaultPriority[1], defaultPriority[0], defaultPriority[2], defaultPriority[3], defaultPriority[5]]
+    : contact
+      ? [defaultPriority[0], defaultPriority[3], defaultPriority[5], defaultPriority[1], defaultPriority[2]]
+      : retake
+        ? [defaultPriority[0], defaultPriority[1], defaultPriority[2], defaultPriority[3], defaultPriority[5]]
+        : approach.startsWith("fake")
+          ? [defaultPriority[0], defaultPriority[1], defaultPriority[3], defaultPriority[2], defaultPriority[5]]
+          : defaultPriority;
   const kindOf = (id: string): TacticalProjectile["kind"] | undefined => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : /(^|[_-])he($|[_-])|grenade/i.test(id) ? "he" : undefined;
   const remaining = players.map(player => ({ player, items: [...(inventories[player.id]?.utility ?? [])].filter(item => item !== "kit") }));
   const used = new Set<string>();
@@ -519,15 +531,16 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     }
     const activeTactics = { attack: roundPlan.attack ?? tactics.attack, defence: roundPlan.defence ?? tactics.defence };
     const bombPlanted = Math.random() < 0.32;
-    const bombSite = choose(["A", "B"] as const, [1, 1]);
+    const bombSite = plannedLocation === "A" || plannedLocation === "B" ? plannedLocation : choose(["A", "B"] as const, [1, 1]);
     const ctInventoryBeforePlant = homeSide === "CT" ? homeInventory : awayInventory;
     const defuseKitAvailable = Object.values(ctInventoryBeforePlant).some(inventory => inventory.utility.includes("kit"));
     const bombPossession = !bombPlanted ? Math.random() < 0.58 : false;
     const failedBombLocation: FailedEntryContext["bombLocation"] = bombPossession ? "T-carrier" : choose(["contested", "CT-controlled"] as const, [0.62, 0.38]);
     const bombSitePoint = mapProfile.sites[bombSite];
+    const selectedUtilityApproach = roundPlan.midRoundApproach ?? roundPlan.approach ?? "default";
     const utilityAssignments = [
-      ...buildCoordinatedUtilityPlan(home.players, homeInventory, homeSide, bombSite, bombSitePoint),
-      ...buildCoordinatedUtilityPlan(away.players, awayInventory, awaySide, bombSite, bombSitePoint),
+      ...buildCoordinatedUtilityPlan(home.players, homeInventory, homeSide, bombSite, bombSitePoint, homeSide === "T" ? selectedUtilityApproach : "utility-denial"),
+      ...buildCoordinatedUtilityPlan(away.players, awayInventory, awaySide, bombSite, bombSitePoint, awaySide === "T" ? selectedUtilityApproach : "utility-denial"),
     ].sort((a, b) => a.delaySeconds - b.delaySeconds);
     const activeEffects: TacticalEffect[] = [];
     const effectStartedAt = new Map<string, number>();
