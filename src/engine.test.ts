@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateShotDamage, canShotReachTarget, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -43,6 +43,27 @@ describe("coordinated team utility", () => {
   it("does not schedule utility a team does not own", () => {
     const empty = Object.fromEntries(players.map(player => [player.id, { weapon: null, armor: null, utility: [] }]));
     expect(buildCoordinatedUtilityPlan(players, empty, "T", "B", [50, 50])).toEqual([]);
+  });
+});
+
+describe("shot wall clearance", () => {
+  const wall = { from: [5, -5] as [number, number], to: [5, 5] as [number, number], height: 2 };
+
+  it("blocks bullets when cover reaches the shot height", () => {
+    expect(canShotReachTarget([0, 0], [10, 0], 1.6, [wall])).toBe(false);
+  });
+
+  it("allows a shot above low cover and ignores walls outside the firing line", () => {
+    expect(canShotReachTarget([0, 0], [10, 0], 2.2, [wall])).toBe(true);
+    expect(canShotReachTarget([0, 0], [10, 0], 1.6, [
+      { from: [5, 8], to: [5, 12], height: 10 },
+    ])).toBe(true);
+  });
+
+  it("treats a wall without height as fully opaque", () => {
+    expect(canShotReachTarget([0, 0], [10, 0], 20, [
+      { from: [5, -5], to: [5, 5], height: undefined },
+    ])).toBe(false);
   });
 });
 
