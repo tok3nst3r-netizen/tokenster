@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { starterTeam, type MatchResult } from "./engine";
-import { ageDevelopmentMultiplier, agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
+import { ageDevelopmentMultiplier, agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, setPlayerDevelopmentFocus, type PlayerDevelopmentLedger } from "./development";
 
 const result = (players: ReturnType<typeof starterTeam>["players"], rating: number, winner: "home" | "away" = "home"): MatchResult => ({
   home: starterTeam("Home"), away: starterTeam("Away"), score: [13, 8], winner, rounds: [], overtimeCount: 0,
@@ -26,6 +26,22 @@ describe("individual development bonuses", () => {
     const youngResult = recordMatchDevelopment(young, opponent, result(young, 1.5), "regional", 1);
     const veteranResult = recordMatchDevelopment(veteran, opponent, result(veteran, 1.5), "regional", 1);
     expect(youngResult.bonuses[young[0].id]).toBeGreaterThan(veteranResult.bonuses[veteran[0].id]);
+  });
+  it("uses a saved individual training focus instead of the player role default", () => {
+    const team = starterTeam("Home");
+    const opponent = starterTeam("Hard");
+    const trained = team.players.map(player => ({ ...player, age: 18, potential: 99 }));
+    const target = trained[0];
+    let ledger = setPlayerDevelopmentFocus({}, target.id, 1, "consistency");
+    let players = trained;
+    for (let match = 0; match < 12; match++) {
+      const next = recordMatchDevelopment(players, opponent, result(players, 2), "international", 1, ledger);
+      players = next.players;
+      ledger = next.ledger;
+    }
+    expect(ledger[target.id].focus).toBe("consistency");
+    expect(players[0].consistency).toBeGreaterThan(target.consistency);
+    expect(players[0].aim).toBe(target.aim);
   });
   it("does not grant attribute growth when overall already exceeds potential", () => {
     const team = starterTeam("Home");
