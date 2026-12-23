@@ -339,7 +339,6 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     lane,
   };
   attack.facing = bearingDegrees(attack, defence);
-  const smokeObscured = shotIntersectsSmoke([attack.x, attack.y], [defence.x, defence.y], smokes);
   const expectedEnemyBearing = bearingDegrees(defence, attack);
   defence.facing = (expectedEnemyBearing + (Math.random() - 0.5) * 130 + 360) % 360;
   const perception = evaluateEnemyPerception({
@@ -394,6 +393,7 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     position.x = clamp(position.x, 0, 100);
     position.y = clamp(position.y, 0, 100);
   }
+  const smokeObscured = shotIntersectsSmoke([attack.x, attack.y], [defence.x, defence.y], smokes);
   // O atacante também precisa de informação sensorial própria; não recebe automaticamente
   // a informação do defensor. Obstáculos e pisos verticais são avaliados nos dois sentidos.
   const attackerPerception = evaluateEnemyPerception({
