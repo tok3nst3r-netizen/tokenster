@@ -112,10 +112,15 @@ export default function App() {
     }
     const segmentDuration = Math.max(90, Math.min(420, (next.elapsedSeconds - current.elapsedSeconds) * 180));
     const startedAt = performance.now();
+    let lastPaintAt = startedAt - 1000 / 30;
     let animationId = 0;
     const animate = (now: number) => {
       const progress = Math.min(1, (now - startedAt) / segmentDuration);
-      setVisualFrame(interpolateRoundVisualFrame(current, next, progress));
+      // Cap React state updates at ~30 FPS while always rendering the exact final snapshot.
+      if (progress >= 1 || now - lastPaintAt >= 1000 / 30) {
+        setVisualFrame(interpolateRoundVisualFrame(current, next, progress));
+        lastPaintAt = now;
+      }
       if (progress >= 1) setVisualIndex(index => index + 1);
       else animationId = window.requestAnimationFrame(animate);
     };
