@@ -7,6 +7,7 @@ import { advanceCareerMonth, awardRegionalInfluence, contractTimeLabel, createIn
 import { CAREER_SAVE_KEY, parseCareer, serializeCareer } from "./career";
 import { ACTIVE_DUTY_MAPS, DEFAULT_TACTICS, ROUND_APPROACH_LABELS, getRoundApproachOptions, runBestOfThreeVeto, type MatchTactics } from "./tactics";
 import { appendPlayerMessageTranscript, generatePlayerContactReply } from "./relations";
+import { inferVoiceCallout, playVoiceCallout } from "./voiceComms";
 import { agePlayersOneYear, applyAnnualDevelopmentBonus, recordMatchDevelopment, type PlayerDevelopmentLedger } from "./development";
 import { advanceAcademyMonth, addGraduatesToFreeAgentMarket, addUnplacedProspectsToFreeAgentMarket, markAlumniAsContracted, competeAcademyTournament, createInitialAcademy, hireAcademyCoach, playAcademyLeagueMatch, playAcademyPlayoff, promoteYouthPlayer, discoverYouthProspect, scoutYouthPlayer, setYouthTrainingFocus, signYouthPlayer, youthRecruitmentFee, type AcademyState, type TrainingFocus } from "./youth";
 
@@ -60,6 +61,8 @@ export default function App() {
   const [visualFrames, setVisualFrames] = useState<RoundVisualFrame[]>([]);
   const [visualIndex, setVisualIndex] = useState(0);
   const [visualPlayback, setVisualPlayback] = useState(false);
+  const [voiceCommsEnabled, setVoiceCommsEnabled] = useState(false);
+  const voiceCooldowns = useRef(new Map<string, number>());
   const pendingPrompt = useRef<Extract<MatchStep, { type: "choose" }> | null>(null);
   const matchFlow = useRef<Generator<MatchStep, MatchResult, RoundPlan | undefined> | null>(null);
   const [academy, setAcademy] = useState<AcademyState>(() => savedCareer?.academy ?? createInitialAcademy(savedCareer?.clock.season ?? 1));
@@ -99,6 +102,11 @@ export default function App() {
     setConversationReply(selectedListing ? conversationHistory[selectedListing.id] ?? "" : "");
   }, [selectedListing?.id, selectedListing?.source, conversationHistory]);
 
+  useEffect(() => {
+    if (!voiceCommsEnabled || !visualFrame?.message) return;
+    const callout = inferVoiceCallout(visualFrame.message);
+    if (callout) playVoiceCallout(callout, { enabled: true, volume: 0.72, language: "pt-PT", cooldowns: voiceCooldowns.current });
+  }, [visualFrame?.message, voiceCommsEnabled]);
   useEffect(() => {
     if (!visualPlayback || visualFrames.length === 0) return;
     const current = visualFrames[visualIndex];
@@ -282,6 +290,7 @@ export default function App() {
           </svg>
         </div>
         <div className="tactical-replay-foot"><span>{visualFrame?.message ?? "A aguardar início da ronda"}</span><small>{visualPlayback ? `REPRODUÇÃO ${visualIndex + 1}/${visualFrames.length}` : `MAPA 2D DE REFERÊNCIA · CONFIANÇA ${String(MAP_DATA[map]?.confidence ?? "mid").toUpperCase()} · FIT ${Math.round((MAP_DATA[map]?.fit ?? 0.7) * 100)}%`}</small></div>
+        <label className="voice-comms-toggle"><input type="checkbox" checked={voiceCommsEnabled} onChange={event => { setVoiceCommsEnabled(event.target.checked); if (event.target.checked) { const callout = inferVoiceCallout("inimigo avistado"); if (callout) playVoiceCallout(callout, { enabled: true, volume: 0.72, language: "pt-PT", cooldowns: voiceCooldowns.current }); } }}/> Comunicações de voz da equipa (voz sintetizada)</label>
         <div className="tactical-legend"><span><i className="legend-t"/> T</span><span><i className="legend-ct"/> CT</span><span><i className="legend-bomb"/> Bomba</span><span><i className="legend-utility"/> Utilitário</span></div>
       </section>}
       <div className="panel-head"><div><span className="eyebrow">CENTRO DE COMANDO · TREINADOR</span><h3>{roundPrompt ? "Escolhe como a equipa reage" : "Decisão em tempo real"}</h3></div><span className="tag">{roundPrompt ? `PAUSADO · RONDA ${roundPrompt.round}` : "AGUARDA PARTIDA"}</span></div>
