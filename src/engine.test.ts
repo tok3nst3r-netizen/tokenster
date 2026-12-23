@@ -278,6 +278,18 @@ describe("simulateMatch", () => {
     expect(stopped.damageMultiplier).toBe(0);
   });
 
+  it("recognises the weapon IDs actually used by the buy menu", () => {
+    const wall = [{ from: [5, -2] as [number, number], to: [5, 2] as [number, number], height: 2, material: "wood" as const }];
+    const from: [number, number] = [0, 0];
+    const to: [number, number] = [10, 0];
+    const baseline = resolveShotPenetration(from, to, 1.5, "glock", wall);
+    for (const id of ["ak47", "m4", "awp", "galil", "famas", "smg", "deagle"]) {
+      expect(resolveShotPenetration(from, to, 1.5, id, wall).damageMultiplier).toBeGreaterThan(baseline.damageMultiplier);
+    }
+    expect(resolveShotPenetration(from, to, 1.5, "awp", wall).damageMultiplier)
+      .toBeGreaterThan(resolveShotPenetration(from, to, 1.5, "smg", wall).damageMultiplier);
+  });
+
   it("accumulates energy loss across multiple penetrated surfaces", () => {
     const walls = [2, 5].map(x => ({ from: [x, -2] as [number, number], to: [x, 2] as [number, number], height: 2, material: "wood" as const }));
     const result = resolveShotPenetration([0, 0], [10, 0], 1.5, "ak47", walls);
