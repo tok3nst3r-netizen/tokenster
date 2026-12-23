@@ -249,17 +249,22 @@ function awardAcademyEventDevelopment(members: YouthPlayer[], tier: AcademyTourn
   const config = ACADEMY_EVENT_CONFIG[tier];
   const difficultyFactor = Math.max(.75, Math.min(1.35, .9 + (opponentRating - 65) / 100));
   const progressGain = config.development * difficultyFactor * (won ? 1.5 : 1);
+  let totalProgress = 0;
+  let eligiblePlayers = 0;
   const updated = members.map(player => {
     const focus = player.focus;
     const currentOverall = player.aim * .34 + player.gamesense * .28 + player.utility * .16 + player.consistency * .22;
     const focusWeight = { aim: .34, gamesense: .28, utility: .16, consistency: .22 }[focus];
     const focusCeiling = Math.min(99, player[focus] + Math.max(0, (player.potential - currentOverall) / focusWeight));
     if (player[focus] >= focusCeiling) return player;
-    const accumulated = (player.developmentProgress ?? 0) + progressGain * player.developmentRate * ageDevelopmentMultiplier(player.age);
+    const playerGain = progressGain * player.developmentRate * ageDevelopmentMultiplier(player.age);
+    totalProgress += playerGain;
+    eligiblePlayers += 1;
+    const accumulated = (player.developmentProgress ?? 0) + playerGain;
     const points = Math.min(Math.floor(accumulated), Math.max(0, Math.floor(focusCeiling - player[focus])));
     return { ...player, [focus]: Math.min(focusCeiling, player[focus] + points), developmentProgress: points ? accumulated - points : accumulated };
   });
-  return { members: updated, averageProgress: Math.round(progressGain * 100) };
+  return { members: updated, averageProgress: eligiblePlayers ? Math.round(totalProgress / eligiblePlayers * 100) : 0 };
 }
 
 export function academyDevelopmentPercent(player: YouthPlayer): number {
