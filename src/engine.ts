@@ -806,13 +806,13 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
     const roundKills: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const roundAssists: Record<string, number> = Object.fromEntries(allPlayers.map(p => [p.id, 0]));
     const killedIds = new Set<string>();
-    const armorDurability = new Map(allPlayers.map(player => {
+    const armorDurability = new Map<string, number>(allPlayers.map(player => {
       const inventory = home.players.some(member => member.id === player.id) ? homeInventory[player.id] : awayInventory[player.id];
       return [player.id, inventory?.armor ? 100 : 0] as const;
     }));
     const eliminationEvents: { killerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
     const nonLethalImpactEvents: { attackerId: string; victimId: string; attacker: TacticalPosition; defender: TacticalPosition; damage: number; wallsPenetrated: number; throughSmoke: boolean }[] = [];
-    // A durabilidade é partilhada pela partida e atualizada em cada impacto.
+    // A durabilidade é partilhada pela equipa durante esta ronda e atualizada em cada impacto.
     const registerElimination = (attackingPlayers: Player[], defendingPlayers: Player[], weights: number[]) => {
       const availableAttackers = attackingPlayers
         .map((player, index) => ({ player, weight: weights[index] }))
