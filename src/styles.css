@@ -164,3 +164,34 @@
 @keyframes caption-reveal{0%{opacity:0;letter-spacing:7px}100%{opacity:1;letter-spacing:3px}}
 @media(max-width:600px){.transition-smoke span{width:70vw}.transition-caption{width:90%;}.transition-caption small{font-size:7px;letter-spacing:1px}}
 @media(prefers-reduced-motion:reduce){.combat-transition,.combat-transition *{animation-duration:.01ms!important;animation-delay:0ms!important}.main-menu-screen,.sound-modal{animation:none}}
+
+
+/* Career hub: dedicated, responsive management workspaces. */
+.career-nav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 22px;padding:12px;background:#0b131b;border:1px solid #293946;border-radius:6px}
+.career-nav button,.career-subnav button{padding:10px 13px;background:#121e28;border:1px solid #2c3d4c;border-radius:4px;color:#aab8c5;font:9px 'DM Mono';letter-spacing:.35px;cursor:pointer}
+.career-nav button:hover,.career-subnav button:hover{border-color:#8ba65c;color:#eaf4dc}
+.career-nav button.career-nav-active,.career-subnav button.career-nav-active{background:#26351e;border-color:#78964a;color:#d9f3a5;box-shadow:0 0 0 1px #b9e66a12 inset}
+.career-workspace{min-height:440px;margin:0 0 28px;padding:22px;background:linear-gradient(145deg,#111c26,#0b1219 72%);border:1px solid #2e414f;border-radius:7px;animation:panel-arrive .3s ease both}
+.career-workspace-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid #293744}
+.career-workspace-head h1{margin:5px 0 0;color:#eef4f8;font:700 clamp(25px,4vw,38px) 'Barlow Condensed';letter-spacing:.5px}
+.career-data-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.career-data-card{min-width:0;padding:17px;background:#0c151e;border:1px solid #293946;border-radius:5px}
+.career-data-card h2{margin:6px 0 15px;color:#eaf1f7;font:700 19px 'Barlow Condensed';letter-spacing:.5px}
+.career-data-wide{grid-column:1/-1}
+.career-record-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid #26323d;color:#dbe5ed;font-size:11px}
+.career-record-row>div{min-width:0}
+.career-record-row b{display:block;color:#e7eef4;font-size:11px}
+.career-record-row small{display:block;margin-top:5px;color:#8595a4;font:8px 'DM Mono';line-height:1.5}
+.career-record-row strong{flex-shrink:0;color:#c5e78f;font:9px 'DM Mono';text-align:right}
+.career-empty{color:#8c9baa;font-size:10px;line-height:1.65}
+.career-search{width:100%;margin:0 0 12px;padding:10px 12px;background:#17232e;border:1px solid #354555;border-radius:4px;color:#eef3f8;font:10px 'DM Mono'}
+.career-search:focus{outline:1px solid var(--lime)}
+.career-season{display:grid;gap:14px}
+.career-subnav{display:flex;gap:8px;flex-wrap:wrap}
+.finance-runway{display:flex;align-items:baseline;gap:12px;margin:18px 0;padding:18px;background:#111e27;border:1px solid #334652;border-radius:4px}
+.finance-runway strong{color:var(--lime);font:700 48px 'Barlow Condensed'}
+.finance-runway span{color:#95a5b3;font:9px 'DM Mono';letter-spacing:.7px}
+.career-positive{color:#c5e78f!important}
+.career-neutral{color:#e0b87d!important}
+@media(max-width:720px){.career-data-grid{grid-template-columns:1fr}.career-data-wide{grid-column:auto}.career-workspace{padding:14px}.career-workspace-head{align-items:flex-start;flex-direction:column}.career-workspace-head .subtle-btn{width:100%}}
+@media(max-width:480px){.career-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.career-nav button{min-width:0;padding:10px 7px;font-size:8px}.career-record-row{align-items:flex-start;flex-direction:column}.career-record-row strong{text-align:left}}
