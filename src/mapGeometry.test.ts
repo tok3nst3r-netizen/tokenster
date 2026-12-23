@@ -18,6 +18,17 @@ describe("map collision geometry import contract", () => {
     expect(validateMapGeometryDataset(sample)).toEqual({ valid: true, errors: [] });
   });
 
+  it("rejects sparse wall arrays instead of silently skipping missing entries", () => {
+    const sparseWalls = new Array(2) as MapGeometryDataset["walls"];
+    sparseWalls[1] = sample.walls[0];
+    const result = validateMapGeometryDataset({ ...sample, walls: sparseWalls });
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain("Wall 0: missing wall entry.");
+    expect(getMapCollisionWallsFromDataset("Mirage", {
+      ...sample, walls: sparseWalls,
+    })).toEqual([]);
+  });
+
   it("rejects malformed external payloads without throwing", () => {
     expect(validateMapGeometryDataset(null).valid).toBe(false);
     expect(validateMapGeometryDataset({ ...sample, walls: undefined }).valid).toBe(false);
