@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -91,6 +91,22 @@ describe("recuo acumulado em rajada", () => {
     expect(burstRecoilAccuracyMultiplier("mp9", 5)).toBeGreaterThan(burstRecoilAccuracyMultiplier("ak47", 5));
     expect(burstRecoilAccuracyMultiplier("ak47", 100)).toBe(0.42);
     expect(burstRecoilAccuracyMultiplier("ak47", -1)).toBe(1);
+  });
+});
+
+describe("estado de movimento derivado das táticas da ronda", () => {
+  it("distingue rush, contacto, manutenção de posição e defesa a segurar ângulo", () => {
+    expect(resolveFiringMovementState("T", "investigate", "rush", "rush-a")).toBe("sprinting");
+    expect(resolveFiringMovementState("T", "investigate", "contact", "contact-a")).toBe("moving");
+    expect(resolveFiringMovementState("T", "investigate", "hold", "hold-a")).toBe("stationary");
+    expect(resolveFiringMovementState("T", "investigate")).toBe("moving");
+    expect(resolveFiringMovementState("CT", "hold-angle")).toBe("stationary");
+    expect(resolveFiringMovementState("CT", "rotate")).toBe("moving");
+  });
+
+  it("usa a ordem de rush mesmo quando o estado defensivo seria de investigação", () => {
+    expect(resolveFiringMovementState("T", "investigate", undefined, "aggressive-push")).toBe("sprinting");
+    expect(resolveFiringMovementState("T", "investigate", undefined, "slow-default")).toBe("moving");
   });
 });
 
