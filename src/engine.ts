@@ -274,7 +274,8 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
     lane,
   };
   attack.facing = bearingDegrees(attack, defence);
-  defence.facing = bearingDegrees(defence, attack);
+  const expectedEnemyBearing = bearingDegrees(defence, attack);
+  defence.facing = (expectedEnemyBearing + (Math.random() - 0.5) * 130 + 360) % 360;
   const perception = evaluateEnemyPerception({
     observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency },
     enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45 },
