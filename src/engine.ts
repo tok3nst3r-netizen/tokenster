@@ -2,6 +2,7 @@ import { tacticalEdge, roundApproachEdge, ROUND_APPROACH_LABELS, DEFAULT_TACTICS
 import { START_MONEY, awardRoundMoney, planTeamBuy, planManualTeamBuy, weaponKillReward, type BuyStrategy } from "./economy";
 import { applyCarriedEquipment, countRecoverableEnemyWeapons, emptyInventory, resolveRoundInventory, type PlayerInventory } from "./inventory";
 import { MAP_DATA } from "./mapData";
+import { evaluateEnemyPerception, chooseDefensiveReaction } from "./perception";
 
 export type Side = "CT" | "T";
 export type Player = {
@@ -274,6 +275,13 @@ export function createDuelPositions(map: string, side: Side, lane: "A" | "B" | "
   };
   attack.facing = bearingDegrees(attack, defence);
   defence.facing = bearingDegrees(defence, attack);
+  const perception = evaluateEnemyPerception({
+    observer: { x: defence.x, y: defence.y, facing: defence.facing, visionRange: 24, hearingRange: 38, awareness: defender.gamesense, reaction: defender.consistency },
+    enemy: { x: attack.x, y: attack.y, moving: true, sprinting: side === "T", noise: side === "T" ? 0.8 : 0.45 },
+    lineOfSight: true,
+  });
+  const reaction = chooseDefensiveReaction({ perception, teammatesAlive: 4, enemiesEstimated: perception.detected ? 1 : 0, bombThreat: false, utilityThreat: false, hasCover: true, assignedToSite: true });
+  if (perception.detected && (reaction === "hold-angle" || reaction === "reposition" || reaction === "investigate")) defence.facing = perception.bearing;
   // Falhas de leitura/rotação são mais comuns com game sense e consistência baixos.
   const positioningErrorChance = clamp(0.28 - defender.gamesense * 0.0015 - defender.consistency * 0.0007 + attacker.gamesense * 0.0006, 0.04, 0.35);
   const positioningError = Math.random() < positioningErrorChance;
