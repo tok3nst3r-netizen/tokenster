@@ -540,6 +540,7 @@ export function calculateEffectiveShotAccuracy(
   shotIndex: number,
   sensoryAccuracyFactor = 1,
   surpriseAccuracyBonus = 0,
+  attackerMobilityFactor = 1,
 ): number {
   const baseAccuracy = calculateShotAccuracy(aim, consistency, weaponId);
   const movementFactor = movementAccuracyMultiplier(movement);
@@ -547,7 +548,8 @@ export function calculateEffectiveShotAccuracy(
   const burstFactor = controlledBurstAccuracyMultiplier(weaponId, shotIndex, 3, 0.35, consistency);
   return clamp(
     (baseAccuracy * movementFactor * rangeFactor * burstFactor + surpriseAccuracyBonus)
-      * clamp(sensoryAccuracyFactor, 0, 1),
+      * clamp(sensoryAccuracyFactor, 0, 1)
+      * clamp(attackerMobilityFactor, 0, 1),
     0.02,
     0.97,
   );
@@ -1042,6 +1044,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
               shot,
               sensoryAccuracyFactor,
               surpriseAccuracyBonus,
+              mobilityFactor(attackerState),
             )) continue;
         const zone = choose(["head", "chest", "stomach", "legs"] as const, hitZoneWeights(killer.aim, weaponId, firingMovement));
         const rawDamage = Math.max(1, Math.round(calculateShotDamage(weaponId, zone, null) * penetration.damageMultiplier));
