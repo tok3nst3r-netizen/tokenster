@@ -6,13 +6,13 @@ describe("annual competitive circuit", () => {
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "major")).toBe(true);
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "international")).toBe(true);
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "major")).toBe(true);
-    expect(getCircuitCalendar({ season: 2, month: 7 }).find(event => event.id === "iem-cologne-major")?.status).toBe("current");
-    expect(getCircuitCalendar({ season: 2, month: 8 }).find(event => event.id === "iem-cologne-major")?.status).toBe("past");
+    expect(getCircuitCalendar({ season: 2, month: 6 }).find(event => event.id === "iem-cologne-major")?.status).toBe("current");
+    expect(getCircuitCalendar({ season: 2, month: 7 }).find(event => event.id === "iem-cologne-major")?.status).toBe("past");
   });
 
   it("documents regional slots, ranking points, tie-breaks and eligibility", () => {
     const rules = circuitQualificationRules().join(" ");
-    expect(rules).toContain("VRS");
+    expect(rules).toContain("2 vagas base");
     expect(rules).toContain("3 pontos por vitória");
     expect(rules).toContain("taxa de vitórias");
     expect(rules).toContain("bye quando há mais de 8 equipas");
