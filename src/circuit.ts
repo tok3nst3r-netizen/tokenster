@@ -1,3 +1,5 @@
+import { MAPS, simulateMatch, starterTeam } from "./engine";
+
 export type CircuitRegion = "Iberia" | "South America" | "Nordics" | "Central Europe" | "Eastern Europe";
 export const CIRCUIT_REGIONS: CircuitRegion[] = ["Iberia","South America","Nordics","Central Europe","Eastern Europe"];
 export type CircuitClubRecord = { teamName: string; region: CircuitRegion; matches: number; wins: number; draws: number; losses: number; points: number; rating?: number };
@@ -57,6 +59,7 @@ export type CircuitFixture = {
   status: "scheduled" | "completed";
   winner?: string;
   score?: [number, number];
+  mapScores?: { map: string; score: [number, number] }[];
 };
 export type CircuitCompetition = {
   eventId: string;
@@ -92,21 +95,31 @@ export function simulateCircuitFixture(competition: CircuitCompetition, fixtureI
   const home = competition.participants.find(club => club.teamName === fixture.homeTeam);
   const away = competition.participants.find(club => club.teamName === fixture.awayTeam);
   if (!home || !away) throw new Error("Dados das equipas em falta.");
-  const homeStrength = (home.rating ?? 65) + home.wins * 0.18 + (home.points / Math.max(1, home.matches)) * 0.4;
-  const awayStrength = (away.rating ?? 65) + away.wins * 0.18 + (away.points / Math.max(1, away.matches)) * 0.4;
+  const makeSimulationTeam = (club: CircuitClubRecord) => {
+    const team = starterTeam(club.teamName);
+    const winRate = club.matches ? (club.wins + club.draws * 0.5) / club.matches : 0.5;
+    const rating = club.rating ?? Math.max(50, Math.min(95, 62 + winRate * 18 + club.points / Math.max(1, club.matches) * 1.5));
+    const adjustment = (rating - 72) * 0.55 + (winRate - 0.5) * 8;
+    return { ...team, rating, players: team.players.map(player => ({
+      ...player,
+      aim: Math.max(45, Math.min(99, Math.round(player.aim + adjustment))),
+      gamesense: Math.max(45, Math.min(99, Math.round(player.gamesense + adjustment * 0.8))),
+      utility: Math.max(45, Math.min(99, Math.round(player.utility + adjustment * 0.7))),
+      consistency: Math.max(45, Math.min(99, Math.round(player.consistency + adjustment * 0.65))),
+    })) };
+  };
+  const homeTeam = makeSimulationTeam(home);
+  const awayTeam = makeSimulationTeam(away);
   const seed = fixture.id.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const mapScores: { map: string; score: [number, number] }[] = [];
   let homeMaps = 0, awayMaps = 0;
   for (let map = 0; map < 3 && homeMaps < 2 && awayMaps < 2; map++) {
-    const homeChance = 0.5 + Math.max(-0.18, Math.min(0.18, (homeStrength - awayStrength) / 180));
-    const roll = ((seed * (map + 17) * 7919) % 1000) / 1000;
-    if (roll < homeChance) homeMaps++; else awayMaps++;
-  }
-  if (homeMaps === awayMaps) {
-    if (homeStrength === awayStrength) (seed % 2 ? homeMaps++ : awayMaps++);
-    else homeStrength > awayStrength ? homeMaps++ : awayMaps++;
+    const result = simulateMatch(homeTeam, awayTeam, MAPS[(seed + map * 3) % MAPS.length]);
+    mapScores.push({ map: result.map, score: result.score });
+    if (result.winner === "home") homeMaps++; else awayMaps++;
   }
   const winner = homeMaps > awayMaps ? fixture.homeTeam : fixture.awayTeam;
-  const completed = { ...fixture, status: "completed" as const, winner, score: [homeMaps, awayMaps] as [number, number] };
+  const completed = { ...fixture, status: "completed" as const, winner, score: [homeMaps, awayMaps] as [number, number], mapScores };
   const remaining = competition.fixtures.filter(item => item.id !== fixtureId);
   const completedFixtures = [...competition.completedFixtures, completed];
   if (remaining.length) return { ...competition, fixtures: remaining, completedFixtures };
