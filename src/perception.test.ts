@@ -33,7 +33,7 @@ describe("enemy perception and defensive reactions", () => {
   it("blocks visual perception between different vertical levels", () => {
     const result = evaluateEnemyPerception({
       observer: { ...observer, level: "upper" },
-      enemy: { x: 25, y: 10, moving: true, level: "lower" },
+      enemy: { x: 25, y: 10, moving: true, noise: 0.3, level: "lower" },
     });
     expect(result.channel).toBe("audio");
     expect(result.estimatedPosition).not.toEqual([25, 10]);
