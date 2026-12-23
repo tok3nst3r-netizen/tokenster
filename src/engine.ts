@@ -459,6 +459,12 @@ export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId:
 
 /** Penalização de precisão por estado de movimento; coeficientes aproximados, não dados oficiais de tick do CS2. */
 export type FiringMovementState = "stationary" | "crouched" | "moving" | "sprinting";
+
+export type TemporaryMobilityState = { multiplier: number; untilTick: number };
+/** Devolve a mobilidade temporária apenas enquanto a janela de recuperação está ativa. */
+export function activeMobilityMultiplier(state: TemporaryMobilityState, currentTick: number): number {
+  return state.untilTick >= currentTick ? clamp(state.multiplier, 0, 1) : 1;
+}
 /** Infere o estado de disparo a partir da ação escolhida e da reação defensiva.
  * Sem ordem explícita, não presume que todos os atacantes T estejam sempre a correr.
  */
@@ -990,7 +996,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerSide: Side = home.players.some(member => member.id === killer.id) ? homeSide : awaySide;
       const weaponId = attackerInventory?.weapon ?? (attackerSide === "T" ? "glock" : "usp");
       const duelLane = choose(["A", "B", "mid"] as const, [0.4, 0.4, 0.2]);
-      const mobilityFactor = (state: { multiplier: number; untilTick: number }) => state.untilTick >= simulationTick ? state.multiplier : 1;
+      const mobilityFactor = (state: TemporaryMobilityState) => activeMobilityMultiplier(state, simulationTick);
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
       const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
@@ -1033,6 +1039,7 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       );
       const firingWindowShots = shotsWithinFiringWindow(weaponId);
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
+        simulationTick++;
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > calculateEffectiveShotAccuracy(
@@ -1060,7 +1067,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
         health -= damage;
         stats[killer.id].damageDealt += damage;
         totalDamage += damage;
-        simulationTick++;
         const severity = clamp(damage / 100, 0, 1);
         if (severity >= 0.08) mobilityStates.set(victim.id, {
           multiplier: Math.min(mobilityFactor(mobilityStates.get(victim.id)!), clamp(1 - severity * 0.28, 0.62, 0.96)),
