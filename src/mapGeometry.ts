@@ -34,18 +34,53 @@ const MATERIALS: readonly WallMaterial[] = [
   "wood", "drywall", "glass", "metal", "concrete", "stone",
 ];
 
-export function validateMapGeometryDataset(dataset: MapGeometryDataset): MapGeometryValidation {
+export function validateMapGeometryDataset(dataset: unknown): MapGeometryValidation {
   const errors: string[] = [];
-  if (!PLAYABLE_MAP_IDS.includes(dataset.map)) errors.push("Unknown playable map.");
-  if (!dataset.source.trim()) errors.push("A traceable source is required.");
-  if (!dataset.sourceLicense.trim()) errors.push("Source license must be declared.");
-  if (dataset.coordinateSpace !== "normalized-0-100") errors.push("Unsupported coordinate space.");
-  if (dataset.status === "complete" && dataset.walls.length === 0) {
+  if (!dataset || typeof dataset !== "object" || Array.isArray(dataset)) {
+    return { valid: false, errors: ["Geometry dataset must be an object."] };
+  }
+
+  const candidate = dataset as Partial<MapGeometryDataset>;
+  if (typeof candidate.map !== "string" ||
+      !PLAYABLE_MAP_IDS.includes(candidate.map as PlayableMapId)) {
+    errors.push("Unknown playable map.");
+  }
+  if (typeof candidate.source !== "string" || !candidate.source.trim()) {
+    errors.push("A traceable source is required.");
+  }
+  if (typeof candidate.sourceLicense !== "string" || !candidate.sourceLicense.trim()) {
+    errors.push("Source license must be declared.");
+  }
+  if (candidate.coordinateSpace !== "normalized-0-100") {
+    errors.push("Unsupported coordinate space.");
+  }
+  if (candidate.status !== "partial" && candidate.status !== "complete") {
+    errors.push("Dataset status must be partial or complete.");
+  }
+  if (!Array.isArray(candidate.walls)) {
+    errors.push("Walls must be supplied as an array.");
+    return { valid: false, errors };
+  }
+  if (candidate.status === "complete" && candidate.walls.length === 0) {
     errors.push("A complete dataset must contain collision segments.");
   }
-  dataset.walls.forEach((wall, index) => {
+
+  candidate.walls.forEach((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      errors.push(`Wall ${index}: wall entry must be an object.`);
+      return;
+    }
+    const wall = entry as MapGeometryDataset["walls"][number];
+    if (!Array.isArray(wall.from) || wall.from.length !== 2 ||
+        !Array.isArray(wall.to) || wall.to.length !== 2) {
+      errors.push(`Wall ${index}: endpoints must each contain two coordinates.`);
+      return;
+    }
     const values = [...wall.from, ...wall.to, wall.height, wall.thickness];
-    if (!values.every(Number.isFinite)) errors.push(`Wall ${index}: coordinates, height and thickness must be finite.`);
+    if (!values.every(value => typeof value === "number" && Number.isFinite(value))) {
+      errors.push(`Wall ${index}: coordinates, height and thickness must be finite numbers.`);
+      return;
+    }
     if ([...wall.from, ...wall.to].some(value => value < 0 || value > 100)) {
       errors.push(`Wall ${index}: coordinates must be within 0..100.`);
     }
