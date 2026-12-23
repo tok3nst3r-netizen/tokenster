@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, activeMobilityMultiplier, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -991,6 +991,20 @@ describe("simulateMatch", () => {
     expect(secondHalf.homeBank).toBe(80000);
     expect(halftime.awayBank).toBeGreaterThanOrEqual(0);
     expect(secondHalf.awayBank).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("recuperação de mobilidade após dano", () => {
+  it("mantém a penalização durante a janela de recuperação e restaura-a depois", () => {
+    const injured = { multiplier: 0.72, untilTick: 40 };
+    expect(activeMobilityMultiplier(injured, 20)).toBe(0.72);
+    expect(activeMobilityMultiplier(injured, 40)).toBe(0.72);
+    expect(activeMobilityMultiplier(injured, 41)).toBe(1);
+  });
+
+  it("limita multiplicadores de mobilidade a valores válidos", () => {
+    expect(activeMobilityMultiplier({ multiplier: 1.4, untilTick: 10 }, 10)).toBe(1);
+    expect(activeMobilityMultiplier({ multiplier: -0.5, untilTick: 10 }, 10)).toBe(0);
   });
 });
 
