@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, activeMobilityMultiplier, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, activeMobilityMultiplier, applyMobilityImpact, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -1017,6 +1017,27 @@ describe("recuperação de mobilidade após dano", () => {
   it("limita multiplicadores de mobilidade a valores válidos", () => {
     expect(activeMobilityMultiplier({ multiplier: 1.4, untilTick: 10 }, 10)).toBe(1);
     expect(activeMobilityMultiplier({ multiplier: -0.5, untilTick: 10 }, 10)).toBe(0);
+  });
+
+  it("acumula impactos e prolonga a recuperação sem recuperar de estados expirados", () => {
+    const firstImpact = applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 30, 10);
+    expect(firstImpact.multiplier).toBeCloseTo(0.916, 3);
+    expect(firstImpact.untilTick).toBe(46);
+
+    const secondImpact = applyMobilityImpact(firstImpact, 60, 20);
+    expect(secondImpact.multiplier).toBeCloseTo(0.832, 3);
+    expect(secondImpact.untilTick).toBe(56);
+
+    const recovered = applyMobilityImpact(secondImpact, 40, 60);
+    expect(recovered.multiplier).toBeCloseTo(0.888, 3);
+    expect(recovered.untilTick).toBe(96);
+  });
+
+  it("ignora impactos ligeiros e não cria uma janela negativa", () => {
+    const state = { multiplier: 0.9, untilTick: 30 };
+    expect(applyMobilityImpact(state, 7, 10)).toBe(state);
+    expect(applyMobilityImpact({ multiplier: 1, untilTick: -1 }, 20, 10, -5))
+      .toEqual({ multiplier: 0.944, untilTick: 10 });
   });
 });
 
