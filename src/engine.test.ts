@@ -28,6 +28,12 @@ describe("coordinated team utility", () => {
     expect(plan[1].delaySeconds).toBeLessThan(plan[2].delaySeconds);
     expect(plan.every(item => item.comboId === "exec-a-t")).toBe(true);
   });
+  it("uses a pop-flash-first sequence for rush tactics", () => {
+    const plan = buildCoordinatedUtilityPlan(players, inventory, "T", "A", [70, 30], "rush-a");
+    expect(plan[0].kind).toBe("flash");
+    expect(plan[1].kind).toBe("smoke");
+    expect(plan[0].delaySeconds).toBeLessThan(plan[1].delaySeconds);
+  });
   it("allows an individual player to use their utility without a full team combo", () => {
     const solo = { [players[0].id]: { weapon: "rifle", armor: "vest", utility: ["smoke", "flash"] } };
     const plan = buildCoordinatedUtilityPlan([players[0]], solo, "CT", "B", [40, 60]);
