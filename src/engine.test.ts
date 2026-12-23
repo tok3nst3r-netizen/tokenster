@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, activeMobilityMultiplier, applyMobilityImpact, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
+import { buildCoordinatedUtilityPlan, calculateBombDamage, calculateKillBonuses, canGrenadeClearWalls, calculateShotAccuracy, calculateEffectiveShotAccuracy, activeMobilityMultiplier, applyMobilityImpact, applyHealthDamage, resolveFiringMovementState, hitZoneWeights, movementAccuracyMultiplier, burstRecoilAccuracyMultiplier, controlledBurstAccuracyMultiplier, rangeAccuracyMultiplier, weaponFireIntervalMs, shotsWithinFiringWindow, calculateShotDamage, resolveArmoredDamage, canShotReachTarget, resolveShotPenetration, shotIntersectsSmoke, smokeSuppressionAccuracy, calculatePositioningAdvantage, calculateSupportMovementTarget, createDuelPositions, interpolateRoundVisualFrame, MAPS, selectRoundMvp, simulateMatch, simulateMatchFlow, starterTeam } from "./engine";
 import { roundApproachEdge } from "./tactics";
 import { MAP_DATA } from "./mapData";
 
@@ -991,6 +991,23 @@ describe("simulateMatch", () => {
     expect(secondHalf.homeBank).toBe(80000);
     expect(halftime.awayBank).toBeGreaterThanOrEqual(0);
     expect(secondHalf.awayBank).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("vida persistente durante a ronda", () => {
+  it("acumula dano de confrontos sucessivos sem restaurar os 100 HP", () => {
+    const first = applyHealthDamage(100, 34);
+    expect(first).toEqual({ health: 66, lethal: false });
+    const second = applyHealthDamage(first.health, 42);
+    expect(second).toEqual({ health: 24, lethal: false });
+    const third = applyHealthDamage(second.health, 30);
+    expect(third).toEqual({ health: 0, lethal: true });
+  });
+
+  it("ignora dano negativo e limita a vida ao intervalo válido", () => {
+    expect(applyHealthDamage(55, -20)).toEqual({ health: 55, lethal: false });
+    expect(applyHealthDamage(140, 10)).toEqual({ health: 90, lethal: false });
+    expect(applyHealthDamage(-10, 0)).toEqual({ health: 0, lethal: true });
   });
 });
 
