@@ -8,6 +8,8 @@ describe("annual competitive circuit", () => {
     expect(ANNUAL_CIRCUIT_EVENTS.some(event => event.tier === "major")).toBe(true);
     expect(getCircuitCalendar({ season: 2, month: 6 }).find(event => event.id === "iem-cologne-major")?.status).toBe("current");
     expect(getCircuitCalendar({ season: 2, month: 7 }).find(event => event.id === "iem-cologne-major")?.status).toBe("past");
+    expect(ANNUAL_CIRCUIT_EVENTS.find(event => event.id === "fissure-playground-4")?.eventStatus).toBe("postponed");
+    expect(getCircuitCalendar({ season: 2, month: 9 }).find(event => event.id === "fissure-playground-4")?.status).toBe("current");
   });
 
   it("documents regional slots, ranking points, tie-breaks and eligibility", () => {
