@@ -407,7 +407,7 @@ export default function App() {
     </div>}
     {menuTransition && <div className="combat-transition" aria-hidden="true">
       <div className="transition-flash" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}/><div className="transition-tracer" style={{ top: `${transitionOrigin.y}px` }}/><div className="transition-impact" style={{ left: `${transitionOrigin.x}px`, top: `${transitionOrigin.y}px` }}><i/><i/><i/></div>
-      <div className="transition-smoke"><span/><span/><span/><span/><span/></div>
+      <div className="transition-smoke"><span/><span/><span/></div>
       <div className="transition-caption"><b>{transitionLabel}</b><small>CS2 MANAGER // OPERAÇÃO EM CURSO</small></div>
     </div>}
     {screen === "game" && <main className="shell">
