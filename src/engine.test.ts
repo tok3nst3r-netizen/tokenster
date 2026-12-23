@@ -209,6 +209,26 @@ describe("simulateMatch", () => {
     }
   });
 
+  it("treats an active smoke as visual obstruction for the attacker only", () => {
+    const [attacker, defender] = starterTeam("Smoke-aware duel").players;
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const clear = createDuelPositions("Mirage", "CT", "A", attacker, defender);
+      const smoke = {
+        x: (clear.attacker.x + clear.defender.x) / 2,
+        y: (clear.attacker.y + clear.defender.y) / 2,
+        radius: 5,
+        remainingSeconds: 10,
+      };
+      const obscured = createDuelPositions("Mirage", "CT", "A", attacker, defender, 1, 1, [], [smoke]);
+      expect(clear.attackerPerception.channel).toBe("visual");
+      expect(obscured.attackerPerception.channel).toBe("audio");
+      expect(obscured.perception.channel).toBe("visual");
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("uses tactical wall geometry to downgrade a visual duel to uncertain audio", () => {
     const [attacker, defender] = starterTeam("Wall-aware duel").players;
     const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
