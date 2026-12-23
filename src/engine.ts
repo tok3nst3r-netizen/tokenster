@@ -435,6 +435,14 @@ export function calculateShotDamage(weaponId: string, zone: HitZone, armorId: st
   return Math.max(1, Math.round(raw * (armorId && protectedZone ? 0.5 : 1)));
 }
 
+/** Aplica absorção e desgaste do colete/capacete ao longo da ronda. */
+export function resolveArmoredDamage(baseDamage: number, zone: HitZone, armorId: string | null, armorPoints: number): { healthDamage: number; armorDamage: number } {
+  const protectsZone = armorId === "kevlar" || armorId === "helmet" && zone === "head" || armorId === "helmet" && zone !== "head";
+  if (!protectsZone || armorPoints <= 0) return { healthDamage: Math.max(0, Math.round(baseDamage)), armorDamage: 0 };
+  const absorbed = Math.min(Math.max(0, armorPoints), Math.max(0, baseDamage) * 0.5);
+  return { healthDamage: Math.max(0, Math.round(baseDamage - absorbed)), armorDamage: absorbed };
+}
+
 /** Probabilidade por disparo, influenciada pela pontaria, consistência e arma. */
 export function calculateShotAccuracy(aim: number, consistency: number, weaponId: string): number {
   const base = WEAPON_DAMAGE[weaponId]?.accuracy ?? WEAPON_DAMAGE.glock.accuracy;
