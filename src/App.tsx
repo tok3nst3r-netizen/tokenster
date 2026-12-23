@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Crosshair, Gamepad2, Medal, RefreshCw, Shield, Swords, Trophy, Users } from "lucide-react";
 import { MAPS, interpolateRoundVisualFrame, simulateMatchFlow, starterTeam, type MatchCompetition, type MatchResult, type MatchStep, type RoundPlan, type Team, type PostPlantAction, type RoundVisualFrame } from "./engine";
 import { MAP_DATA, getNukeFloor } from "./mapData";
-import { getMapGeometryStatus, type PlayableMapId } from "./mapGeometry";
+import { getMapCollisionWalls, getMapGeometryStatus, type PlayableMapId } from "./mapGeometry";
 import type { BuyStrategy } from "./economy";
 import { applyCircuitPoints, buildCircuitCompetition, circuitQualificationRules, getCircuitCalendar, rankCircuitClubs, simulateCircuitFixture } from "./circuit";
 import { currentTeamPlayerEntries, rankHLTVPlayers, rankHLTVTeams } from "./rankings";
@@ -324,7 +324,7 @@ export default function App() {
   const handleYouthAction = (action: () => void) => { try { action(); } catch (error) { setYouthNotice(error instanceof Error ? error.message : "Não foi possível concluir a operação."); } };
 
   const play = () => {
-    matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics);
+    matchFlow.current = simulateMatchFlow(home, away, map, buyStrategy, manualLoadout, tactics, getMapCollisionWalls(map));
     const first = matchFlow.current.next();
     setResult(null); setRoundLogs([]); setCurrentRoundPlan({});
     setVisualFrame(null); setVisualFrames([]); setVisualPlayback(false); pendingPrompt.current = null;
