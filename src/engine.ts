@@ -65,11 +65,12 @@ export function buildCoordinatedUtilityPlan(players: Player[], inventories: Reco
         : approach.startsWith("fake")
           ? [defaultPriority[0], defaultPriority[1], defaultPriority[3], defaultPriority[2], defaultPriority[5]]
           : defaultPriority;
+  const orderedPriority = priority.map((item, index) => ({ ...item, delay: index * 0.65 }));
   const kindOf = (id: string): TacticalProjectile["kind"] | undefined => /smoke/i.test(id) ? "smoke" : /flash/i.test(id) ? "flash" : /molotov/i.test(id) ? "molotov" : /incendiary|fire/i.test(id) ? "incendiary" : /(^|[_-])he($|[_-])|grenade/i.test(id) ? "he" : undefined;
   const remaining = players.map(player => ({ player, items: [...(inventories[player.id]?.utility ?? [])].filter(item => item !== "kit") }));
   const used = new Set<string>();
   const result: CoordinatedUtilityThrow[] = [];
-  for (const wanted of priority) {
+  for (const wanted of orderedPriority) {
     const candidates = remaining.flatMap(entry => entry.items.map((item,index)=>({ ...entry,item,index,kind:kindOf(item) })).filter(item=>item.kind===wanted.kind));
     if (!candidates.length) continue;
     const roleScore = (p: Player) => wanted.kind === "smoke" ? (p.role==="Support"?30:p.role==="IGL"?15:0) : wanted.kind==="flash" ? (p.role==="Entry"?30:p.role==="Support"?20:0) : (p.role==="Support"?20:p.role==="Lurker"?10:0);
