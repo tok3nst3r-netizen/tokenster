@@ -1017,6 +1017,9 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       const attackerState = mobilityStates.get(killer.id)!;
       const defenderState = mobilityStates.get(victim.id)!;
       const estimatedShotTime = 89.5 + eliminationEvents.length * 2;
+      // Um tick de mobilidade equivale a um segundo simulado; a recuperação
+      // não deve depender da quantidade de balas disparadas no duelo anterior.
+      simulationTick = Math.floor(estimatedShotTime);
       const activeSmokes = visibleEffects(estimatedShotTime).filter(effect => effect.kind === "smoke");
       const positions = createDuelPositions(map, attackerSide, duelLane, killer, victim, mobilityFactor(attackerState), mobilityFactor(defenderState), mapGeometry, activeSmokes);
       const smokeObscured = shotIntersectsSmoke([positions.attacker.x, positions.attacker.y], [positions.defender.x, positions.defender.y], activeSmokes);
@@ -1056,7 +1059,6 @@ export function* simulateMatchFlow(home: Team, away: Team, map = MAPS[0], homeSt
       );
       const firingWindowShots = shotsWithinFiringWindow(weaponId);
       for (let shot = 0; shot < firingWindowShots && !lethal; shot++) {
-        simulationTick++;
         stats[killer.id].shotsFired++;
         if (!penetration.penetrated || sensoryAccuracyFactor === 0 ||
             Math.random() > calculateEffectiveShotAccuracy(
